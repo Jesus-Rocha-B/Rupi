@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, LockKeyhole, Play, RefreshCw, ShieldCheck } from 'lucide-react'
 import { AdminApiError, fetchLanguageRules, saveLanguageRules, evaluateLanguage, testLanguageRules, publishLanguageRules, type Administrator, type LanguageState, type LanguageDecision } from '../../services/adminApi'
+import { AdminSelect } from './AdminSelect'
 import './LanguageModeration.css'
 import { InteractionHistoryView } from './InteractionHistoryView'
 
@@ -59,12 +60,12 @@ export function LanguageModerationView({ admin, onSessionLost }: { admin: Admini
           {data.reglas.map(rule => <div className="language-rule" key={rule.codigo}><div className="language-row"><div><strong>{rule.nombre}</strong><p>{rule.descripcion}</p></div><span className="language-action">Bloquear</span><span className="language-active"><CheckCircle2 size={17} />Activa</span></div><details><summary>Frases adicionales ({terms[rule.codigo]?.split('\n').filter(Boolean).length || 0})</summary><label>Una frase por línea<textarea aria-label={`Frases adicionales: ${rule.nombre}`} disabled={!writable || busy} rows={3} maxLength={1700} value={terms[rule.codigo] || ''} onChange={e => { setTerms({...terms,[rule.codigo]:e.target.value}); changed() }} /></label><small>Hasta 20 frases de 3 a 80 caracteres. Se bloquean coincidencias completas.</small></details></div>)}
           <p className="language-safe"><ShieldCheck size={18} />Las respuestas bloqueadas no se muestran al estudiante.</p>
           <p className="language-note"><LockKeyhole size={14} />Las cuatro protecciones base son obligatorias. Puedes añadir frases; no desactivarlas.</p>
-          <label>Mensaje alternativo<select aria-label="Mensaje alternativo" disabled={!writable || busy} value={alternative} onChange={e => { setAlternative(e.target.value); changed() }}>{data.alternativas.map(a => <option key={a}>{a}</option>)}</select></label>
+          <AdminSelect label="Mensaje alternativo" ariaLabel="Mensaje alternativo" disabled={!writable || busy} value={alternative} options={data.alternativas.map(a => ({ value: a, label: a }))} onChange={nextAlt => { setAlternative(nextAlt); changed() }} />
           <div className="language-badges"><span>Reglas: {data.reglas.length}</span><span>Borrador{dirty ? ' · Sin guardar' : ''}</span><span>{data.probada && !dirty ? 'Pruebas superadas' : 'Pruebas pendientes'}</span></div>
           <p className="language-note">Filtro de patrones, sin evaluación semántica. Puede omitir lenguaje dañino o bloquear citas educativas: mantén la revisión docente.</p>
         </section>
         <aside className="admin-card language-tests" ref={testPanel}><h2>Probar una respuesta</h2><p>Revisa el resultado antes de publicar las reglas.</p>
-          <label>Caso de prueba<select aria-label="Caso de prueba" disabled={busy} value={example} onChange={e => { setExample(e.target.value); setText(data.casos.find(c => c.nombre === e.target.value)?.texto || ''); setDecision(null) }}><option value="">Caso personalizado</option>{data.casos.map(c => <option key={c.nombre}>{c.nombre}</option>)}</select></label>
+          <AdminSelect label="Caso de prueba" ariaLabel="Caso de prueba" disabled={busy} value={example} options={[{ value: '', label: 'Caso personalizado' }, ...data.casos.map(c => ({ value: c.nombre, label: c.nombre }))]} onChange={nextExample => { setExample(nextExample); setText(data.casos.find(c => c.nombre === nextExample)?.texto || ''); setDecision(null) }} />
           <label>Respuesta de ejemplo<textarea aria-label="Respuesta de ejemplo" rows={4} maxLength={3000} value={text} disabled={busy} onChange={e => { setText(e.target.value); setExample(''); setDecision(null) }} /></label>
           <button className="admin-btn language-evaluate" disabled={busy || dirty || !text.trim()} onClick={() => act('evaluate')}><Play size={15} />Evaluar ejemplo</button>
           {decision && <div className="language-decision" aria-live="polite"><strong>{decision.permitida ? 'Sin coincidencias de bloqueo' : 'Respuesta bloqueada'}</strong>{decision.reglas.map(r => <p key={r}>Incumple: {r}</p>)}{decision.alternativa && <><b>Alternativa segura</b><p>{decision.alternativa}</p></>}<small>{decision.aviso}</small></div>}

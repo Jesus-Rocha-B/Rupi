@@ -13,6 +13,7 @@ import {
   type TwoFactorResetResult,
 } from '../../services/adminApi'
 import { TwoFactorSetupCard } from '../../components/TwoFactorSetupCard'
+import { AdminSelect } from './AdminSelect'
 import { SESSION_LOST } from './accountStatus'
 import './TwoFactorView.css'
 
@@ -233,15 +234,16 @@ export function TwoFactorView({ admin, onSessionLost }: Props) {
                 onChange={event => setSearch(event.target.value)}
               />
             </label>
-            <select
+            <AdminSelect
+              ariaLabel="Filtrar por estado de doble factor"
               value={statusFilter}
-              onChange={event => setStatusFilter(event.target.value as 'TODOS' | 'ACTIVO' | 'PENDIENTE')}
-              aria-label="Filtrar por estado de doble factor"
-            >
-              <option value="TODOS">Todos los estados</option>
-              <option value="ACTIVO">2FA activo</option>
-              <option value="PENDIENTE">Pendiente de QR</option>
-            </select>
+              options={[
+                { value: 'TODOS', label: 'Todos los estados' },
+                { value: 'ACTIVO', label: '2FA activo' },
+                { value: 'PENDIENTE', label: 'Pendiente de QR' },
+              ]}
+              onChange={next => setStatusFilter(next as 'TODOS' | 'ACTIVO' | 'PENDIENTE')}
+            />
           </div>
 
           {filteredAccounts.length === 0 ? (

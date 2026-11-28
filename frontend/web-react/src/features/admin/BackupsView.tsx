@@ -27,6 +27,7 @@ import {
   type BackupsState,
   type BackupStorageType,
 } from '../../services/adminApi'
+import { AdminSelect } from './AdminSelect'
 import { SESSION_LOST } from './accountStatus'
 import './BackupsView.css'
 
@@ -311,28 +312,24 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 />
                 <small>Rango exclusivo de madrugada: 00:00 a 05:59.</small>
               </label>
-              <label className="admin-field">
-                <span>Frecuencia</span>
-                <select
-                  value={draft.frecuencia}
-                  disabled={!writable || busy}
-                  onChange={e => { setDraft({ ...draft, frecuencia: e.target.value as BackupFrequency }); setMessage(null) }}
-                >
-                  <option value="DIARIO">Diario (cada madrugada)</option>
-                  <option value="SEMANAL">Semanal</option>
-                </select>
-              </label>
+              <AdminSelect
+                label="Frecuencia"
+                value={draft.frecuencia}
+                disabled={!writable || busy}
+                options={[
+                  { value: 'DIARIO', label: 'Diario (cada madrugada)' },
+                  { value: 'SEMANAL', label: 'Semanal' },
+                ]}
+                onChange={next => { setDraft({ ...draft, frecuencia: next as BackupFrequency }); setMessage(null) }}
+              />
               {draft.frecuencia === 'SEMANAL' && (
-                <label className="admin-field">
-                  <span>Día de la semana</span>
-                  <select
-                    value={draft.diaSemana}
-                    disabled={!writable || busy}
-                    onChange={e => { setDraft({ ...draft, diaSemana: e.target.value }); setMessage(null) }}
-                  >
-                    {WEEKDAYS.map((day, idx) => <option key={day} value={String(idx)}>{day}</option>)}
-                  </select>
-                </label>
+                <AdminSelect
+                  label="Día de la semana"
+                  value={draft.diaSemana}
+                  disabled={!writable || busy}
+                  options={WEEKDAYS.map((day, idx) => ({ value: String(idx), label: day }))}
+                  onChange={next => { setDraft({ ...draft, diaSemana: next }); setMessage(null) }}
+                />
               )}
               <label className="admin-field">
                 <span>Retención histórica (días)</span>
@@ -355,21 +352,19 @@ export function BackupsView({ admin, onSessionLost }: Props) {
               Las copias comprimidas y verificadas con SHA-256 se envían fuera de la base de datos para resistir fallas de disco.
             </p>
             <div className="backups-grid">
-              <label className="admin-field">
-                <span>Destino externo</span>
-                <select
-                  value={draft.almacenamientoExternoTipo}
-                  disabled={!writable || busy}
-                  onChange={e => {
-                    setDraft({ ...draft, almacenamientoExternoTipo: e.target.value as BackupStorageType })
-                    setMessage(null)
-                  }}
-                >
-                  {(Object.keys(STORAGE_LABELS) as BackupStorageType[]).map(key => (
-                    <option key={key} value={key}>{STORAGE_LABELS[key]}</option>
-                  ))}
-                </select>
-              </label>
+              <AdminSelect
+                label="Destino externo"
+                value={draft.almacenamientoExternoTipo}
+                disabled={!writable || busy}
+                options={(Object.keys(STORAGE_LABELS) as BackupStorageType[]).map(key => ({
+                  value: key,
+                  label: STORAGE_LABELS[key],
+                }))}
+                onChange={next => {
+                  setDraft({ ...draft, almacenamientoExternoTipo: next as BackupStorageType })
+                  setMessage(null)
+                }}
+              />
               <label className="admin-field">
                 <span>Ruta o URI de destino</span>
                 <input

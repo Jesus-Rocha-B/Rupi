@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, ArrowLeft, ArrowRight, CheckCheck, Clock3, LockKeyhole, Search, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { AdminApiError, fetchInteractions, fetchInteraction, reviewInteraction, formatDateTime, type Administrator, type InteractionPage, type InteractionDetail } from '../../services/adminApi'
+import { AdminSelect } from './AdminSelect'
 import './InteractionHistory.css'
 
 const resources: Record<string,string> = { TUTOR:'Tutor Rupi', RECURSO_JSON:'Recurso educativo / revisión', CUESTIONARIO:'Cuestionario', REVISION_AUTOMATICA:'Revisión automática', GENERACION_IA:'Generación de IA' }
@@ -60,8 +61,8 @@ export function InteractionHistoryView({ admin, onSessionLost }: { admin: Admini
       <label className="interaction-search">Buscar interacción<div><Search size={17}/><input aria-label="Código de interacción" placeholder="Código o inicio del código…" maxLength={80} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/></div></label>
       <label>Desde<input type="date" value={filters.desde} onChange={e=>setFilters({...filters,desde:e.target.value})}/></label>
       <label>Hasta<input type="date" min={filters.desde || undefined} value={filters.hasta} onChange={e=>setFilters({...filters,hasta:e.target.value})}/></label>
-      <label>Resultado<select value={filters.resultado} onChange={e=>setFilters({...filters,resultado:e.target.value})}><option value="">Todos</option><option value="permitida">Sin bloqueo</option><option value="bloqueada">Bloqueada</option></select></label>
-      <label>Revisión<select value={filters.revision} onChange={e=>setFilters({...filters,revision:e.target.value})}><option value="">Todas</option><option value="pendiente">Pendiente</option><option value="revisada">Revisada</option></select></label>
+      <AdminSelect label="Resultado" ariaLabel="Resultado" value={filters.resultado} options={[{ value: '', label: 'Todos' }, { value: 'permitida', label: 'Sin bloqueo' }, { value: 'bloqueada', label: 'Bloqueada' }]} onChange={nextRes => setFilters({ ...filters, resultado: nextRes })} />
+      <AdminSelect label="Revisión" ariaLabel="Revisión" value={filters.revision} options={[{ value: '', label: 'Todas' }, { value: 'pendiente', label: 'Pendiente' }, { value: 'revisada', label: 'Revisada' }]} onChange={nextRev => setFilters({ ...filters, revision: nextRev })} />
       <button className="admin-btn interaction-primary" type="submit">Buscar</button><button className="admin-btn" type="button" onClick={()=>{setFilters({q:'',desde:'',hasta:'',resultado:'',revision:''});search(new URLSearchParams())}}>Limpiar</button>
     </form>
     <p className="interaction-caption">Fechas en hora de Perú. Los indicadores corresponden a los filtros aplicados.</p>

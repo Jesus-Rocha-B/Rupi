@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LockKeyhole, Pencil, Plus, RefreshCw, History } from 'lucide-react'
 import { AdminApiError, fetchCurriculumCatalog, fetchCurriculumUnits, fetchUnitGoals, createUnitGoal, updateUnitGoal, type Administrator, type CurriculumCatalog, type CurriculumUnit, type CurriculumGoal, type UnitGoals, type GoalInput } from '../../services/adminApi'
+import { AdminSelect } from './AdminSelect'
 import './CurriculumGoals.css'
 
 type Props = { admin: Administrator; onSessionLost: (message: string) => void }
@@ -72,10 +73,51 @@ export function CurriculumGoalsView({ admin, onSessionLost }: Props) {
     {message && <p role="status" className="admin-feedback admin-feedback--info">{message}</p>}
     <fieldset className="goals-filters" disabled={busy || loading}>
       <legend className="goals-sr">Filtrar unidades curriculares</legend>
-      <label>Catálogo<select aria-label="Catálogo" value={catalog?.version?.id ?? ''} onChange={e => { reloadCatalog(); setGrade(''); setArea(''); setVersion(e.target.value) }}><option value="" disabled>Selecciona catálogo</option>{catalog?.versiones.map(v => <option key={v.id} value={v.id}>{v.etiqueta} · {v.estado}</option>)}</select></label>
-      <label>Grado<select aria-label="Grado" value={grade} onChange={e => { setGrade(e.target.value); selectUnit('') }}><option value="">Todos los grados</option>{catalog?.grados.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}</select></label>
-      <label>Área<select aria-label="Área" value={area} onChange={e => { setArea(e.target.value); selectUnit('') }}><option value="">Todas las áreas</option>{catalog?.areas.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}</select></label>
-      <label>Unidad<select aria-label="Unidad" value={unitId} onChange={e => selectUnit(e.target.value)}><option value="">Selecciona una unidad</option>{available.map(u => <option key={u.id} value={u.id}>{u.grado} · {u.titulo} ({u.codigo})</option>)}</select></label>
+      <AdminSelect
+        label="Catálogo"
+        ariaLabel="Catálogo"
+        placeholder="Selecciona catálogo"
+        value={catalog?.version?.id ?? ''}
+        disabled={busy || loading}
+        options={[
+          { value: '', label: 'Selecciona catálogo', disabled: true },
+          ...(catalog?.versiones.map(v => ({ value: v.id, label: `${v.etiqueta} · ${v.estado}` })) ?? []),
+        ]}
+        onChange={nextVersion => { reloadCatalog(); setGrade(''); setArea(''); setVersion(nextVersion) }}
+      />
+      <AdminSelect
+        label="Grado"
+        ariaLabel="Grado"
+        value={grade}
+        disabled={busy || loading}
+        options={[
+          { value: '', label: 'Todos los grados' },
+          ...(catalog?.grados.map(g => ({ value: g.id, label: g.nombre })) ?? []),
+        ]}
+        onChange={nextGrade => { setGrade(nextGrade); selectUnit('') }}
+      />
+      <AdminSelect
+        label="Área"
+        ariaLabel="Área"
+        value={area}
+        disabled={busy || loading}
+        options={[
+          { value: '', label: 'Todas las áreas' },
+          ...(catalog?.areas.map(a => ({ value: a.id, label: a.nombre })) ?? []),
+        ]}
+        onChange={nextArea => { setArea(nextArea); selectUnit('') }}
+      />
+      <AdminSelect
+        label="Unidad"
+        ariaLabel="Unidad"
+        value={unitId}
+        disabled={busy || loading}
+        options={[
+          { value: '', label: 'Selecciona una unidad' },
+          ...available.map(u => ({ value: u.id, label: `${u.grado} · ${u.titulo} (${u.codigo})` })),
+        ]}
+        onChange={nextUnit => selectUnit(nextUnit)}
+      />
     </fieldset>
     {loading && <p role="status">Cargando unidades…</p>}
     {!loading && !unit && <p className="admin-card">{available.length ? 'Selecciona una unidad para consultar sus metas y estándares.' : 'No hay unidades para estos filtros.'}</p>}
@@ -98,8 +140,14 @@ function GoalForm({ record, unit, data, writable, busy, save, cancel }: { record
   const [reason, setReason] = useState('')
   // SEMANA 11: preventDefault evita recargar la página; save(input, reason) notifica al padre.
   const submit = (event: FormEvent) => { event.preventDefault(); if (writable && !busy) void save(input, reason) }
+  const competencyOptions = [
+    ...data.competencias.map(c => ({ value: c.id, label: c.nombre })),
+    ...(existing && !data.competencias.some(c => c.id === existing.competenciaId)
+      ? [{ value: existing.competenciaId, label: existing.competencia }]
+      : []),
+  ]
   return <><h2>{existing ? `${writable ? 'Editar' : 'Consultar'} ${label(existing.tipo).toLowerCase()}` : 'Nuevo registro'}</h2><div className="goals-link"><LockKeyhole size={17} /><span>{unit.grado} · {unit.area}<br /><strong>{unit.titulo}</strong></span></div>
-    <form onSubmit={submit}><fieldset disabled={busy || !writable} className="goals-form"><label>Tipo<select aria-label="Tipo" disabled={!!existing} value={input.tipo} onChange={e => setInput({ ...input, tipo: e.target.value as GoalInput['tipo'] })}><option value="META">Meta</option><option value="ESTANDAR">Estándar</option></select></label><label>Código<input required disabled={!!existing} maxLength={60} pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,59}" value={input.codigo} onChange={e => setInput({ ...input, codigo: e.target.value.toUpperCase() })} placeholder="Ej. MAT-U1-M01" /></label><label className="goals-full">Competencia<select aria-label="Competencia" required disabled={!!existing} value={input.competenciaId} onChange={e => setInput({ ...input, competenciaId: e.target.value })}>{data.competencias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}{existing && !data.competencias.some(c => c.id === existing.competenciaId) && <option value={existing.competenciaId}>{existing.competencia}</option>}</select></label><label className="goals-full">Descripción<textarea aria-label="Descripción" required minLength={10} maxLength={4000} rows={5} value={input.descripcion} onChange={e => setInput({ ...input, descripcion: e.target.value })} /></label>{existing && <label className="goals-full">Motivo de la corrección<textarea aria-label="Motivo de la corrección" required minLength={5} maxLength={500} rows={2} value={reason} onChange={e => setReason(e.target.value)} /></label>}</fieldset>
+    <form onSubmit={submit}><fieldset disabled={busy || !writable} className="goals-form"><AdminSelect label="Tipo" ariaLabel="Tipo" disabled={busy || !writable || !!existing} value={input.tipo} options={[{ value: 'META', label: 'Meta' }, { value: 'ESTANDAR', label: 'Estándar' }]} onChange={nextType => setInput({ ...input, tipo: nextType as GoalInput['tipo'] })} /><label>Código<input required disabled={!!existing} maxLength={60} pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,59}" value={input.codigo} onChange={e => setInput({ ...input, codigo: e.target.value.toUpperCase() })} placeholder="Ej. MAT-U1-M01" /></label><AdminSelect className="goals-full" label="Competencia" ariaLabel="Competencia" disabled={busy || !writable || !!existing} value={input.competenciaId} options={competencyOptions} onChange={nextCompetency => setInput({ ...input, competenciaId: nextCompetency })} /><label className="goals-full">Descripción<textarea aria-label="Descripción" required minLength={10} maxLength={4000} rows={5} value={input.descripcion} onChange={e => setInput({ ...input, descripcion: e.target.value })} /></label>{existing && <label className="goals-full">Motivo de la corrección<textarea aria-label="Motivo de la corrección" required minLength={5} maxLength={500} rows={2} value={reason} onChange={e => setReason(e.target.value)} /></label>}</fieldset>
       {existing && existing.unidadesVinculadas > 1 && <p className="admin-muted">Este registro se usa en {existing.unidadesVinculadas} unidades; guardar corrige su descripción en todas ellas.</p>}
       <div className="goals-actions"><button type="button" className="admin-btn" disabled={busy} onClick={cancel}>Cancelar</button>{writable && <button type="submit" className="admin-btn admin-btn--primary" disabled={busy || (existing !== null && existing.descripcion === input.descripcion.trim())}>{busy ? 'Guardando…' : 'Guardar cambios'}</button>}</div>
     </form>{existing && <details className="goals-history"><summary><History size={15} />Historial de cambios ({existing.historial.length})</summary>{!existing.historial.length && <p>Sin correcciones registradas.</p>}{existing.historial.map((h, i) => <article key={i}><strong>{h.autor}</strong><time>{new Date(h.fecha).toLocaleString('es-PE')}</time><p>{h.motivo}</p>{h.anterior !== null && <p><b>Antes:</b> {h.anterior}</p>}<p><b>Después:</b> {h.nueva}</p></article>)}</details>}</>

@@ -20,7 +20,7 @@
 .language-active { display:flex; align-items:center; gap:5px; color:#27623c; font-size:12px; font-weight:800; }
 .language-rule details { font-size:12px; padding:0 10px; }
 .language-rule summary { cursor:pointer; color:#31724b; font-weight:800; padding:4px 0; }
-.language-admin label { display:grid; gap:6px; font-size:14px; font-weight:800; margin:12px 0; }
+.language-admin :is(label,.rupi-field) { display:grid; gap:6px; font-size:14px; font-weight:800; margin:12px 0; }
 .language-admin :is(select,textarea) { box-sizing:border-box; width:100%; min-width:0; font:inherit; font-size:14px; border:1px solid #9db59a; border-radius:8px; background:#fffdf8; padding:9px; color:#173e30; }
 .language-admin textarea { resize:vertical; }
 .language-safe { display:flex; align-items:center; gap:8px; padding:12px; border:1px solid #173e30; border-radius:9px; background:#e6f5d5; font-size:14px; font-weight:800; }

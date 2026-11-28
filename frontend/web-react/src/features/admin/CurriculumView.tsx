@@ -9,6 +9,7 @@ import {
   type CurriculumCatalog,
 } from '../../services/adminApi'
 import { SESSION_LOST } from './accountStatus'
+import { AdminSelect } from './AdminSelect'
 import { AreaForm, CompetencyForm } from './CurriculumForms'
 import { CurriculumGoalsView } from './CurriculumGoalsView'
 import { CurriculumPeriodsView } from './CurriculumPeriodsView'
@@ -132,21 +133,19 @@ function CurriculumStructure({ admin, onSessionLost }: Props) {
           <>
             <div className="admin-curriculum-version">
               {catalog.versiones.length > 1 ? (
-                <label className="admin-field">
-                  <span>Versión del catálogo</span>
-                  <select
-                    value={version.id}
-                    onChange={event => {
-                      setVersionId(event.target.value)
-                      setAreaId(null)
-                      setEditing({ kind: 'none' })
-                    }}
-                  >
-                    {catalog.versiones.map(item => (
-                      <option key={item.id} value={item.id}>{item.etiqueta} · {STATE_TEXT[item.estado]}</option>
-                    ))}
-                  </select>
-                </label>
+                <AdminSelect
+                  label="Versión del catálogo"
+                  value={version.id}
+                  options={catalog.versiones.map(item => ({
+                    value: item.id,
+                    label: `${item.etiqueta} · ${STATE_TEXT[item.estado]}`,
+                  }))}
+                  onChange={nextVersionId => {
+                    setVersionId(nextVersionId)
+                    setAreaId(null)
+                    setEditing({ kind: 'none' })
+                  }}
+                />
               ) : (
                 <p className="admin-curriculum-label">
                   <BookOpen size={20} aria-hidden="true" />

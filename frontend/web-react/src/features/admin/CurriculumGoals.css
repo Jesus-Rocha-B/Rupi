@@ -7,7 +7,7 @@
 .admin-goals .admin-btn--primary { background:#31724b; color:white; }
 .admin-goals :is(input,select,textarea) { box-sizing:border-box; width:100%; border:1px solid #9ba99b; border-radius:9px; padding:9px 10px; font:inherit; font-size:14px; color:#173e30; background:#fffdf7; }
 .admin-goals :is(button,input,select,textarea,summary):focus-visible { outline:3px solid #246a91; outline-offset:3px; }
-.admin-goals label { display:grid; gap:6px; font-size:13px; font-weight:800; min-width:0; }
+.admin-goals :is(label,.rupi-field) { display:grid; gap:6px; font-size:13px; font-weight:800; min-width:0; }
 .goals-filters { display:grid; grid-template-columns:1fr .8fr 1fr 1.6fr; gap:12px; border:0; padding:0; margin:0 0 22px; min-width:0; }
 .goals-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .goals-layout { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:20px; align-items:start; }

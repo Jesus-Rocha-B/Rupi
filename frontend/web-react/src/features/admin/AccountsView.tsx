@@ -11,6 +11,7 @@ import {
 } from '../../services/adminApi'
 import { AccountOverview } from './AccountOverview'
 import { AccountPanel } from './AccountPanel'
+import { AdminSelect } from './AdminSelect'
 import { NewAccountForm } from './NewAccountForm'
 import { SESSION_LOST, stateLabel, stateTone } from './accountStatus'
 
@@ -112,22 +113,26 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
               />
             </span>
           </label>
-          <label className="admin-field">
-            <span>Rol</span>
-            <select value={role} onChange={event => { setRole(event.target.value); setPageNumber(1) }}>
-              <option value="">Todos</option>
-              {Object.entries(ROLE_LABELS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-            </select>
-          </label>
-          <label className="admin-field">
-            <span>Estado</span>
-            <select value={state} onChange={event => { setState(event.target.value); setPageNumber(1) }}>
-              <option value="">Todos</option>
-              <option value="ACTIVO">Activas</option>
-              <option value="BLOQUEADO">Bloqueadas</option>
-              <option value="DESHABILITADO">De baja</option>
-            </select>
-          </label>
+          <AdminSelect
+            label="Rol"
+            value={role}
+            options={[
+              { value: '', label: 'Todos' },
+              ...Object.entries(ROLE_LABELS).map(([code, label]) => ({ value: code, label })),
+            ]}
+            onChange={nextRole => { setRole(nextRole); setPageNumber(1) }}
+          />
+          <AdminSelect
+            label="Estado"
+            value={state}
+            options={[
+              { value: '', label: 'Todos' },
+              { value: 'ACTIVO', label: 'Activas' },
+              { value: 'BLOQUEADO', label: 'Bloqueadas' },
+              { value: 'DESHABILITADO', label: 'De baja' },
+            ]}
+            onChange={nextState => { setState(nextState); setPageNumber(1) }}
+          />
         </div>
 
         {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}

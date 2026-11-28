@@ -10,7 +10,7 @@
 .interaction-summary b{font-size:21px}
 .interaction-summary svg{color:#31724b}
 .interaction-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
-.interaction-filters label{display:grid;gap:5px;font-size:12px;font-weight:700}
+.interaction-filters :is(label,.rupi-field){display:grid;gap:5px;font-size:12px;font-weight:700}
 .interaction-filters input,.interaction-filters select{min-height:36px;border:1px solid #9eb5a4;border-radius:8px;background:#fffef9;color:#173e30;padding:6px 9px;max-width:100%;font:inherit}
 .interaction-search{flex:1;min-width:180px}
 .interaction-search>div{display:flex;align-items:center;border:1px solid #9eb5a4;border-radius:8px;background:#fffef9;padding-left:10px}
@@ -64,7 +64,7 @@
 .interaction-heading h1{font-size:26px}
 .interaction-summary{gap:14px}
 .interaction-summary>span{flex:1 1 140px}
-.interaction-filters label{flex:1 1 135px;min-width:0}
+.interaction-filters :is(label,.rupi-field){flex:1 1 135px;min-width:0}
 .interaction-filters .interaction-search{flex-basis:100%}
 .interaction-list>header{padding:15px}
 .interaction-list footer{padding:12px 8px;font-size:11px}
@@ -74,7 +74,7 @@
 }
 
 .interaction-table-wrap{position:relative}
-.interaction-history .interaction-filters label{margin:0;font-size:12px}
+.interaction-history .interaction-filters :is(label,.rupi-field){margin:0;font-size:12px}
 .interaction-history .interaction-list h2{font-size:18px;margin:0}
 .interaction-drawer{position:fixed;inset:0 0 0 auto}
 

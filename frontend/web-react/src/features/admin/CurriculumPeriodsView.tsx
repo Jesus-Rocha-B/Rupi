@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, CheckCircle2, RefreshCw } from 'lucide-react'
 import { AdminApiError, fetchPeriodOptions, fetchPeriods, savePeriods, previewPeriods, applyPeriods, type Administrator, type PeriodCalendar, type PeriodOptions, type PeriodPreview, type SchoolPeriod } from '../../services/adminApi'
+import { AdminSelect } from './AdminSelect'
 import './CurriculumPeriods.css'
 
 const emptyPeriods = (type: PeriodCalendar['tipo']): SchoolPeriod[] => Array.from({ length: type === 'BIMESTRE' ? 4 : 3 }, (_, i) => ({ nombre: `${['I','II','III','IV'][i]} ${type.toLowerCase()}`, comienza: '', termina: '' }))
@@ -71,7 +72,7 @@ export function CurriculumPeriodsView({ admin, onSessionLost }: { admin: Adminis
     {!loading && options?.calendarios.length === 0 && <p className="admin-card">Todavía no hay años escolares registrados. Registra el año y sus aulas antes de configurar periodos.</p>}
     {options && options.calendarios.length > 0 && <>
       <fieldset className="periods-filters" disabled={busy || loading}><legend className="goals-sr">Calendario escolar</legend>
-        <label>Calendario y año escolar<select aria-label="Calendario y año escolar" value={yearId} onChange={e => { if (!dirty || window.confirm('Hay cambios sin guardar. ¿Quieres cambiar de calendario?')) { resetCalendar(); setYearId(e.target.value) } }}>{options.calendarios.map(y => <option key={y.id} value={y.id}>{y.anio} · {y.institucion} · {y.estado}</option>)}</select></label>
+        <AdminSelect label="Calendario y año escolar" ariaLabel="Calendario y año escolar" disabled={busy || loading} value={yearId} options={options.calendarios.map(y => ({ value: y.id, label: `${y.anio} · ${y.institucion} · ${y.estado}` }))} onChange={nextYearId => { if (!dirty || window.confirm('Hay cambios sin guardar. ¿Quieres cambiar de calendario?')) { resetCalendar(); setYearId(nextYearId) } }} />
         <div><span>Organización</span><div className="periods-toggle">{(['BIMESTRE','TRIMESTRE'] as const).map(t => <button type="button" key={t} disabled={!writable} aria-pressed={type === t} onClick={() => { if (t !== type && (!periods.some(p => p.comienza) || window.confirm('Cambiar la organización reinicia las fechas del borrador. ¿Continuar?'))) { setType(t); setPeriods(emptyPeriods(t)); changed() } }}>{t === 'BIMESTRE' ? 'Bimestres' : 'Trimestres'}</button>)}</div></div>
       </fieldset>
       {!calendar && !error && <p role="status">Cargando periodos…</p>}
@@ -84,7 +85,7 @@ export function CurriculumPeriodsView({ admin, onSessionLost }: { admin: Adminis
         <p className="admin-muted">{calendar.revision ? `Borrador · revisión ${calendar.revision}` : 'Sin guardar'}{dirty ? ' · Cambios pendientes' : ''}</p>
         {writable && <button className="admin-btn" disabled={busy || !!validation || (!dirty && !!calendar.id)} onClick={save}>{busy ? 'Procesando…' : 'Guardar borrador'}</button>}
       </section><aside className="admin-card periods-apply"><h2>Aplicar a la planificación</h2><p>Relaciona unidades y evaluaciones con el periodo que contiene sus fechas.</p>
-        <fieldset disabled={busy}><legend className="goals-sr">Alcance de la aplicación</legend><label>Grado<select aria-label="Grado para aplicar" value={grade} onChange={e => { setGrade(e.target.value); setPreview(null) }}><option value="">Todos los grados</option>{options.grados.map(g => <option key={g.id} value={g.id}>{g.nombre}</option>)}</select></label>
+        <fieldset disabled={busy}><legend className="goals-sr">Alcance de la aplicación</legend><AdminSelect label="Grado" ariaLabel="Grado para aplicar" disabled={busy} value={grade} options={[{ value: '', label: 'Todos los grados' }, ...options.grados.map(g => ({ value: g.id, label: g.nombre }))]} onChange={nextGrade => { setGrade(nextGrade); setPreview(null) }} />
         <div className="periods-areas">{Array.from(new Set(options.areas.map(a => a.nombre))).map(name => { const ids = options.areas.filter(a => a.nombre === name).map(a => a.id); return <label key={name}><input type="checkbox" checked={ids.every(id => areas.includes(id))} onChange={e => { setAreas(old => e.target.checked ? [...new Set([...old, ...ids])] : old.filter(id => !ids.includes(id))); setPreview(null) }} />{name}</label> })}</div></fieldset>
         <p className="periods-warning">Revisa las planificaciones antes de aplicar. Sus fechas y los recordatorios existentes se conservan.</p>
         {dirty && <p>Guarda el borrador para revisar su aplicación.</p>}
