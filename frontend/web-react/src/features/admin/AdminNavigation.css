@@ -47,6 +47,11 @@
     repeating-linear-gradient(0deg, transparent 0 31px, rgba(255, 210, 106, 0.03) 31px 32px),
     #0a1a14;
   color:#f5f2ea;
+  --adm-forest:#f5f2ea;
+  --adm-forest-deep:#081611;
+  --adm-leaf:#429663;
+  --adm-leaf-dark:#9cf0b8;
+  --adm-orange-dark:#ff9b85;
   --adm-ink:#f5f2ea;
   --adm-muted:#a6c4b5;
   --adm-line:#285443;
@@ -55,8 +60,10 @@
   --adm-sun:#ffd26a;
   --adm-sun-dark:#ffd26a;
   --adm-sky:#4da4d4;
+  --adm-sky-dark:#7ecdf5;
   --adm-sky-hover:#65b8e6;
   --adm-danger:#ff7256;
+  --adm-danger-dark:#ffb4a4;
   --nav-accent:#ffd26a;
   --nav-tint:#1b4233;
   --nav-edge:#ffd26a;
@@ -66,52 +73,90 @@
 [data-theme="dark"] .admin-topbar {background:#081611;color:#fff;border-bottom:3px solid #ffd26a;box-shadow:0 4px 14px rgba(0,0,0,0.35)}
 [data-theme="dark"] .console-sidebar {background:#0e221a;border-right-color:#285443}
 [data-theme="dark"] .admin-account-popover {background:#132c23;color:#f5f2ea;border-color:#2c5e4b;box-shadow:0 6px 16px rgba(0,0,0,0.4)}
-[data-theme="dark"] :is(.admin-card,.admin-empty,.admin-account-row,.tfa-account-row,.tfa-own-box,.tfa-setup-wrap,.tfa-stat-pill,.backups-group,.access-group,.access-locked-row,.admin-kpi,.admin-kpi-card,.admin-session-card,.admin-session-row,.admin-service,.admin-sync-card,.admin-incident,.admin-chart-card,.admin-chart-box,.admin-metrics-card,.admin-panel,.admin-modal,.admin-drawer,.admin-detail-panel,.admin-breakdown-card,.admin-channel-card,.admin-role-card,.admin-ticket,.console-summary section) {
+[data-theme="dark"] :is(.admin-card,.admin-empty,.admin-account-row,.tfa-account-row,.tfa-own-box,.tfa-setup-wrap,.tfa-stat-pill,.backups-group,.backups-task-card,.backups-history-row,.access-group,.access-locked-row,.admin-kpi,.admin-kpi-card,.admin-session-card,.admin-session-row,.admin-service,.admin-sync-card,.admin-incident,.admin-chart-card,.admin-chart-box,.admin-metrics-card,.admin-panel,.admin-modal,.admin-drawer,.admin-detail-panel,.admin-breakdown-card,.admin-channel-card,.admin-role-card,.admin-ticket,.console-summary section,.res-list button,.res-editor,.interaction-list) {
   background:#132c23 !important;
   color:#f5f2ea !important;
   border-color:#285443 !important;
   box-shadow:0 4px 0 #081611 !important;
 }
-[data-theme="dark"] :is(.backups-summary,.access-summary,.tfa-reset-preview,.admin-callout,.admin-hint,.admin-note,.admin-feedback--info,.admin-metrics-pill,.admin-filters,.admin-infra-banner,.admin-alert-empty,.admin-policy,.admin-session-totals div,.admin-timing-tiles div,.admin-history-item,.admin-curriculum-version,.admin-segmented,.admin-pill-selector,.admin-breakdown-bar-bg) {
-  background:#19382c !important;
+[data-theme="dark"] .admin-kpi-card--primary {
+  background:linear-gradient(155deg,#173c2e,#102920) !important;
+  border-color:#429663 !important;
+}
+[data-theme="dark"] .admin-account-row.is-selected,
+[data-theme="dark"] .res-list button.is-active {
+  background:#183a2d !important;
+  border-color:#ffd26a !important;
+  border-left-color:#f95738 !important;
+}
+[data-theme="dark"] :is(.backups-summary,.access-summary,.tfa-reset-preview,.admin-callout,.admin-hint,.admin-note,.admin-metrics-pill,.admin-filters,.admin-infra-banner,.admin-alert-empty,.admin-policy,.admin-session-totals div,.admin-timing-tiles div,.admin-history li,.admin-curriculum-version,.admin-curriculum-totals li,.admin-competency,.admin-segmented,.admin-pill-selector,.admin-breakdown-bar-bg,.admin-subform,.admin-role-option,.goals-context,.goals-link,.periods-filters,.periods-timeline,.periods-preview,.res-counts>div,.language-scope,.interaction-access,.interaction-message) {
+  background:#183529 !important;
   color:#f5f2ea !important;
   border-color:#31724b !important;
 }
-[data-theme="dark"] :is(.tfa-reset-body code,.admin-ticket-password,code,pre) {
+[data-theme="dark"] .interaction-message.is-rupi {background:#143824 !important;border-color:#429663 !important}
+[data-theme="dark"] .admin-role-option:has(input:checked),
+[data-theme="dark"] .res-choices label:has(input:checked) {
+  background:#1b4233 !important;
+  border-color:#ffd26a !important;
+  color:#ffd26a !important;
+}
+[data-theme="dark"] :is(.tfa-reset-body code,.admin-ticket-password,.backups-code,code,pre) {
   background:#0a1913 !important;
   color:#ffd26a !important;
   border-color:#2c5e4b !important;
 }
-[data-theme="dark"] :is(.admin-table-wrap,.admin-table,.admin-table td,.admin-matrix,.admin-matrix td,.admin-incident-table-wrap) {
+[data-theme="dark"] :is(.admin-table-wrap,.admin-table,.admin-table td,.admin-matrix,.admin-matrix td,.admin-matrix tbody th,.admin-incident-table-wrap,.interaction-table-wrap,.interaction-list td) {
   background:#132c23 !important;
   color:#f5f2ea !important;
   border-color:#285443 !important;
 }
-[data-theme="dark"] :is(.admin-table th,.admin-matrix th) {
-  background:#0d2018 !important;
+[data-theme="dark"] .admin-matrix tbody tr:hover :is(td,th),
+[data-theme="dark"] .interaction-list tbody tr:hover td {
+  background:#173629 !important;
+}
+[data-theme="dark"] :is(.admin-table th,.admin-matrix thead th,.interaction-list th,.periods-row-heading,.periods-months,.language-row-heading) {
+  background:#0c1e17 !important;
   color:#ffd26a !important;
   border-color:#285443 !important;
 }
-[data-theme="dark"] :is(h1,h2,h3,h4,strong,legend,dt,.admin-section-link,.admin-section-context,.admin-account-name strong,.admin-field span,.backups-switch,.access-switch,.admin-channel-body strong,.admin-alert-title,.admin-breakdown-count,.admin-session-totals dd,.admin-timing-tiles dd) {
+[data-theme="dark"] :is(h1,h2,h3,h4,strong,legend,dt,.admin-section-link,.admin-section-context,.admin-account-name strong,.admin-field span,.backups-switch,.access-switch,.admin-channel-body strong,.admin-alert-title,.admin-breakdown-count,.admin-session-totals dd,.admin-timing-tiles dd,.admin-kpi-value,.admin-split-val,.admin-server-text,.admin-service-latency,.admin-device-tag,.admin-curriculum-totals strong,.admin-competency-title h4,.admin-competency-form h4,.admin-goals,.admin-periods,.admin-resolutions,.language-admin,.interaction-history,.res-counts dt,.res-row-main p,.backups-meta strong) {
   color:#f7f4ec !important;
 }
-[data-theme="dark"] :is(p,small,dd,.admin-muted,.admin-account-name span,.access-input em,.admin-channel-body p,.admin-session-times,.admin-session-totals dt,.admin-timing-tiles dt) {
-  color:#a6c4b5 !important;
+[data-theme="dark"] :is(p,small,dd,.admin-muted,.admin-account-name span,.access-input em,.admin-channel-body p,.admin-session-times,.admin-session-totals dt,.admin-timing-tiles dt,.admin-kpi-label,.admin-kpi-unit,.admin-kpi-sub,.admin-kpi-icon,.admin-split-label,.admin-service-latency span,.admin-chart-legend,.admin-capacity-list,.admin-masked-note,.admin-history li time,.goals-editor-empty,.goals-history time,.language-note,.interaction-caption,.interaction-list>header span,.interaction-list time,.interaction-detail-content dt,.interaction-timeline time,.res-row-main small,.res-counts dd,.backups-meta small) {
+  color:#a8c6b7 !important;
 }
-[data-theme="dark"] :is(.tfa-eyebrow,.admin-section-context,.admin-policy-state) {
+[data-theme="dark"] :is(.tfa-eyebrow,.admin-section-context,.admin-policy-state,.language-rule summary,.res-code,.res-link) {
   color:#ffd26a !important;
+}
+[data-theme="dark"] .admin-device-tag--web svg {color:#7ecdf5 !important}
+[data-theme="dark"] .admin-device-tag--movil svg {color:#9cf0b8 !important}
+[data-theme="dark"] .tfa-metric[data-filter="ACTIVO"] strong {color:#62d992 !important}
+[data-theme="dark"] .tfa-metric[data-filter="PENDIENTE"] strong {color:#ffd26a !important}
+[data-theme="dark"] .admin-text-danger {color:#ff9b85 !important}
+[data-theme="dark"] .admin-server-dot--operativo {background:#62d992;box-shadow:0 0 0 4px rgba(98,217,146,0.2)}
+[data-theme="dark"] .admin-server-dot--degradado {background:#ffd26a;box-shadow:0 0 0 4px rgba(255,210,106,0.2)}
+[data-theme="dark"] .admin-server-dot--caido {background:#ff7256;box-shadow:0 0 0 4px rgba(249,87,56,0.24)}
+[data-theme="dark"] .admin-kpi-server-status:has(.admin-server-dot--operativo) .admin-server-text {color:#9cf0b8 !important}
+[data-theme="dark"] .admin-kpi-server-status:has(.admin-server-dot--degradado) .admin-server-text {color:#ffd26a !important}
+[data-theme="dark"] .admin-kpi-server-status:has(.admin-server-dot--caido) .admin-server-text {color:#ffb4a4 !important}
+[data-theme="dark"] .admin-chart-tooltip {
+  background:#081611 !important;
+  color:#f5f2ea !important;
+  border:1.5px solid #ffd26a;
+  box-shadow:0 8px 20px rgba(0,0,0,0.5);
 }
 [data-theme="dark"] :is(input,select,textarea):not(.role-search input):not(.admin-search input) {
   background:#0c1e17 !important;
   color:#f5f2ea !important;
   border-color:#2f634f !important;
 }
-[data-theme="dark"] :is(.role-search,.admin-search) {
+[data-theme="dark"] :is(.role-search,.admin-search,.interaction-search>div) {
   background:#0c1e17 !important;
   color:#f5f2ea !important;
   border-color:#2f634f !important;
 }
-[data-theme="dark"] :is(.role-search,.admin-search) input {
+[data-theme="dark"] :is(.role-search,.admin-search,.interaction-search>div) input {
   background:transparent !important;
   color:#f5f2ea !important;
 }
@@ -121,14 +166,20 @@
 [data-theme="dark"] :is(.admin-account-row,.tfa-account-row,.admin-section-link):hover {background:#1a3a2d !important}
 [data-theme="dark"] .admin-section-link.is-active,
 [data-theme="dark"] .admin-segmented button.is-current,
-[data-theme="dark"] .admin-pill-btn.is-active {background:#1b4233 !important;color:#ffd26a !important;border-color:#ffd26a !important}
-[data-theme="dark"] .admin-segmented button,
-[data-theme="dark"] .admin-pill-btn {color:#dcebe3 !important}
+[data-theme="dark"] .admin-pill-btn.is-active,
+[data-theme="dark"] .res-tabs button[aria-pressed='true'],
+[data-theme="dark"] .curriculum-tabs .is-active {background:#1b4233 !important;color:#ffd26a !important;border-color:#ffd26a !important}
+[data-theme="dark"] :is(.admin-segmented button,.admin-pill-btn,.res-tabs button,.periods-toggle button) {color:#dcebe3 !important}
+[data-theme="dark"] .periods-toggle button {background:#0e241c !important;border-color:#31724b !important}
+[data-theme="dark"] .periods-toggle button[aria-pressed=true] {background:#31724b !important;color:#ffffff !important;border-color:#62d992 !important}
+[data-theme="dark"] .res-tabs button {background:#11281f !important;border-color:#31724b !important}
 [data-theme="dark"] .admin-btn--quiet,
-[data-theme="dark"] .admin-btn:not(.admin-btn--primary,.admin-btn--leaf,.admin-btn--sky,.admin-btn--danger,.admin-btn--danger-quiet) {
+[data-theme="dark"] .admin-icon-btn,
+[data-theme="dark"] .admin-btn:not(.admin-btn--primary,.admin-btn--leaf,.admin-btn--sky,.admin-btn--danger,.admin-btn--danger-quiet,.admin-btn--mini-danger) {
   background:#18362a;color:#f5f2ea;border-color:#31724b;
 }
-[data-theme="dark"] .admin-btn--quiet:hover {background:#1f4637}
+[data-theme="dark"] .admin-btn--quiet:hover,
+[data-theme="dark"] .admin-icon-btn:hover {background:#1f4637}
 [data-theme="dark"] .admin-btn--danger-quiet {background:#381a15;color:#ffb4a4;border-color:#f95738}
 [data-theme="dark"] .admin-btn--danger-quiet:hover {background:#4d231b}
 [data-theme="dark"] .admin-accounts-list .admin-btn--primary,
@@ -136,15 +187,23 @@
 [data-theme="dark"] .admin-btn--leaf {background:#31724b;color:#ffffff;border-color:#4aa36d;box-shadow:0 3px 0 #1b422a}
 [data-theme="dark"] .admin-btn--sky {background:#246a91;color:#ffffff;border-color:#4ba3d0;box-shadow:0 3px 0 #143f57}
 [data-theme="dark"] .admin-matrix td.is-granted {color:#7de6a3 !important}
-[data-theme="dark"] .admin-feedback--error {background:#3d1914 !important;color:#ffb4a4 !important;border-color:#f95738 !important}
-[data-theme="dark"] :is(.admin-feedback--ok,.admin-feedback--success,.admin-health-banner--ok,.admin-channel-status,.admin-live-badge,.admin-chip--neutral) {
+[data-theme="dark"] .admin-feedback--error,
+[data-theme="dark"] .admin-service-error,
+[data-theme="dark"] .admin-confirm {background:#3d1914 !important;color:#ffb4a4 !important;border-color:#f95738 !important}
+[data-theme="dark"] :is(.admin-feedback--ok,.admin-feedback--success,.admin-health-banner--ok,.admin-channel-status,.admin-live-badge,.admin-sla-badge--excelente,.admin-badge--success,.admin-chip--ok,.admin-service--ok .admin-service-state,.admin-incident-badge--baja,.goals-tag,.language-safe,.periods-valid,.interaction-pill,.language-active) {
   background:#133824 !important;color:#9cf0b8 !important;border-color:#31724b !important;
 }
-[data-theme="dark"] :is(.admin-health-banner--atencion,.admin-channel-status--simulated,.admin-timing-tiles .is-warn,.admin-alert-item--advertencia,.admin-alert-badge--advertencia) {
+[data-theme="dark"] :is(.admin-feedback--info,.admin-sla-badge--bueno,.admin-badge--neutral,.admin-chip--neutral,.admin-chip--role-docente,.admin-service--sin_configurar .admin-service-state,.admin-incident-badge--media,.admin-cneb-seal) {
+  background:#14364a !important;color:#8ad6ff !important;border-color:#3b8cb8 !important;
+}
+[data-theme="dark"] :is(.admin-health-banner--atencion,.admin-channel-status--simulated,.admin-timing-tiles .is-warn,.admin-timing-table td.is-warn,.admin-matrix tr.is-warn td,.admin-matrix tr.is-warn th,.admin-alert-item--advertencia,.admin-alert-badge--advertencia,.admin-badge--warn,.admin-chip--warn,.admin-chip--role-estudiante,.admin-service--lento .admin-service-state,.admin-incident-badge--alta,.admin-area-seal,.admin-confirm--calm,.goals-tag.is-standard,.periods-hint,.periods-warning,.res-impact,.res-warning,.language-decision,.interaction-pill.is-blocked) {
   background:#352910 !important;color:#ffd26a !important;border-color:#c98f1d !important;
 }
-[data-theme="dark"] :is(.admin-health-banner--falla,.admin-service--caido,.admin-alert-item--critica,.admin-alert-badge--critica) {
+[data-theme="dark"] :is(.admin-health-banner--falla,.admin-service--caido,.admin-alert-item--critica,.admin-alert-badge--critica,.admin-sla-badge--en_riesgo,.admin-badge--error,.admin-chip--role-administrador,.admin-service--caido .admin-service-state,.admin-incident-badge--critica) {
   background:#3a1914 !important;color:#ffb4a4 !important;border-color:#f95738 !important;
+}
+[data-theme="dark"] :is(.admin-chip--off,.admin-live-badge.is-paused) {
+  background:#173529 !important;color:#c7ddd0 !important;border-color:#366a54 !important;
 }
 [data-theme="dark"] .admin-channel-icon {background:#1a402d !important;color:#9cf0b8 !important;border:1px solid #31724b}
 [data-theme="dark"] .admin-channel-icon--sky {background:#14364a !important;color:#7ecdf5 !important;border:1px solid #246a91}
@@ -153,6 +212,12 @@
 [data-theme="dark"] .admin-session-place--movil {color:#8ce3aa !important}
 [data-theme="dark"] .admin-session-place--web_admin {color:#ff9b85 !important}
 [data-theme="dark"] .console-summary section {background:linear-gradient(145deg,#163328,#0f231b) !important}
+[data-theme="dark"] :is(.interaction-drawer,.interaction-drawer>footer) {background:#0f241c !important;color:#f5f2ea !important;border-color:#285443 !important}
+[data-theme="dark"] .interaction-drawer>nav button {color:#a8c6b7 !important}
+[data-theme="dark"] .interaction-drawer>nav .is-active {color:#ffd26a !important;border-color:#ffd26a !important}
+[data-theme="dark"] .res-choices label {background:#10251d !important;color:#f5f2ea !important;border-color:#2f634f !important}
+[data-theme="dark"] :is(.language-badges span,.language-tag,.language-action,.language-results,.periods-row,.goals-list li,.goals-history,.res-rows>li) {border-color:#2f634f !important}
+[data-theme="dark"] .language-badges span {background:#1b4233 !important;color:#ffd26a !important}
 
 /* Estilo visual unificado para Sesiones (HU-43) */
 .admin-policy {
@@ -188,17 +253,21 @@
 .admin-chip--neutral {background:#eaf4ec;color:#173e30;border:1px solid #31724b}
 
 /* Quitar el borde/outline azul al hacer clic en los campos de búsqueda e inputs */
-.admin-shell :is(.role-search,.admin-search) :is(input,input:focus,input:focus-visible) {
+.admin-shell :is(.role-search,.admin-search,.interaction-search>div) :is(input,input:focus,input:focus-visible) {
   outline:none !important;box-shadow:none !important;border:0 !important;
 }
-.admin-shell :is(.role-search,.admin-search):focus-within {
+.admin-shell :is(.role-search,.admin-search,.interaction-search>div):focus-within {
   border-color:var(--nav-edge,#f95738) !important;
   box-shadow:0 0 0 3px color-mix(in srgb,var(--nav-edge,#f95738) 18%,transparent) !important;
 }
-.admin-shell :is(input,select,textarea):focus-visible {
+.admin-shell :is(input,select,textarea):is(:focus,:focus-visible) {
   outline:none !important;
   border-color:var(--nav-edge,#f95738) !important;
   box-shadow:0 0 0 3px color-mix(in srgb,var(--nav-edge,#f95738) 18%,transparent) !important;
+}
+.admin-shell :is(button,summary,a):focus-visible {
+  outline:3px solid var(--nav-edge,#f95738) !important;
+  outline-offset:3px;
 }
 
 @media(max-width:760px){.console-workspace{display:flex;flex-direction:column}.console-sidebar{display:contents}.console-sidebar nav{padding:10px}.console-theme{order:3;align-self:center;position:sticky;bottom:12px}.console-workspace .admin-main{padding:14px}}

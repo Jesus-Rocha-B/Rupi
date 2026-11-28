@@ -173,7 +173,8 @@
 .tfa-grid .tfa-eyebrow {color:var(--ok);text-transform:none;font-size:1rem}
 .tfa-own-status button {grid-column:1/-1}
 .console-workspace .tfa-own-status .admin-btn {background:#f95738;border:0;color:#ffffff;box-shadow:0 3px 0 #a32f18}
-.tfa-metric {--metric-color:var(--accent);position:relative;display:grid;align-content:space-between;gap:8px;text-align:left;font:inherit;color:var(--adm-ink);border-top:5px solid var(--metric-color);cursor:pointer}
+.tfa-metric {--metric-color:var(--accent);position:relative;display:grid;align-content:space-between;gap:8px;text-align:left;font:inherit;color:var(--adm-ink);border-top:5px solid var(--metric-color);cursor:pointer;transition:transform 180ms cubic-bezier(0.22,1,0.36,1),border-color 180ms ease,box-shadow 180ms ease}
+.tfa-metric:hover {transform:translateY(-2px)}
 .tfa-metric[data-filter=ACTIVO] {--metric-color:var(--ok)}
 .tfa-metric[data-filter=PENDIENTE] {--metric-color:var(--warn)}
 .tfa-metric strong {font-size:clamp(34px,3.5vw,54px);line-height:1;color:var(--metric-color)}
@@ -182,7 +183,7 @@
 .tfa-metric>svg,.tfa-ring {position:absolute;top:12px;right:14px;color:var(--metric-color)}
 .tfa-ring,.tfa-ring b {width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
 .tfa-ring b {width:42px;height:42px;font-size:13px;color:var(--adm-ink);background:var(--card)}
-.tfa-grid .admin-filters {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(200px,0.8fr);gap:14px;align-items:center;padding:0;background:transparent !important;border:0 !important;margin:0}
+.tfa-grid .admin-filters {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(210px,0.75fr);gap:14px;align-items:center;padding:0;background:transparent !important;border:0 !important;margin:0}
 .tfa-grid .admin-search {display:flex;align-items:center;gap:10px;padding:0 14px;min-height:46px;border:1.5px solid var(--edge);border-radius:10px;background:var(--card);color:var(--adm-muted);transition:border-color 180ms ease,box-shadow 180ms ease}
 .tfa-grid .admin-search:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
 .console-workspace .tfa-grid .admin-search input {background:transparent !important;border:0 !important;box-shadow:none !important;outline:none !important;flex:1;min-width:0;padding:10px 0;font:inherit;color:var(--adm-ink)}
