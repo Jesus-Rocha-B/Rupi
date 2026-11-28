@@ -177,7 +177,12 @@ export function SyncAuditView({ onSessionLost }: Props) {
       {data && (
         <section className="admin-card" aria-labelledby="admin-sync-details-title">
           <div className="admin-section-head">
-            <h2 id="admin-sync-details-title">Detalle de sincronización</h2>
+            <div>
+              <h2 id="admin-sync-details-title">Detalle de sincronización</h2>
+              <p className="admin-muted">
+                Comparativa por estudiante y bitácora de eventos entre la web escolar y el celular.
+              </p>
+            </div>
             <div className="admin-actions">
               <button
                 type="button"
@@ -220,7 +225,7 @@ function ComparativaTable({ comparaciones }: { comparaciones: SyncDeviceComparis
         <thead>
           <tr>
             <th scope="col">Estudiante</th>
-            <th scope="col">Base de Datos (XP / Lecciones)</th>
+            <th scope="col">Base de datos</th>
             <th scope="col">Reporte Web</th>
             <th scope="col">Reporte Celular</th>
             <th scope="col">Estado</th>
@@ -237,20 +242,28 @@ function ComparativaTable({ comparaciones }: { comparaciones: SyncDeviceComparis
                   <div className="admin-muted">@{item.usuario}</div>
                 </th>
                 <td>
-                  <strong>{item.puntajeBd} XP</strong>
-                  <div className="admin-muted">{item.leccionesBd} lecciones</div>
+                  <div className="admin-sync-metric">
+                    <strong>{item.puntajeBd} XP</strong>
+                    <span className="admin-muted">{item.leccionesBd} lecciones</span>
+                  </div>
                 </td>
                 <td>
-                  <span className="admin-device-tag">
-                    <Monitor size={14} aria-hidden="true" />
-                    Web: {item.reporteWeb.puntajeXp} XP ({item.reporteWeb.lecciones} lec.)
-                  </span>
+                  <div className="admin-sync-metric">
+                    <span className="admin-device-tag admin-device-tag--web">
+                      <Monitor size={14} aria-hidden="true" />
+                      {item.reporteWeb.puntajeXp} XP
+                    </span>
+                    <span className="admin-muted">{item.reporteWeb.lecciones} lecciones</span>
+                  </div>
                 </td>
                 <td>
-                  <span className="admin-device-tag">
-                    <Smartphone size={14} aria-hidden="true" />
-                    Celular: {item.reporteMovil.puntajeXp} XP ({item.reporteMovil.lecciones} lec.)
-                  </span>
+                  <div className="admin-sync-metric">
+                    <span className="admin-device-tag admin-device-tag--movil">
+                      <Smartphone size={14} aria-hidden="true" />
+                      {item.reporteMovil.puntajeXp} XP
+                    </span>
+                    <span className="admin-muted">{item.reporteMovil.lecciones} lecciones</span>
+                  </div>
                 </td>
                 <td>
                   <span
@@ -265,7 +278,7 @@ function ComparativaTable({ comparaciones }: { comparaciones: SyncDeviceComparis
                     {item.estado === 'DISCREPANCIA' ? 'Desfase' : item.estado === 'SINCRONIZADO' ? 'Sincronizado' : 'Alineado'}
                   </span>
                 </td>
-                <td>
+                <td className="admin-cell-nowrap">
                   {item.diferenciaXp > 0 || item.diferenciaLecciones > 0 ? (
                     <strong className="admin-text-danger">
                       {item.diferenciaXp > 0 ? `Δ ${item.diferenciaXp} XP` : ''}

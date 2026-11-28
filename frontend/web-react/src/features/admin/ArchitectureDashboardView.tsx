@@ -532,7 +532,7 @@ function UptimeSvgChart({
           <strong>{activePoint.etiqueta}</strong>
           <div>Uptime: {activePoint.uptimePercent}%</div>
           <div>Latencia: {activePoint.latenciaMs} ms</div>
-          {activePoint.errores > 0 && <div style={{ color: '#b8381c' }}>Errores: {activePoint.errores}</div>}
+          {activePoint.errores > 0 && <div style={{ color: '#ff9b85' }}>Errores: {activePoint.errores}</div>}
         </div>
       )}
     </div>
