@@ -158,11 +158,11 @@
 }
 
 .admin-main:has(.tfa-grid)>p:first-child {color:var(--nav-accent)}
-.tfa-grid {--card:var(--adm-paper);--edge:var(--adm-line);--accent:#a84600;--ok:#09764b;--warn:#8a5900}
-[data-theme=dark] .tfa-grid {--card:#181c21;--edge:#404957;--accent:#ff852a;--ok:#19d68e;--warn:#ffbd17}
+.tfa-grid {--card:#ffffff;--edge:var(--adm-line);--accent:#f95738;--ok:#31724b;--warn:#c98f1d}
+[data-theme=dark] .tfa-grid {--card:#132c23;--edge:#285443;--accent:#ffd26a;--ok:#62d992;--warn:#ffd26a}
 .console-workspace .tfa-grid>.tfa-panel:first-child {border:0;background:transparent;padding:0;box-shadow:none}
 .tfa-grid .admin-head {display:flex;align-items:center;justify-content:space-between;gap:14px}
-.tfa-grid .admin-head>div {border-left:7px solid #ff7821;padding-left:20px}
+.tfa-grid .admin-head>div {border-left:7px solid #f95738;padding-left:20px}
 .tfa-grid .admin-head h1 {font-size:clamp(24px,2.4vw,34px);margin:0}
 .tfa-grid .admin-head p {margin:3px 0 0}
 .tfa-overview {display:grid;grid-template-columns:1.55fr repeat(3,minmax(0,1fr));gap:16px}
@@ -172,7 +172,7 @@
 .tfa-shield {color:var(--ok);width:45px;height:45px}
 .tfa-grid .tfa-eyebrow {color:var(--ok);text-transform:none;font-size:1rem}
 .tfa-own-status button {grid-column:1/-1}
-.console-workspace .tfa-own-status .admin-btn {background:#ff751a;border:0;color:#20140a;box-shadow:none}
+.console-workspace .tfa-own-status .admin-btn {background:#f95738;border:0;color:#ffffff;box-shadow:0 3px 0 #a32f18}
 .tfa-metric {--metric-color:var(--accent);position:relative;display:grid;align-content:space-between;gap:8px;text-align:left;font:inherit;color:var(--adm-ink);border-top:5px solid var(--metric-color);cursor:pointer}
 .tfa-metric[data-filter=ACTIVO] {--metric-color:var(--ok)}
 .tfa-metric[data-filter=PENDIENTE] {--metric-color:var(--warn)}
@@ -182,9 +182,11 @@
 .tfa-metric>svg,.tfa-ring {position:absolute;top:12px;right:14px;color:var(--metric-color)}
 .tfa-ring,.tfa-ring b {width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
 .tfa-ring b {width:42px;height:42px;font-size:13px;color:var(--adm-ink);background:var(--card)}
-.tfa-grid .admin-filters {display:grid;grid-template-columns:1fr 1fr;padding:0;background:transparent;border:0;margin:0}
-.tfa-grid .admin-search {display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--accent);border-radius:8px}
-.console-workspace .tfa-grid .admin-search input {background:transparent;border:0;flex:1;min-width:0}
+.tfa-grid .admin-filters {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(200px,0.8fr);gap:14px;align-items:center;padding:0;background:transparent !important;border:0 !important;margin:0}
+.tfa-grid .admin-search {display:flex;align-items:center;gap:10px;padding:0 14px;min-height:46px;border:1.5px solid var(--edge);border-radius:10px;background:var(--card);color:var(--adm-muted);transition:border-color 180ms ease,box-shadow 180ms ease}
+.tfa-grid .admin-search:focus-within {border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent)}
+.console-workspace .tfa-grid .admin-search input {background:transparent !important;border:0 !important;box-shadow:none !important;outline:none !important;flex:1;min-width:0;padding:10px 0;font:inherit;color:var(--adm-ink)}
+.tfa-grid .admin-filters select {min-height:46px;border-radius:10px;border:1.5px solid var(--edge)}
 .tfa-grid .tfa-account-info {flex:1}
 .tfa-avatar {box-sizing:content-box;width:26px;height:26px;padding:9px;border:2px solid var(--accent);border-radius:50%;color:var(--accent)}
 .tfa-account-row:has(.admin-chip--warn) .tfa-avatar {color:var(--adm-muted);border-color:var(--edge)}

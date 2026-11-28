@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, Moon, ShieldCheck, Sun, UserRound, Users } from 'lucide-react'
 import { AdminApiError, adminLogout, fetchAdminSession, type Administrator } from '../../services/adminApi'
 import { AccessPolicyView } from './AccessPolicyView'
 import { AccountsView } from './AccountsView'
@@ -90,7 +90,7 @@ export function AdminApp() {
 
   if (checking) {
     return (
-      <main className="admin-shell admin-shell--center" aria-busy="true">
+      <main className="admin-shell admin-shell--center" data-theme={dark ? 'dark' : 'light'} aria-busy="true">
         <div className="admin-card admin-empty">
           <span className="admin-brand-mark admin-brand-mark--large" aria-hidden="true">R</span>
           <h1>Consola de Administración</h1>
@@ -102,7 +102,7 @@ export function AdminApp() {
 
   if (serviceDown) {
     return (
-      <main className="admin-shell admin-shell--center">
+      <main className="admin-shell admin-shell--center" data-theme={dark ? 'dark' : 'light'}>
         <section className="admin-card" role="alert">
           <span className="admin-brand-mark admin-brand-mark--large" aria-hidden="true">!</span>
           <h1>No pudimos conectar con la administración</h1>
@@ -118,7 +118,15 @@ export function AdminApp() {
   }
 
   if (!admin) {
-    return <AdminLogin onLogin={setAdmin} notice={notice} serviceDown={serviceDown} />
+    return (
+      <AdminLogin
+        onLogin={setAdmin}
+        notice={notice}
+        serviceDown={serviceDown}
+        dark={dark}
+        onToggleTheme={toggleTheme}
+      />
+    )
   }
 
   const availableSections = SECTIONS.filter(s => admin.permisos.includes(s.permission))
@@ -137,7 +145,12 @@ export function AdminApp() {
             <span>Administración</span>
           </div>
         </div>
-        <nav className="admin-nav" aria-label="Secciones de la consola">
+        <nav
+          className="admin-nav"
+          aria-label="Secciones de la consola"
+          data-switch={groups.length === 2 ? 'true' : 'false'}
+          data-active={Math.max(0, groups.findIndex(g => g === currentGroup))}
+        >
           {groups.map(item => {
             const Icon = item.icon
             const active = currentGroup === item
@@ -164,15 +177,24 @@ export function AdminApp() {
         </details>
       </header>
       <aside className="console-sidebar">
-        {currentGroup && current?.id !== 'catalogo' && current?.id !== 'moderacion' && <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}><span className="admin-section-context">{currentGroup.label}</span>{availableSections.filter(s => currentGroup.sections.includes(s.id)).map(item => { const Icon = item.icon; return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" />{item.label}</button> })}</nav>}
-        <button type="button" className="console-theme" aria-pressed={dark} aria-label="Versión oscura" onClick={toggleTheme}>
-          <img src="/rupi-logo.jpg" alt="" />
-          <span className={dark ? 'selected' : ''}>Versión oscura</span>
-          <span className={!dark ? 'selected' : ''}>Versión clara</span>
+        {currentGroup && current?.id !== 'catalogo' && current?.id !== 'moderacion' && <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}>{availableSections.filter(s => currentGroup.sections.includes(s.id)).map(item => { const Icon = item.icon; return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button> })}</nav>}
+        <button
+          type="button"
+          className="console-theme"
+          aria-pressed={dark}
+          aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          onClick={toggleTheme}
+        >
+          <span className={dark ? 'selected' : ''} aria-hidden="true">
+            <Moon size={18} />
+          </span>
+          <span className={!dark ? 'selected' : ''} aria-hidden="true">
+            <Sun size={18} />
+          </span>
         </button>
       </aside>
       <main id="admin-main" className="admin-main">
-        <p>{currentGroup?.label} › {current?.label}</p>
         {!current && (
           <section className="admin-card admin-empty">
             <h1>Tu rol todavía no tiene secciones asignadas</h1>

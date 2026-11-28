@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, KeyRound, Moon, ShieldCheck, Sun } from 'lucide-react'
 import {
   AdminApiError,
   adminLogin,
@@ -12,6 +12,8 @@ interface Props {
   notice: string | null
   serviceDown: boolean
   onLogin: (admin: Administrator) => void
+  dark?: boolean
+  onToggleTheme?: () => void
 }
 
 type ChallengeState = {
@@ -22,7 +24,7 @@ type ChallengeState = {
   secretBase32?: string
 }
 
-export function AdminLogin({ notice, serviceDown, onLogin }: Props) {
+export function AdminLogin({ notice, serviceDown, onLogin, dark = false, onToggleTheme }: Props) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [totpCode, setTotpCode] = useState('')
@@ -88,9 +90,24 @@ export function AdminLogin({ notice, serviceDown, onLogin }: Props) {
     await handleVerifyChallenge(clean)
   }
 
+  const themeSwitch = onToggleTheme ? (
+    <button
+      type="button"
+      className="console-theme console-theme--floating"
+      aria-pressed={dark}
+      aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      onClick={onToggleTheme}
+    >
+      <span className={dark ? 'selected' : ''} aria-hidden="true"><Moon size={18} /></span>
+      <span className={!dark ? 'selected' : ''} aria-hidden="true"><Sun size={18} /></span>
+    </button>
+  ) : null
+
   if (challenge && !challenge.configured && challenge.otpauthUri && challenge.secretBase32) {
     return (
-      <main className="admin-shell admin-shell--center">
+      <main className="admin-shell admin-shell--center" data-theme={dark ? 'dark' : 'light'}>
+        {themeSwitch}
         <div className="admin-card" style={{ maxWidth: 640, width: '100%' }}>
           <TwoFactorSetupCard
             username={challenge.username}
@@ -112,7 +129,8 @@ export function AdminLogin({ notice, serviceDown, onLogin }: Props) {
 
   if (challenge && challenge.configured) {
     return (
-      <main className="admin-shell admin-shell--center">
+      <main className="admin-shell admin-shell--center" data-theme={dark ? 'dark' : 'light'}>
+        {themeSwitch}
         <form className="admin-card admin-login" onSubmit={handleVerifyCodeSubmit} noValidate>
           <span className="admin-brand-mark admin-brand-mark--large" aria-hidden="true">
             <ShieldCheck size={28} />
@@ -159,7 +177,8 @@ export function AdminLogin({ notice, serviceDown, onLogin }: Props) {
   }
 
   return (
-    <main className="admin-shell admin-shell--center">
+    <main className="admin-shell admin-shell--center" data-theme={dark ? 'dark' : 'light'}>
+      {themeSwitch}
       <form className="admin-card admin-login" onSubmit={handleSubmit} noValidate>
         <span className="admin-brand-mark admin-brand-mark--large" aria-hidden="true">R</span>
         <h1>Administración de Rupi</h1>

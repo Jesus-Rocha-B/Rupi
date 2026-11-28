@@ -1,5 +1,5 @@
-.role-browser {--surface:#fff;--text:#222d29;--muted:#506058;--edge:#b8bdb9;--accent:#a94700;--selected:#fff0de;--gold:#fff5cd;color:var(--text);font-family:system-ui,sans-serif}
-[data-theme=dark] .role-browser {--surface:#1b1e23;--text:#f4f4f5;--muted:#c4c7cf;--edge:#484d59;--accent:#ff861d;--selected:#382920;--gold:#423923}
+.role-browser {--surface:#fff;--text:#173e30;--muted:#43614c;--edge:#d9d2c3;--accent:#f95738;--selected:#fff1e8;--gold:#fff8e3;color:var(--text);font-family:inherit}
+[data-theme=dark] .role-browser {--surface:#132c23;--text:#f5f2ea;--muted:#a6c4b5;--edge:#285443;--accent:#ffd26a;--selected:#1c4233;--gold:#243825}
 .admin-main:has(.role-browser)>p:first-child {display:none}
 .role-browser header,.role-identity,.role-example,.role-search,.role-browser summary {display:flex;align-items:center;gap:16px}
 .role-browser header {justify-content:space-between;margin-bottom:26px}
