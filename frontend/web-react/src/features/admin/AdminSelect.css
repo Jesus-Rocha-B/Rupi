@@ -178,16 +178,16 @@
   color: #31724b;
 }
 
-/* Modo oscuro oficial RUPI */
+/* Modo oscuro RUPI: negro neutro con acentos verde claro */
 [data-theme="dark"] .rupi-select-trigger {
-  background: #0c1e17;
+  background: #0d0f12;
   color: #f5f2ea;
-  border-color: #2f634f;
-  box-shadow: 0 2px 0 #07130e;
+  border-color: #2d333f;
+  box-shadow: 0 2px 0 #050608;
 }
 
 [data-theme="dark"] .rupi-select-trigger:hover:not(:disabled) {
-  background: #132e23;
+  background: #171a20;
   border-color: #62d992;
 }
 
@@ -199,29 +199,29 @@
 }
 
 [data-theme="dark"] .rupi-select-trigger:disabled {
-  background: #091611;
-  color: #6c9180;
+  background: #090a0c;
+  color: #5a6370;
 }
 
 [data-theme="dark"] .rupi-select-menu {
-  background: #0d2119;
+  background: #121418;
   border-color: #62d992;
-  box-shadow: 0 6px 0 #06110d, 0 14px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 0 #050608, 0 14px 28px rgba(0, 0, 0, 0.65);
 }
 
 [data-theme="dark"] .rupi-select-option {
-  color: #e8f1eb;
+  color: #eef2f6;
 }
 
 [data-theme="dark"] .rupi-select-option.is-highlighted:not(.is-disabled):not(.is-selected) {
-  background: #173a2c;
+  background: #1c2129;
   color: #ffffff;
 }
 
 [data-theme="dark"] .rupi-select-option.is-selected {
-  background: #153c2c;
+  background: #132a1d;
   border-color: #62d992;
-  color: #9cf0b8;
+  color: #86efac;
 }
 
 [data-theme="dark"] .rupi-select-check,
