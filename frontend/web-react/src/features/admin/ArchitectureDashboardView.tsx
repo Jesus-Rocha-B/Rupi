@@ -1,5 +1,5 @@
+import { type CSSProperties } from 'react'
 import {
-
   CheckCircle2,
   Clock,
   Database,
@@ -37,116 +37,146 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
     refreshNow,
   } = useArchitectureDashboard({ onSessionLost })
 
+  const refreshOptions = [
+    { value: 5000, label: '5s', title: 'Actualizar cada 5 segundos' },
+    { value: 15000, label: '15s', title: 'Actualizar cada 15 segundos' },
+    { value: 30000, label: '30s', title: 'Actualizar cada 30 segundos' },
+  ] as const
+  const refreshIndex = refreshInterval === 0 ? 3 : Math.max(0, refreshOptions.findIndex(opt => opt.value === refreshInterval))
+
   return (
-    <div className="admin-architecture-dashboard">
+    <section className="admin-card admin-architecture-dashboard" aria-labelledby="admin-arch-title">
       {/* Encabezado Principal y Controles de Tiempo Real (HU-48) */}
-      <section className="admin-card" aria-labelledby="admin-arch-title">
-        <div className="admin-section-head">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h1 id="admin-arch-title">Tablero de Arquitectura y Uptime</h1>
-              <span className={`admin-live-badge ${refreshInterval === 0 ? 'is-paused' : ''}`}>
-                <span className="admin-live-dot" />
-                {refreshInterval === 0 ? 'Pausado' : 'En vivo'}
-              </span>
-            </div>
-            <p className="admin-muted">
-              {data ? `Actualizado ${formatDateTime(data.revisadoEn)}` : 'Conectando con el servidor…'}
-              {' · '}Monitoreo constante de calidad técnica y fluidez escolar en aulas y tabletas.
-            </p>
+      <div className="admin-section-head">
+        <div>
+          <div className="uptime-title-row">
+            <h1 id="admin-arch-title">Tablero de Arquitectura y Uptime</h1>
+            <span className={`admin-live-badge ${refreshInterval === 0 ? 'is-paused' : ''}`}>
+              <span className="admin-live-dot" />
+              {refreshInterval === 0 ? 'Pausado' : 'En vivo'}
+            </span>
           </div>
-
-          <div className="admin-actions admin-arch-controls">
-            <div className="admin-pill-selector" role="group" aria-label="Intervalo de actualización">
-              <button
-                type="button"
-                className={`admin-pill-btn ${refreshInterval === 5000 ? 'is-active' : ''}`}
-                onClick={() => setRefreshInterval(5000)}
-                title="Actualizar cada 5 segundos"
-              >
-                5s
-              </button>
-              <button
-                type="button"
-                className={`admin-pill-btn ${refreshInterval === 15000 ? 'is-active' : ''}`}
-                onClick={() => setRefreshInterval(15000)}
-                title="Actualizar cada 15 segundos"
-              >
-                15s
-              </button>
-              <button
-                type="button"
-                className={`admin-pill-btn ${refreshInterval === 30000 ? 'is-active' : ''}`}
-                onClick={() => setRefreshInterval(30000)}
-                title="Actualizar cada 30 segundos"
-              >
-                30s
-              </button>
-              <button
-                type="button"
-                className={`admin-pill-btn ${refreshInterval === 0 ? 'is-active' : ''}`}
-                onClick={() => setRefreshInterval(v => (v === 0 ? 15000 : 0))}
-                title={refreshInterval === 0 ? 'Reanudar actualización' : 'Pausar actualización'}
-              >
-                {refreshInterval === 0 ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="admin-btn admin-btn--sky"
-              onClick={refreshNow}
-              disabled={checking}
-            >
-              <RefreshCw size={18} className={checking ? 'admin-spin' : undefined} aria-hidden="true" />
-              {checking ? 'Actualizando…' : 'Actualizar ahora'}
-            </button>
-          </div>
+          <p className="admin-muted">
+            {data ? `Actualizado ${formatDateTime(data.revisadoEn)}` : 'Conectando con el servidor…'}
+            {' · '}Monitoreo constante de calidad técnica y fluidez escolar en aulas y tabletas.
+          </p>
         </div>
 
-        {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}
+        <div className="admin-actions admin-arch-controls">
+          <div
+            className="admin-pill-selector"
+            role="group"
+            aria-label="Intervalo de actualización"
+            data-switch="true"
+            style={{ '--pill-count': 4, '--pill-i': refreshIndex } as CSSProperties}
+          >
+            {refreshOptions.map(opt => (
+              <button
+                key={opt.value}
+                type="button"
+                className={`admin-pill-btn ${refreshInterval === opt.value ? 'is-active' : ''}`}
+                onClick={() => setRefreshInterval(opt.value)}
+                title={opt.title}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`admin-pill-btn ${refreshInterval === 0 ? 'is-active' : ''}`}
+              onClick={() => setRefreshInterval(v => (v === 0 ? 15000 : 0))}
+              title={refreshInterval === 0 ? 'Reanudar actualización' : 'Pausar actualización'}
+              aria-label={refreshInterval === 0 ? 'Reanudar actualización' : 'Pausar actualización'}
+            >
+              {refreshInterval === 0 ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+            </button>
+          </div>
 
-      </section>
+          <button
+            type="button"
+            className="admin-btn admin-btn--sky"
+            onClick={refreshNow}
+            disabled={checking}
+          >
+            <RefreshCw size={17} className={checking ? 'admin-spin' : undefined} aria-hidden="true" />
+            {checking ? 'Actualizando…' : 'Actualizar ahora'}
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}
+
       {data && resumen && <div className="uptime-layout">
         <div className="uptime-column">
-          <section className="admin-card">
+          <section className="uptime-panel">
             <div className="admin-section-head">
               <h2>Métricas de fluidez y uptime ({timeWindow === '24h' ? '24 h' : '7 días'})</h2>
-            <div className="admin-actions">
-              <div className="admin-pill-selector">
-                <button
-                  type="button"
-                  className={`admin-pill-btn ${timeWindow === '24h' ? 'is-active' : ''}`}
-                  onClick={() => setTimeWindow('24h')}
+              <div className="admin-actions">
+                <div
+                  className="admin-pill-selector admin-pill-selector--wide"
+                  data-switch="true"
+                  style={{ '--pill-count': 2, '--pill-i': timeWindow === '24h' ? 0 : 1 } as CSSProperties}
                 >
-                  Últimas 24 horas
-                </button>
-                <button
-                  type="button"
-                  className={`admin-pill-btn ${timeWindow === '7d' ? 'is-active' : ''}`}
-                  onClick={() => setTimeWindow('7d')}
-                >
-                  Últimos 7 días
-                </button>
+                  <button
+                    type="button"
+                    className={`admin-pill-btn ${timeWindow === '24h' ? 'is-active' : ''}`}
+                    onClick={() => setTimeWindow('24h')}
+                  >
+                    Últimas 24 horas
+                  </button>
+                  <button
+                    type="button"
+                    className={`admin-pill-btn ${timeWindow === '7d' ? 'is-active' : ''}`}
+                    onClick={() => setTimeWindow('7d')}
+                  >
+                    Últimos 7 días
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-                <span className="admin-chart-legend">
-                  <span className="admin-legend-dot admin-legend-dot--leaf" />
-                  Disponibilidad (%)
-                </span>
+            <span className="admin-chart-legend">
+              <span className="admin-legend-dot admin-legend-dot--leaf" />
+              Disponibilidad (%)
+            </span>
+            <div className="uptime-chart-stage" key={timeWindow}>
               <UptimeSvgChart
                 points={serie}
                 activeIndex={activePointIndex}
                 onHoverPoint={setActivePointIndex}
               />
+            </div>
             <div className="uptime-highlights">
-              <div><CheckCircle2/><span><strong>Uptime 24 h</strong><small>{resumen.uptime24h.toFixed(2)} % · {resumen.slaCalidad} · {resumen.tiempoCaidaTexto24h} de caída</small></span></div>
-              <div><Clock/><span><strong>Disponibilidad histórica</strong><small>7 días: {resumen.uptime7d.toFixed(2)} % · 30 días: {resumen.uptime30d.toFixed(2)} % · SLA ≥ 99 %</small></span></div>
+              <div><CheckCircle2/><span><strong>Uptime 24 h</strong><small>{resumen.uptime24h.toFixed(2)}% · {resumen.slaCalidad} · {resumen.tiempoCaidaTexto24h} caída</small></span></div>
+              <div><Clock/><span><strong>Disponibilidad histórica</strong><small>7d: {resumen.uptime7d.toFixed(2)}% · 30d: {resumen.uptime30d.toFixed(2)}% · SLA ≥&nbsp;99%</small></span></div>
             </div>
           </section>
-          <section className="admin-card">
-            <div className="admin-section-head"><h2>Historial de caídas</h2><small>{data.historialCaidas.length} eventos registrados</small></div>
+        </div>
+        <div className="uptime-column">
+          <section className="uptime-panel"><div className="admin-section-head"><h2>Servidor principal</h2><span className="uptime-status"><i className={`admin-server-dot admin-server-dot--${resumen.estadoServidor.toLowerCase()}`}/>{resumen.estadoServidor}</span></div>
+            <p>Latencia promedio: <strong>{resumen.latenciaPromedioMs} ms</strong></p>
+          </section>
+          <section className="uptime-panel"><h2>Incidentes y errores (24 h)</h2>
+            <strong className="uptime-count">{resumen.errores24h}</strong>
+            <p>{resumen.incidentesAbiertos} incidentes abiertos · {resumen.totalErroresReportados} errores históricos</p>
+            <details><summary>Ver frecuencia de errores ({timeWindow})</summary>
+              <ErrorsBarChart
+                points={serie}
+                activeIndex={activePointIndex}
+                onHoverPoint={setActivePointIndex}
+              />
+            </details>
+          </section>
+          <section className="uptime-panel uptime-panel--fill"><h2>Errores por subsistema</h2>
+            <div className="uptime-systems-list">
+              {data.desgloseErrores.map(cat => <details className="uptime-system" key={cat.categoria}>
+                <summary><CategoryIcon name={cat.categoria}/><strong>{cat.categoria}</strong><small>{cat.cantidad} errores · {cat.porcentaje}%</small></summary>
+                <p>{cat.descripcion}</p>
+              </details>)}
+            </div>
+          </section>
+        </div>
+        <section className="uptime-panel uptime-outages">
+          <div className="admin-section-head"><h2>Historial de caídas</h2><small>{data.historialCaidas.length} eventos registrados</small></div>
           {data.historialCaidas.length === 0 ? (
             <div className="admin-alert-empty" role="status">
               <CheckCircle2 size={24} aria-hidden="true" />
@@ -185,11 +215,11 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
                         <strong style={{ color: 'var(--adm-forest)' }}>{outage.duracionTexto}</strong>
                       </td>
                       <td>
-                      <details><summary>{outage.motivo}</summary>
-                        <p>{outage.servidor} · {outage.restablecidoEn ? formatDateTime(outage.restablecidoEn) : 'En curso'}</p>
-                        <p>{outage.impactoColegios}</p>{outage.codigoError && <code>{outage.codigoError}</code>}
-                      </details>
-                    </td>
+                        <details><summary>{outage.motivo}</summary>
+                          <p>{outage.servidor} · {outage.restablecidoEn ? formatDateTime(outage.restablecidoEn) : 'En curso'}</p>
+                          <p>{outage.impactoColegios}</p>{outage.codigoError && <code>{outage.codigoError}</code>}
+                        </details>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -197,31 +227,8 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
             </div>
           )}
         </section>
-        </div>
-        <div className="uptime-column">
-          <section className="admin-card"><div className="admin-section-head"><h2>Servidor principal</h2><span className="uptime-status"><i className={`admin-server-dot admin-server-dot--${resumen.estadoServidor.toLowerCase()}`}/>{resumen.estadoServidor}</span></div>
-            <p>Latencia promedio: <strong>{resumen.latenciaPromedioMs} ms</strong></p>
-          </section>
-          <section className="admin-card"><h2>Incidentes y errores (24 h)</h2>
-            <strong className="uptime-count">{resumen.errores24h}</strong>
-            <p>{resumen.incidentesAbiertos} incidentes abiertos · {resumen.totalErroresReportados} errores históricos</p>
-            <details><summary>Ver frecuencia de errores ({timeWindow})</summary>
-              <ErrorsBarChart
-                points={serie}
-                activeIndex={activePointIndex}
-                onHoverPoint={setActivePointIndex}
-              />
-            </details>
-          </section>
-          <section className="admin-card"><h2>Errores por subsistema</h2>
-            {data.desgloseErrores.map(cat => <details className="uptime-system" key={cat.categoria}>
-              <summary><CategoryIcon name={cat.categoria}/><strong>{cat.categoria}</strong><small>{cat.cantidad} errores · {cat.porcentaje}%</small></summary>
-              <p>{cat.descripcion}</p>
-            </details>)}
-          </section>
-        </div>
       </div>}
-    </div>
+    </section>
   )
 }
 
@@ -253,11 +260,11 @@ function UptimeSvgChart({
   const chartPoints = points.length === 1 ? [points[0], points[0]] : points
 
   const width = 500
-  const height = 220
+  const height = 204
   const paddingX = 40
-  const paddingY = 24
+  const paddingY = 14
   const chartW = width - paddingX * 2
-  const chartH = height - paddingY * 2
+  const chartH = height - paddingY * 2 - 12
 
   // Escala Y de 90 % a 100 % (o mínimo si hay caída mayor)
   const minUptime = Math.min(90.0, ...chartPoints.map(p => p.uptimePercent))
@@ -266,17 +273,20 @@ function UptimeSvgChart({
   const getX = (i: number) => paddingX + (i / Math.max(1, chartPoints.length - 1)) * chartW
   const getY = (val: number) => {
     const ratio = (val - minUptime) / Math.max(0.1, maxUptime - minUptime)
-    return height - paddingY - ratio * chartH
+    return paddingY + (1 - ratio) * chartH
   }
 
   const polyPoints = chartPoints.map((p, i) => `${getX(i)},${getY(p.uptimePercent)}`).join(' ')
-  const areaPoints = `${getX(0)},${height - paddingY} ${polyPoints} ${getX(chartPoints.length - 1)},${height - paddingY}`
+  const areaPoints = `${getX(0)},${paddingY + chartH} ${polyPoints} ${getX(chartPoints.length - 1)},${paddingY + chartH}`
 
   const selected = Math.min(activeIndex ?? points.length - 1, points.length - 1)
   const activePoint = points[selected]
 
   return (
-    <div className="admin-svg-wrapper uptime-explorer">
+    <div
+      className="admin-svg-wrapper uptime-explorer"
+      onPointerLeave={() => onHoverPoint(null)}
+    >
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="admin-chart-svg"
@@ -388,11 +398,6 @@ function UptimeSvgChart({
         <span>Latencia: {activePoint.latenciaMs} ms</span>
         <span>Errores: {activePoint.errores}</span>
       </div>
-      {points.length > 1 && <label>Explorar periodo
-        <input type="range" min={0} max={points.length - 1} value={selected}
-          aria-valuetext={activePoint.etiqueta + ', disponibilidad ' + activePoint.uptimePercent + '%'}
-          onChange={event => onHoverPoint(Number(event.target.value))} />
-      </label>}
     </div>
   )
 }
