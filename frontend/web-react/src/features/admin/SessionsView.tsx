@@ -77,17 +77,23 @@ export function SessionsView({ admin, onSessionLost }: Props) {
         </button>
       </div>
 
-      <div className="admin-policy">
-        <span className="admin-policy-seal" aria-hidden="true">1</span>
-        <div>
-          <h2>Una sola sesión por cuenta</h2>
+      <details className="admin-policy">
+        <summary className="admin-policy-summary">
+          <span className="admin-policy-seal" aria-hidden="true">1</span>
+          <span className="admin-policy-headline">
+            <strong>Una sola sesión por cuenta</strong>
+            <span className="admin-policy-brief">Cierra automáticamente sesiones previas al entrar desde otro equipo.</span>
+          </span>
+          <span className="admin-policy-toggle">Detalle</span>
+        </summary>
+        <div className="admin-policy-body">
           <p>
             Si una estudiante entra desde el celular, se cierra su sesión en la computadora del aula, y al revés. La otra
             pantalla le explica por qué. Así nadie usa la misma cuenta en dos lugares a la vez ni se mezclan respuestas.
           </p>
           <p className="admin-policy-state">Activa para todas las cuentas · la garantiza la base de datos</p>
         </div>
-      </div>
+      </details>
 
       {data && (
         <dl className="admin-session-totals">

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, KeyRound, Moon, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react'
+import { AdminThemeSwitch } from './AdminThemeSwitch'
 import {
   AdminApiError,
   adminLogin,
@@ -90,19 +91,7 @@ export function AdminLogin({ notice, serviceDown, onLogin, dark = false, onToggl
     await handleVerifyChallenge(clean)
   }
 
-  const themeSwitch = onToggleTheme ? (
-    <button
-      type="button"
-      className="console-theme console-theme--floating"
-      aria-pressed={dark}
-      aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-      title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-      onClick={onToggleTheme}
-    >
-      <span className={dark ? 'selected' : ''} aria-hidden="true"><Moon size={18} /></span>
-      <span className={!dark ? 'selected' : ''} aria-hidden="true"><Sun size={18} /></span>
-    </button>
-  ) : null
+  const themeSwitch = onToggleTheme ? <AdminThemeSwitch dark={dark} onToggle={onToggleTheme} floating /> : null
 
   if (challenge && !challenge.configured && challenge.otpauthUri && challenge.secretBase32) {
     return (

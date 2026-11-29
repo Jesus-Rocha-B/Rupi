@@ -180,7 +180,7 @@ export function TwoFactorView({ admin, onSessionLost }: Props) {
             <button key={filter} type="button" className="tfa-metric" data-filter={filter}
               aria-pressed={statusFilter === filter} onClick={() => setStatusFilter(filter)}>
               <strong>{count}</strong>
-              {filter === 'ACTIVO' ? <span className="tfa-ring" style={{ backgroundImage: `conic-gradient(var(--metric-color) ${coverage}%, #58616d 0)` }}><b>{coverage} %</b></span>
+              {filter === 'ACTIVO' ? <span className="tfa-ring" style={{ backgroundImage: `conic-gradient(var(--metric-color) ${coverage}%, var(--adm-line) 0)` }}><b>{coverage} %</b></span>
                 : filter === 'TODOS' ? <ShieldCheck/> : <TriangleAlert/>}
               <span>{label}</span><em>{action} →</em>
             </button>

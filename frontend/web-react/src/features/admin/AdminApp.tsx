@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, Moon, ShieldCheck, Sun, UserRound, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { AdminApiError, adminLogout, fetchAdminSession, type Administrator } from '../../services/adminApi'
 import { AccessPolicyView } from './AccessPolicyView'
 import { AccountsView } from './AccountsView'
 import { AdminLogin } from './AdminLogin'
+import { AdminThemeSwitch } from './AdminThemeSwitch'
 import { ArchitectureDashboardView } from './ArchitectureDashboardView'
 import { BackupsView } from './BackupsView'
 import { CurriculumView } from './CurriculumView'
@@ -178,21 +179,7 @@ export function AdminApp() {
       </header>
       <aside className="console-sidebar">
         {currentGroup && current?.id !== 'catalogo' && current?.id !== 'moderacion' && <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}>{availableSections.filter(s => currentGroup.sections.includes(s.id)).map(item => { const Icon = item.icon; return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button> })}</nav>}
-        <button
-          type="button"
-          className="console-theme"
-          aria-pressed={dark}
-          aria-label={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-          onClick={toggleTheme}
-        >
-          <span className={dark ? 'selected' : ''} aria-hidden="true">
-            <Moon size={18} />
-          </span>
-          <span className={!dark ? 'selected' : ''} aria-hidden="true">
-            <Sun size={18} />
-          </span>
-        </button>
+        <AdminThemeSwitch dark={dark} onToggle={toggleTheme} />
       </aside>
       <main id="admin-main" className="admin-main">
         {!current && (

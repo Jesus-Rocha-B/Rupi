@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown, GraduationCap, Headphones, History, Landmark, LockKeyhole, Presentation, RefreshCw, Search, ShieldCheck, Users, UserCircle } from 'lucide-react'
 import { AdminApiError, PERMISSION_LABELS, fetchRoleCatalog, type RoleCatalog } from '../../services/adminApi'
 import { SESSION_LOST } from './accountStatus'
@@ -75,11 +75,11 @@ export function RolesView({ onSessionLost }: Props) {
         <strong>{roleNames[item.codigo] ?? item.nombre}</strong><span>{item.cuentas} {item.cuentas === 1 ? 'cuenta' : 'cuentas'}</span>
       </button>
     })}</div>
-    {role && <div className="role-columns">
+    {role && <div className="role-columns" key={role.codigo}>
       <section className="role-panel"><div className="role-heading"><h2>Permisos activos</h2><p>Accesos de este rol para consultar.</p></div>
-        {allowed.map(p => {
+        {allowed.map((p, idx) => {
           const PermissionIcon = permissionDetails[p.codigo]?.[2] ?? ShieldCheck
-          return <div className="role-permission" key={p.codigo}><PermissionIcon/><div><strong>{title(p.codigo)}</strong><small>{permissionDetails[p.codigo]?.[1] ?? p.descripcion}</small></div><Check className="role-granted" aria-label="Permitido"/></div>
+          return <div className="role-permission" style={{ '--item-i': idx } as CSSProperties} key={p.codigo}><PermissionIcon/><div><strong>{title(p.codigo)}</strong><small>{permissionDetails[p.codigo]?.[1] ?? p.descripcion}</small></div><Check className="role-granted" aria-label="Permitido"/></div>
         })}
         {!allowed.length && <p className="role-heading">Este rol no tiene permisos de administración activos.</p>}
       </section>
