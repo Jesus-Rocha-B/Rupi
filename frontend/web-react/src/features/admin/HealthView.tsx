@@ -212,105 +212,116 @@ export function HealthView({ onSessionLost }: Props) {
         )}
 
         <div className="health-dashboard">
-          {health && <div className="health-service-column"><section className="health-services">
-            <h2><Stethoscope size={20}/> Estado de servicios</h2>
-            <ul>{(['ia', 'api'] as const).map(serviceCard)}</ul>
-          </section>
-            <section className="health-alert-panel" aria-labelledby="admin-alerts-title">
-              <header>
-                <h2 id="admin-alerts-title"><AlertTriangle size={18}/> Alertas automáticas del sistema</h2>
-                <span>{health.alertas?.length ?? 0} {health.alertas?.length === 1 ? 'alerta' : 'alertas'}</span>
-              </header>
-              <p className="admin-muted">Detección de saturación, demoras de red y fallos de los servicios.</p>
-              {health.alertas?.length ? <ul>
-                {health.alertas.map(alerta => <li key={alerta.id} data-critical={alerta.nivel === 'CRITICA'}>
-                  <details>
-                    <summary>
-                      <AlertTriangle size={18} aria-hidden="true"/>
-                      <span><strong>{alerta.titulo}</strong><small>{alerta.impacto || alerta.mensaje}</small></span>
-                      <em>{alerta.nivel === 'CRITICA' ? 'Crítica' : 'Advertencia'} · {alerta.servicio.toUpperCase()}</em>
-                      <ChevronRight size={16} aria-hidden="true"/>
-                    </summary>
-                    <div className="health-alert-detail">
-                      {alerta.impacto && <p>{alerta.mensaje}</p>}
-                      {alerta.sugerencia && <p><strong>Acción sugerida:</strong> {alerta.sugerencia}</p>}
-                      {!alerta.impacto && !alerta.sugerencia && <p>Servicio afectado: {alerta.servicio}</p>}
-                    </div>
-                  </details>
-                </li>)}
-              </ul> : <p className="health-alert-clear"><CheckCircle2 size={18}/> Servicios dentro de los umbrales normales.</p>}
+          {health && (
+            <section className="health-services">
+              <h2><Stethoscope size={20}/> Estado de servicios</h2>
+              <ul className="health-services-grid">{(['ia', 'api', 'base', 'consola'] as const).map(serviceCard)}</ul>
             </section>
-          </div>}
-          <div className="health-infrastructure">
-            {health && <ul>{(['base', 'consola'] as const).map(serviceCard)}</ul>}
-        {/* Panel de Canales de Alerta Temprana y Monitoreo Continuo (HU-47) */}
-        {canales && (
-          <div className="admin-infra-banner">
-            <h2><Megaphone size={20}/> Canales de alerta y monitoreo</h2>
-
-            <div className="admin-channel-grid">
-              <div className="admin-channel-card">
-                <div className="admin-channel-icon" aria-hidden="true">
-                  <Mail size={20} />
+          )}
+          <div className="health-bottom-grid">
+            {health && (
+              <section className="health-alert-panel" aria-labelledby="admin-alerts-title">
+                <header>
+                  <h2 id="admin-alerts-title"><AlertTriangle size={18}/> Alertas automáticas del sistema</h2>
+                  <span>{health.alertas?.length ?? 0} {health.alertas?.length === 1 ? 'alerta' : 'alertas'}</span>
+                </header>
+                <p className="admin-muted">Detección de saturación, demoras de red y fallos de los servicios.</p>
+                {health.alertas?.length ? <ul>
+                  {health.alertas.map((alerta, idx) => <li key={alerta.id} data-critical={alerta.nivel === 'CRITICA'}>
+                    <details open={idx === 0}>
+                      <summary>
+                        <AlertTriangle size={18} aria-hidden="true"/>
+                        <span><strong>{alerta.titulo}</strong><small>{alerta.impacto || alerta.mensaje}</small></span>
+                        <em>{alerta.nivel === 'CRITICA' ? 'Crítica' : 'Advertencia'} · {alerta.servicio.toUpperCase()}</em>
+                        <ChevronRight size={16} aria-hidden="true"/>
+                      </summary>
+                      <div className="health-alert-detail">
+                        {alerta.impacto && <p>{alerta.mensaje}</p>}
+                        {alerta.sugerencia && <p><strong>Acción sugerida:</strong> {alerta.sugerencia}</p>}
+                        {!alerta.impacto && !alerta.sugerencia && <p>Servicio afectado: {alerta.servicio}</p>}
+                      </div>
+                    </details>
+                  </li>)}
+                </ul> : <p className="health-alert-clear"><CheckCircle2 size={18}/> Servicios dentro de los umbrales normales.</p>}
+                <div className="health-thresholds-box">
+                  <h3>Umbrales de alerta</h3>
+                  <dl className="health-thresholds-grid">
+                    <div><dt>Latencia lenta</dt><dd>{health.umbrales.latenciaLentaMs} ms</dd></div>
+                    <div><dt>p95 máximo</dt><dd>{health.umbrales.p95LentoMs} ms</dd></div>
+                    <div><dt>CPU alerta</dt><dd>{health.umbrales.cpuAlertaPercent ?? 70} %</dd></div>
+                    <div><dt>Tasa de errores</dt><dd>{Math.round(health.umbrales.erroresAlerta * 100)} %</dd></div>
+                  </dl>
                 </div>
-                <div className="admin-channel-body">
-                  <strong>Notificaciones por Correo</strong>
-                  <p>{canales.emailResponsable}</p>
-                  <span className="admin-channel-status">✓ Canal Activo</span>
+              </section>
+            )}
+            {/* Panel de Canales de Alerta Temprana y Monitoreo Continuo (HU-47) */}
+            {canales && (
+              <div className="admin-infra-banner">
+                <h2><Megaphone size={20}/> Canales de alerta y monitoreo</h2>
+
+                <div className="admin-channel-grid">
+                  <div className="admin-channel-card">
+                    <div className="admin-channel-icon" aria-hidden="true">
+                      <Mail size={20} />
+                    </div>
+                    <div className="admin-channel-body">
+                      <strong>Notificaciones por Correo</strong>
+                      <p>{canales.emailResponsable}</p>
+                      <span className="admin-channel-status">✓ Canal Activo</span>
+                    </div>
+                  </div>
+
+                  <div className="admin-channel-card">
+                    <div className="admin-channel-icon admin-channel-icon--sky" aria-hidden="true">
+                      <MessageSquare size={20} />
+                    </div>
+                    <div className="admin-channel-body">
+                      <strong>Alertas SMS / Webhook</strong>
+                      <p>{canales.smsNumero ? canales.smsNumero : 'Simulado en consola'}</p>
+                      <span className={`admin-channel-status ${canales.webhookConfigurado ? '' : 'admin-channel-status--simulated'}`}>
+                        {canales.webhookConfigurado ? '✓ Webhook HTTP' : '✓ Registro Activo'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="admin-channel-card">
+                    <div className="admin-channel-icon admin-channel-icon--sun" aria-hidden="true">
+                      <Zap size={20} />
+                    </div>
+                    <div className="admin-channel-body">
+                      <strong>Medidas de Autorreinicio</strong>
+                      <p>Restablecimiento inmediato</p>
+                      <span className="admin-channel-status">
+                        {canales.autoreinicioHabilitado ? '✓ Scripts Activos' : '⚠ Deshabilitado'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="admin-infra-actions">
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--leaf"
+                    onClick={handleTestAlerts}
+                    disabled={testingAlerts}
+                  >
+                    <Mail size={16} aria-hidden="true" />
+                    {testingAlerts ? 'Enviando…' : 'Probar canales'}
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn--quiet"
+                    onClick={handleTriggerCycle}
+                    disabled={cycleLoading}
+                  >
+                    <RotateCcw size={16} aria-hidden="true" />
+                    {cycleLoading ? 'Verificando…' : 'Ejecutar ciclo ahora'}
+                  </button>
                 </div>
               </div>
-
-              <div className="admin-channel-card">
-                <div className="admin-channel-icon admin-channel-icon--sky" aria-hidden="true">
-                  <MessageSquare size={20} />
-                </div>
-                <div className="admin-channel-body">
-                  <strong>Alertas SMS / Webhook</strong>
-                  <p>{canales.smsNumero ? canales.smsNumero : 'Simulado en consola'}</p>
-                  <span className={`admin-channel-status ${canales.webhookConfigurado ? '' : 'admin-channel-status--simulated'}`}>
-                    {canales.webhookConfigurado ? '✓ Webhook HTTP' : '✓ Registro Activo'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="admin-channel-card">
-                <div className="admin-channel-icon admin-channel-icon--sun" aria-hidden="true">
-                  <Zap size={20} />
-                </div>
-                <div className="admin-channel-body">
-                  <strong>Medidas de Autorreinicio</strong>
-                  <p>Restablecimiento inmediato</p>
-                  <span className="admin-channel-status">
-                    {canales.autoreinicioHabilitado ? '✓ Scripts Activos' : '⚠ Deshabilitado'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="admin-infra-actions">
-              <button
-                type="button"
-                className="admin-btn admin-btn--leaf"
-                onClick={handleTestAlerts}
-                disabled={testingAlerts}
-              >
-                <Mail size={16} aria-hidden="true" />
-                {testingAlerts ? 'Enviando prueba…' : 'Probar canales de alerta (Email/SMS)'}
-              </button>
-              <button
-                type="button"
-                className="admin-btn admin-btn--quiet"
-                onClick={handleTriggerCycle}
-                disabled={cycleLoading}
-              >
-                <RotateCcw size={16} aria-hidden="true" />
-                {cycleLoading ? 'Verificando…' : 'Ejecutar ciclo de monitoreo ahora'}
-              </button>
-            </div>
+            )}
           </div>
-        )}
-
-          </div></div>
+        </div>
 
       </section>
 
@@ -411,16 +422,21 @@ function ServiceCard({
       {facts.length > 0 && (
         <dl className="admin-facts">
           {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {typeof service.detalle.segundosActiva === 'number' && service.clave === 'consola' && (
+            <div><dt>Encendida</dt><dd>Hace {uptime(service.detalle.segundosActiva)}</dd></div>
+          )}
         </dl>
-      )}
-      {typeof service.detalle.segundosActiva === 'number' && service.clave === 'consola' && (
-        <p className="admin-muted">Encendida hace {uptime(service.detalle.segundosActiva)}</p>
       )}
 
       {service.clave === 'api' && service.estado === 'SIN_CONFIGURAR' && (
-        <details><summary>Configurar token</summary><p>Define RUPI_MONITOR_TOKEN con el mismo valor en el entorno de Spring Boot y Django. Reinicia ambos servicios para aplicar la configuración.</p></details>
+        <details className="health-token-help">
+          <summary>Configurar token</summary>
+          <p>
+            Define <code>RUPI_MONITOR_TOKEN</code> con el mismo valor en el entorno de Spring Boot y Django. Reinicia ambos servicios para aplicar la configuración.
+          </p>
+        </details>
       )}
-      {puedeReiniciarse && (
+      {puedeReiniciarse ? (
         <button
           type="button"
           className={`admin-btn admin-btn--mini-restart ${esCaido ? 'admin-btn--mini-danger' : 'admin-btn--quiet'}`}
@@ -434,6 +450,11 @@ function ServiceCard({
             ? 'Reiniciar de emergencia'
             : 'Reiniciar servicio'}
         </button>
+      ) : (
+        <p className="health-service-foot">
+          <Terminal size={14} aria-hidden="true" />
+          Consola activa en este servidor
+        </p>
       )}
     </li>
   )

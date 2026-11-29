@@ -202,7 +202,8 @@
 [data-theme="dark"] .admin-matrix td.is-granted {color:#7de6a3 !important}
 [data-theme="dark"] .admin-feedback--error,
 [data-theme="dark"] .admin-service-error,
-[data-theme="dark"] .admin-confirm {background:#2b1512 !important;color:#ffb4a4 !important;border-color:#f95738 !important}
+[data-theme="dark"] .admin-confirm {background:#381c16 !important;color:#ffd5cb !important;border-color:#ff7256 !important}
+[data-theme="dark"] .admin-service--sin_configurar .admin-service-error {background:#2b2312 !important;color:#ffe49e !important;border-color:#e0a72e !important}
 [data-theme="dark"] :is(.admin-feedback--ok,.admin-feedback--success,.admin-health-banner--ok,.admin-channel-status,.admin-live-badge,.admin-sla-badge--excelente,.admin-badge--success,.admin-badge--neutral,.admin-chip--neutral,.admin-chip--ok,.admin-service--ok .admin-service-state,.admin-incident-badge--baja,.goals-tag,.language-safe,.periods-valid,.interaction-pill,.language-active) {
   background:#132a1d !important;color:#86efac !important;border-color:#3a9d63 !important;
 }
