@@ -60,7 +60,7 @@ export function RolesView({ onSessionLost }: Props) {
     ? 'Puede localizar la cuenta de un docente. Modificar sus datos requiere otro permiso.'
     : examples[role?.codigo] ?? role?.descripcion
 
-  return <section className="role-browser" aria-labelledby="admin-roles-title">
+  return <section className="admin-card role-browser" aria-labelledby="admin-roles-title">
     <header><div><h1 id="admin-roles-title">Roles y permisos</h1><p>Selecciona un rol para consultar sus accesos.</p></div>
       <label className="role-search"><Search size={19}/><input type="search" aria-label="Buscar rol o permiso" placeholder="Buscar rol o permiso..." value={query} onChange={e => setQuery(e.target.value)}/></label>
     </header>

@@ -159,11 +159,10 @@
 
 .admin-main:has(.tfa-grid)>p:first-child {color:var(--nav-accent)}
 .tfa-grid {--card:#ffffff;--edge:var(--adm-line);--accent:#31724b;--ok:#31724b;--warn:#c98f1d}
-[data-theme=dark] .tfa-grid {--card:#132c23;--edge:#285443;--accent:#62d992;--ok:#62d992;--warn:#ffd26a}
-.console-workspace .tfa-grid>.tfa-panel:first-child {border:0;background:transparent;padding:0;box-shadow:none}
-.tfa-grid .admin-head {display:flex;align-items:center;justify-content:space-between;gap:14px}
-.tfa-grid .admin-head>div {border-left:7px solid var(--accent);padding-left:20px}
-.tfa-grid .admin-head h1 {font-size:clamp(24px,2.4vw,34px);margin:0}
+[data-theme=dark] .tfa-grid {--card:#171a20;--edge:#2a303b;--accent:#62d992;--ok:#62d992;--warn:#ffd26a}
+.tfa-grid .admin-head {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+.tfa-grid .admin-head>div {border-left:0;padding-left:0}
+.tfa-grid .admin-head h1 {font-size:clamp(24px,2.4vw,30px);margin:0}
 .tfa-grid .admin-head p {margin:3px 0 0}
 .tfa-overview {display:grid;grid-template-columns:1.55fr repeat(3,minmax(0,1fr));gap:16px}
 .tfa-overview .tfa-own-box:only-child {grid-column:1/-1}
@@ -173,7 +172,9 @@
 .tfa-grid .tfa-eyebrow {color:var(--ok);text-transform:none;font-size:1rem}
 .tfa-own-status button {grid-column:1/-1}
 .console-workspace .tfa-own-status .admin-btn {background:#173e30;border:0;color:#ffffff;box-shadow:0 3px 0 #0d251c}
-[data-theme=dark] .console-workspace .tfa-own-status .admin-btn {background:#31724b;box-shadow:0 3px 0 #163a25}
+.console-workspace[data-theme=dark] .tfa-own-status .admin-btn {background:#62d992;border:2px solid #86efac;color:#090a0c;box-shadow:0 3px 0 #2e8b57}
+.console-workspace[data-theme=dark] .tfa-own-status .admin-btn:not(:disabled):hover {background:#78e3a3}
+.console-workspace[data-theme=dark] .tfa-own-status .admin-btn:not(:disabled):active {box-shadow:0 1px 0 #2e8b57}
 .tfa-metric {--metric-color:var(--accent);position:relative;display:grid;align-content:space-between;gap:8px;text-align:left;font:inherit;color:var(--adm-ink);border-top:5px solid var(--metric-color);cursor:pointer;transition:transform 180ms cubic-bezier(0.22,1,0.36,1),border-color 180ms ease,box-shadow 180ms ease}
 .tfa-metric:hover {transform:translateY(-2px)}
 .tfa-metric[data-filter=ACTIVO] {--metric-color:var(--ok)}
