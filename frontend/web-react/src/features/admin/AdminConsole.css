@@ -610,7 +610,10 @@
   text-align: left;
   cursor: pointer;
   box-shadow: 0 3px 0 rgba(23, 62, 48, 0.04);
-  transition: all 0.1s ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.admin-account-row:active {
+  transform: scale(0.992);
 }
 .admin-account-row:hover {
   border-color: var(--adm-leaf);
@@ -690,9 +693,9 @@
   color: #154c6d;
 }
 .admin-chip--role-administrador {
-  background: #fff0ec;
-  border-color: #f89d89;
-  color: #a32c14;
+  background: #f3f1ec;
+  border-color: #b5ab99;
+  color: #3b352c;
 }
 
 .admin-pager {
@@ -707,10 +710,36 @@
 }
 
 /* Panel lateral */
+@keyframes adminPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes adminFoldIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 .admin-panel-slot {
   position: sticky;
   top: 20px;
   scroll-margin-top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(49, 114, 75, 0.35) transparent;
+  padding-bottom: 4px;
   min-width: 0;
   max-width: 100%;
 }
@@ -722,6 +751,7 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
+  animation: adminPanelEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .admin-panel-head {
   display: flex;
@@ -866,6 +896,7 @@
   display: grid;
   gap: 8px;
   min-width: 0;
+  animation: adminFoldIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .admin-panel-fold {
   display: grid;
@@ -1008,11 +1039,32 @@
   box-shadow: inset 0 0 0 1px #31724b;
 }
 .admin-role-check input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  accent-color: #31724b;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1.5px solid var(--adm-line);
+  border-radius: 6px;
+  background: #ffffff;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.admin-role-check input[type="checkbox"]:checked {
+  background: #31724b;
+  border-color: #31724b;
+}
+.admin-role-check input[type="checkbox"]:checked::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 4px;
+  height: 8px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 .admin-role-copy {
   display: grid;
@@ -1239,9 +1291,19 @@
   display: grid;
   gap: 10px;
 }
+@keyframes sessionRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 .admin-session-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1.2fr) minmax(0, 1fr) 172px;
   gap: 12px 16px;
   align-items: center;
   padding: 14px 18px;
@@ -1249,6 +1311,17 @@
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 3px 0 rgba(23, 62, 48, 0.04);
+  animation: sessionRowEnter 230ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--row-i, 0), 8) * 28ms);
+}
+.admin-session-row > :last-child {
+  justify-self: end;
+}
+.admin-session-row .admin-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.88rem;
+  border-radius: 12px;
 }
 .admin-session-place {
   display: inline-flex;
@@ -2380,6 +2453,8 @@
   }
   .console-workspace .admin-panel-slot {
     position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }
 
@@ -2389,6 +2464,8 @@
   }
   .admin-panel-slot {
     position: static;
+    max-height: none;
+    overflow-y: visible;
   }
   .admin-filters {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

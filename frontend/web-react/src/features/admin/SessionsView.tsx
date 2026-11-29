@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Laptop, LogOut, MonitorCog, RefreshCw, Smartphone } from 'lucide-react'
 import {
   AdminApiError,
@@ -109,7 +109,13 @@ export function SessionsView({ admin, onSessionLost }: Props) {
         </dl>
       )}
 
-      <div className="admin-segmented" role="group" aria-label="Filtrar por lugar">
+      <div
+        className="admin-segmented"
+        role="group"
+        aria-label="Filtrar por lugar"
+        data-switch="true"
+        style={{ '--seg-count': FILTERS.length, '--seg-i': Math.max(0, FILTERS.indexOf(client)) } as CSSProperties}
+      >
         {FILTERS.map(code => (
           <button
             key={code || 'todas'}
@@ -128,12 +134,12 @@ export function SessionsView({ admin, onSessionLost }: Props) {
       {loading && !data && <p className="admin-loading">Buscando sesiones abiertas…</p>}
 
       {data && data.items.length === 0 && <p className="admin-empty-line">No hay sesiones abiertas con este filtro.</p>}
-      <ul className="admin-session-list">
-        {data?.items.map(item => {
+      <ul className="admin-session-list" key={client || 'ALL'}>
+        {data?.items.map((item, idx) => {
           const Icon = CLIENT_ICONS[item.cliente]
           const isSelf = item.cuentaId === admin.id
           return (
-            <li key={item.cuentaId} className="admin-session-row">
+            <li key={item.cuentaId} className="admin-session-row" style={{ '--row-i': idx } as CSSProperties}>
               <span className={`admin-session-place admin-session-place--${item.cliente.toLowerCase()}`}>
                 <Icon size={20} aria-hidden="true" />
                 {CLIENT_LABELS[item.cliente]}

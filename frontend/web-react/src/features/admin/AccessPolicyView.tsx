@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { LockKeyhole, LockOpen, Monitor, RefreshCw, RotateCcw, UserRoundX } from 'lucide-react'
+import { ChevronDown, ChevronUp, LockKeyhole, LockOpen, Monitor, RefreshCw, RotateCcw, UserRoundX } from 'lucide-react'
 import {
   AdminApiError,
   RECOMMENDED_ACCESS_POLICY,
@@ -130,13 +130,44 @@ export function AccessPolicyView({ admin, onSessionLost }: Props) {
   const field = (key: AccessPolicyNumber, disabled = false) => {
     if (!draft || !data) return null
     const { min, max } = data.limites[key]
+    const isDisabled = !writable || busy || disabled
+    const numeric = Number(draft[key])
+    const current = Number.isFinite(numeric) ? numeric : min
+    const stepBy = (delta: number) => {
+      if (isDisabled) return
+      const next = Math.min(max, Math.max(min, current + delta))
+      setDraft({ ...draft, [key]: String(next) })
+      setMessage(null)
+    }
     return (
       <label className="admin-field access-field">
         <span>{FIELDS[key].label}</span>
         <span className="access-input">
-          <input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft[key]}
-            disabled={!writable || busy || disabled}
-            onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setMessage(null) }} />
+          <span className={`access-stepper${isDisabled ? ' is-disabled' : ''}`}>
+            <input type="number" inputMode="numeric" min={min} max={max} step={1} value={draft[key]}
+              disabled={isDisabled}
+              onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setMessage(null) }} />
+            <span className="access-stepper-btns">
+              <button
+                type="button"
+                className="access-stepper-btn"
+                aria-label={`Aumentar ${FIELDS[key].label}`}
+                disabled={isDisabled || current >= max}
+                onClick={event => { event.preventDefault(); stepBy(1) }}
+              >
+                <ChevronUp size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="access-stepper-btn"
+                aria-label={`Disminuir ${FIELDS[key].label}`}
+                disabled={isDisabled || current <= min}
+                onClick={event => { event.preventDefault(); stepBy(-1) }}
+              >
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            </span>
+          </span>
           <em>{FIELDS[key].unit}</em>
         </span>
         <small>{FIELDS[key].help} Entre {min} y {max}.</small>
