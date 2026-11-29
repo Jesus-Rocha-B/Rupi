@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { LogOut, Pencil, UserCheck, UserX, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { ChevronDown, LogOut, Pencil, UserCheck, UserX, X } from 'lucide-react'
 import {
   AdminApiError,
   CLIENT_LABELS,
@@ -31,6 +31,48 @@ interface Props {
   onSessionLost: (message: string) => void
 }
 
+function PanelSection({
+  title,
+  summary,
+  open,
+  onToggle,
+  action,
+  children,
+}: {
+  title: string
+  summary?: string
+  open: boolean
+  onToggle: () => void
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="admin-panel-block">
+      <div className="admin-block-head">
+        <button type="button" className="admin-collapse-btn" aria-expanded={open} onClick={onToggle}>
+          <span className="admin-collapse-title">
+            <h3>{title}</h3>
+            {!open && summary && <small>{summary}</small>}
+          </span>
+        </button>
+        <span className="admin-block-controls">
+          {open && action}
+          <button
+            type="button"
+            className="admin-collapse-chevron"
+            aria-expanded={open}
+            aria-label={open ? `Ocultar ${title}` : `Mostrar ${title}`}
+            onClick={onToggle}
+          >
+            <ChevronDown size={18} className="admin-collapse-arrow" aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      {open && <div className="admin-collapse-body">{children}</div>}
+    </div>
+  )
+}
+
 export function AccountPanel({ accountId, created, admin, onClose, onChanged, onSessionLost }: Props) {
   const [account, setAccount] = useState<AccountDetail | null>(created ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +80,18 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
   const [editing, setEditing] = useState(false)
   const [confirmingDeactivation, setConfirmingDeactivation] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    datos: true,
+    acceso: true,
+    roles: false,
+    sesion: false,
+    historial: false,
+    estado: false,
+  })
+  const toggleSection = (key: string) => {
+    if (key === 'datos' && openSections.datos) setEditing(false)
+    setOpenSections(prev => ({ ...prev, [key]: !prev[key] }))
+  }
   const canManage = admin.permisos.includes('cuentas.gestionar')
   const canAssignRoles = admin.permisos.includes('roles.asignar')
   const canManageSessions = admin.permisos.includes('sesiones.gestionar')
@@ -121,16 +175,28 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
       {message && <p className="admin-feedback admin-feedback--ok" role="status">{message}</p>}
       {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}
 
-      <div className="admin-panel-block">
-        <div className="admin-block-head">
-          <h3>Datos</h3>
-          {canManage && !editing && (
-            <button type="button" className="admin-btn admin-btn--quiet" onClick={() => setEditing(true)} disabled={busy}>
-              <Pencil size={16} aria-hidden="true" />
+      <PanelSection
+        title="Datos"
+        summary={stateLabel(account)}
+        open={openSections.datos}
+        onToggle={() => toggleSection('datos')}
+        action={
+          canManage && !editing ? (
+            <button
+              type="button"
+              className="admin-btn admin-btn--quiet admin-btn--compact"
+              onClick={() => {
+                setOpenSections(prev => ({ ...prev, datos: true }))
+                setEditing(true)
+              }}
+              disabled={busy}
+            >
+              <Pencil size={14} aria-hidden="true" />
               Editar
             </button>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         {editing ? (
           <AccountEditForm
             account={account}
@@ -151,9 +217,22 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
                 {!account.datosCompletos && account.correo && <small className="admin-masked-note">Oculto para tu rol</small>}
               </dd>
             </div>
-            {!canAssignRoles && (
-              <div><dt>Rol</dt><dd>{account.roles.map(code => ROLE_LABELS[code] ?? code).join(', ') || 'Sin rol'}</dd></div>
-            )}
+            <div>
+              <dt>Roles</dt>
+              <dd>
+                <span className="admin-chips">
+                  {account.roles.length > 0 ? (
+                    account.roles.map(code => (
+                      <span key={code} className={`admin-chip admin-chip--role-${code.toLowerCase()}`}>
+                        {ROLE_LABELS[code] ?? code}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="admin-chip admin-chip--off">Sin rol asignado</span>
+                  )}
+                </span>
+              </dd>
+            </div>
             <div>
               <dt>Estado</dt>
               <dd><span className={`admin-chip admin-chip--${stateTone(account)}`}>{stateLabel(account)}</span></dd>
@@ -162,10 +241,42 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
             <div><dt>Último ingreso</dt><dd>{formatDateTime(account.ultimoIngreso)}</dd></div>
           </dl>
         )}
-      </div>
+      </PanelSection>
 
-      <div className="admin-panel-block">
-        <h3>Sesión</h3>
+      {canResetAccess && !isSelf && !disabled && (!isConsoleAccount || canAssignRoles) && (
+        <PanelSection
+          title="Acceso"
+          summary={account.bloqueada ? 'Bloqueada' : 'Clave y bloqueo'}
+          open={openSections.acceso}
+          onToggle={() => toggleSection('acceso')}
+        >
+          <AccessBlock account={account} busy={busy} run={run} />
+        </PanelSection>
+      )}
+
+      {canAssignRoles && (
+        <PanelSection
+          title="Roles"
+          summary={account.roles.length > 0 ? account.roles.map(code => ROLE_LABELS[code] ?? code).join(', ') : 'Sin rol'}
+          open={openSections.roles}
+          onToggle={() => toggleSection('roles')}
+        >
+          <RoleAssignment
+            key={`${account.id}-${account.roles.join()}`}
+            account={account}
+            admin={admin}
+            busy={busy}
+            onSave={roles => run(() => assignRoles(account.id, roles), 'Roles actualizados.')}
+          />
+        </PanelSection>
+      )}
+
+      <PanelSection
+        title="Sesión"
+        summary={account.sesionActiva ? `Abierta en ${CLIENT_LABELS[account.sesionActiva.cliente]}` : 'Sin sesión abierta'}
+        open={openSections.sesion}
+        onToggle={() => toggleSection('sesion')}
+      >
         {account.sesionActiva ? (
           <>
             <p className="admin-muted">
@@ -187,46 +298,50 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
         ) : (
           <p className="admin-muted">Sin sesión abierta. Rupi permite una sola sesión por cuenta entre la web y el celular.</p>
         )}
-      </div>
+      </PanelSection>
 
-      {canResetAccess && !isSelf && !disabled && (!isConsoleAccount || canAssignRoles) && (
-        <div className="admin-panel-block">
-          <h3>Acceso</h3>
-          <AccessBlock account={account} busy={busy} run={run} />
-        </div>
-      )}
-
-      {canAssignRoles && (
-        <div className="admin-panel-block">
-          <h3>Roles</h3>
-          <RoleAssignment
-            key={account.roles.join()}
-            account={account}
-            admin={admin}
-            busy={busy}
-            onSave={roles => run(() => assignRoles(account.id, roles), 'Roles actualizados.')}
-          />
-        </div>
-      )}
+      <PanelSection
+        title="Historial"
+        summary={account.historial.length ? `${account.historial.length} cambios` : 'Sin registros'}
+        open={openSections.historial}
+        onToggle={() => toggleSection('historial')}
+      >
+        {account.historial.length === 0 ? (
+          <p className="admin-muted">Sin cambios registrados desde la consola.</p>
+        ) : (
+          <ol className="admin-history">
+            {account.historial.map((entry, index) => (
+              <li key={`${entry.fecha}-${index}`}>
+                <span>{auditLabel(entry.accion)}</span>
+                <time dateTime={entry.fecha ?? undefined}>{formatDateTime(entry.fecha)}</time>
+              </li>
+            ))}
+          </ol>
+        )}
+      </PanelSection>
 
       {canManage && (
-        <div className="admin-panel-block">
-          <h3>Alta y baja</h3>
+        <PanelSection
+          title="Activo / Desactivado"
+          summary={disabled ? 'Desactivado' : 'Activo'}
+          open={openSections.estado}
+          onToggle={() => toggleSection('estado')}
+        >
           {disabled ? (
             <>
-              <p className="admin-muted">Dada de baja el {formatDateTime(account.desactivadoEn)}: no puede ingresar a Rupi.</p>
+              <p className="admin-muted">Desactivada el {formatDateTime(account.desactivadoEn)}: no puede ingresar a Rupi.</p>
               <button
                 type="button"
                 className="admin-btn admin-btn--leaf"
                 disabled={busy}
-                onClick={() => run(() => reactivateAccount(account.id), 'La cuenta vuelve a estar activa.')}
+                onClick={() => run(() => reactivateAccount(account.id), 'Cuenta activada.')}
               >
                 <UserCheck size={18} aria-hidden="true" />
-                Reactivar cuenta
+                Activar cuenta
               </button>
             </>
           ) : confirmingDeactivation ? (
-            <div className="admin-confirm" role="group" aria-label="Confirmar baja">
+            <div className="admin-confirm" role="group" aria-label="Confirmar desactivación">
               <p>
                 <strong>{displayName(account)}</strong> no podrá ingresar y se cerrará su sesión abierta.
                 Su progreso y sus notas se conservan.
@@ -240,18 +355,18 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
                   className="admin-btn admin-btn--danger"
                   disabled={busy}
                   onClick={async () => {
-                    await run(() => deactivateAccount(account.id), 'Cuenta dada de baja.')
+                    await run(() => deactivateAccount(account.id), 'Cuenta desactivada.')
                     setConfirmingDeactivation(false)
                   }}
                 >
-                  Sí, dar de baja
+                  Sí, desactivar
                 </button>
               </div>
             </div>
           ) : (
             <>
               <p className="admin-muted">
-                {isSelf ? 'No puedes dar de baja tu propia cuenta.' : 'Úsalo cuando alguien deja el colegio o ya no debe ingresar.'}
+                {isSelf ? 'No puedes desactivar tu propia cuenta.' : 'Úsalo cuando alguien deja el colegio o ya no debe ingresar.'}
               </p>
               <button
                 type="button"
@@ -260,28 +375,12 @@ export function AccountPanel({ accountId, created, admin, onClose, onChanged, on
                 onClick={() => setConfirmingDeactivation(true)}
               >
                 <UserX size={18} aria-hidden="true" />
-                Dar de baja
+                Desactivar cuenta
               </button>
             </>
           )}
-        </div>
+        </PanelSection>
       )}
-
-      <div className="admin-panel-block">
-        <h3>Historial</h3>
-        {account.historial.length === 0 ? (
-          <p className="admin-muted">Sin cambios registrados desde la consola.</p>
-        ) : (
-          <ol className="admin-history">
-            {account.historial.map((entry, index) => (
-              <li key={`${entry.fecha}-${index}`}>
-                <span>{auditLabel(entry.accion)}</span>
-                <time dateTime={entry.fecha ?? undefined}>{formatDateTime(entry.fecha)}</time>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
     </section>
   )
 }
@@ -307,47 +406,35 @@ function AccountEditForm({ account, busy, onCancel, onSave }: {
   }
 
   return (
-    <form className="admin-form" onSubmit={handleSubmit} noValidate>
-      <div className="admin-form-row">
-        <label className="admin-field">
-          <span>Nombre</span>
-          <input value={form.nombre} maxLength={100} onChange={event => setForm({ ...form, nombre: event.target.value })} />
-        </label>
-        <label className="admin-field">
-          <span>Apellido</span>
-          <input value={form.apellido} maxLength={100} onChange={event => setForm({ ...form, apellido: event.target.value })} />
-        </label>
-      </div>
-      <label className="admin-field">
-        <span>Le dicen <em>(opcional)</em></span>
-        <input
-          value={form.nombrePreferido}
-          maxLength={100}
-          onChange={event => setForm({ ...form, nombrePreferido: event.target.value })}
-        />
-      </label>
-      <label className="admin-field">
-        <span>Usuario</span>
-        <input
-          value={form.usuario}
-          maxLength={80}
-          autoCapitalize="none"
-          spellCheck={false}
-          onChange={event => setForm({ ...form, usuario: event.target.value })}
-        />
-      </label>
-      <label className="admin-field">
-        <span>Correo <em>(opcional)</em></span>
-        <input
-          type="email"
-          value={form.correo}
-          maxLength={254}
-          autoCapitalize="none"
-          disabled={!account.datosCompletos}
-          onChange={event => setForm({ ...form, correo: event.target.value })}
-        />
-        {!account.datosCompletos && <small>Tu rol no puede ver ni cambiar el correo completo.</small>}
-      </label>
+    <form className="admin-facts-form" onSubmit={handleSubmit} noValidate>
+      <dl className="admin-facts">
+        <div>
+          <dt><label htmlFor="edit-nombre">Nombre</label></dt>
+          <dd className="admin-facts-pair">
+            <input id="edit-nombre" aria-label="Nombre" placeholder="Nombre" value={form.nombre} maxLength={100} onChange={event => setForm({ ...form, nombre: event.target.value })} />
+            <input aria-label="Apellido" placeholder="Apellido" value={form.apellido} maxLength={100} onChange={event => setForm({ ...form, apellido: event.target.value })} />
+          </dd>
+        </div>
+        <div>
+          <dt><label htmlFor="edit-apodo">Le dicen</label></dt>
+          <dd>
+            <input id="edit-apodo" placeholder="Opcional" value={form.nombrePreferido} maxLength={100} onChange={event => setForm({ ...form, nombrePreferido: event.target.value })} />
+          </dd>
+        </div>
+        <div>
+          <dt><label htmlFor="edit-usuario">Usuario</label></dt>
+          <dd>
+            <input id="edit-usuario" value={form.usuario} maxLength={80} autoCapitalize="none" spellCheck={false} onChange={event => setForm({ ...form, usuario: event.target.value })} />
+          </dd>
+        </div>
+        <div>
+          <dt><label htmlFor="edit-correo">Correo</label></dt>
+          <dd>
+            <input id="edit-correo" type="email" placeholder="Opcional" value={form.correo} maxLength={254} autoCapitalize="none" disabled={!account.datosCompletos} onChange={event => setForm({ ...form, correo: event.target.value })} />
+            {!account.datosCompletos && <small className="admin-masked-note">Oculto para tu rol.</small>}
+          </dd>
+        </div>
+      </dl>
       <div className="admin-actions">
         <button type="button" className="admin-btn admin-btn--quiet" onClick={onCancel} disabled={busy}>Cancelar</button>
         <button type="submit" className="admin-btn admin-btn--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</button>

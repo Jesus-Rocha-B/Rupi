@@ -725,17 +725,17 @@ export const PERMISSION_LABELS: Record<string, string> = {
 }
 
 export const STATE_LABELS: Record<AccountState, string> = {
-  INVITADO: 'Invitada',
-  ACTIVO: 'Activa',
-  BLOQUEADO: 'Bloqueada',
-  DESHABILITADO: 'De baja',
+  INVITADO: 'Invitado',
+  ACTIVO: 'Activo',
+  BLOQUEADO: 'Bloqueado',
+  DESHABILITADO: 'Desactivado',
 }
 
 export const AUDIT_LABELS: Record<string, string> = {
   CUENTA_CREADA: 'Cuenta creada',
   CUENTA_MODIFICADA: 'Datos modificados',
-  CUENTA_DADA_DE_BAJA: 'Dada de baja',
-  CUENTA_REACTIVADA: 'Reactivada',
+  CUENTA_DADA_DE_BAJA: 'Cuenta desactivada',
+  CUENTA_REACTIVADA: 'Cuenta activada',
   SESION_CERRADA: 'Sesión cerrada desde la consola',
   CLAVE_RESTABLECIDA: 'Contraseña restablecida',
   CUENTA_BLOQUEADA: 'Cuenta bloqueada',

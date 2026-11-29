@@ -32,25 +32,55 @@ export function AccountOverview({ revision, admin, onNavigate, onSessionLost }: 
     }).catch(report)
     return () => controller.abort()
   }, [revision, canViewFactor, onSessionLost])
+  const activeCount = counts?.[1] ?? 0
+  const totalCount = counts?.[0] ?? 0
   return <>
     <div className="console-summary">
-      <section><h2>Resumen de cuentas</h2>
-        <p>Cuentas registradas <b>{counts?.[0] ?? '—'}</b></p>
-        <p>Cuentas activas <b>{counts?.[1] ?? '—'}</b></p>
-      </section>
-      <section><h2>Distribución de cuentas por rol</h2>
-        {roles.map(role => <div className="console-role" key={role.codigo}>
-          <span>{ROLE_LABELS[role.codigo] ?? role.nombre}</span>
-          <meter min={0} max={Math.max(1, ...roles.map(item => item.cuentas))} value={role.cuentas} aria-label={role.nombre} />
-          <strong>{role.cuentas}</strong>
-        </div>)}
-        <button className="admin-btn admin-btn--quiet" onClick={() => onNavigate('roles')}>Roles y permisos →</button>
-      </section>
-      {canViewFactor && <section><h2>Doble factor (2FA)</h2>
-        <div className="console-factor"><strong style={{backgroundImage: `conic-gradient(#ff923c ${factor?.total ? 100 * factor.active / factor.total : 0}%, var(--adm-line) 0)`}}><span>{factor ? `${factor.active}/${factor.total}` : '—'}</span></strong>
-          <div>Cuentas protegidas<br />{factor && <small>{factor.total - factor.active} pendientes de QR</small>}</div>
+      <section>
+        <h2>Resumen de cuentas</h2>
+        <div className="console-summary-body console-summary-stats">
+          <div className="console-stat-row">
+            <span>Cuentas registradas</span>
+            <b>{counts ? totalCount : '—'}</b>
+          </div>
+          <div className="console-stat-row">
+            <span>Cuentas activas</span>
+            <b>{counts ? activeCount : '—'}</b>
+          </div>
         </div>
-        <button className="admin-btn admin-btn--quiet" onClick={() => onNavigate('2fa')}>Gestionar doble factor →</button>
+        <div className="console-summary-footer">
+          <span className="console-summary-pill">
+            {counts ? `${activeCount} de ${totalCount} habilitadas` : 'Cargando estado…'}
+          </span>
+        </div>
+      </section>
+      <section>
+        <h2>Distribución por rol</h2>
+        <div className="console-summary-body">
+          {roles.map(role => <div className="console-role" key={role.codigo}>
+            <span>{ROLE_LABELS[role.codigo] ?? role.nombre}</span>
+            <meter min={0} max={Math.max(1, ...roles.map(item => item.cuentas))} value={role.cuentas} aria-label={role.nombre} />
+            <strong>{role.cuentas}</strong>
+          </div>)}
+        </div>
+        <div className="console-summary-footer">
+          <button type="button" className="admin-btn admin-btn--quiet" onClick={() => onNavigate('roles')}>Roles y permisos →</button>
+        </div>
+      </section>
+      {canViewFactor && <section>
+        <h2>Doble factor (2FA)</h2>
+        <div className="console-summary-body console-factor">
+          <strong style={{backgroundImage: `conic-gradient(var(--adm-leaf, #31724b) ${factor?.total ? 100 * factor.active / factor.total : 0}%, var(--adm-line) 0)`}}>
+            <span>{factor ? `${factor.active}/${factor.total}` : '—'}</span>
+          </strong>
+          <div className="console-factor-meta">
+            <strong>Cuentas protegidas</strong>
+            <small>{factor ? `${factor.total - factor.active} pendientes de QR` : 'Consultando…'}</small>
+          </div>
+        </div>
+        <div className="console-summary-footer">
+          <button type="button" className="admin-btn admin-btn--quiet" onClick={() => onNavigate('2fa')}>Gestionar doble factor →</button>
+        </div>
       </section>}
     </div>
     {failed && <p role="status">Algunos indicadores no están disponibles.</p>}

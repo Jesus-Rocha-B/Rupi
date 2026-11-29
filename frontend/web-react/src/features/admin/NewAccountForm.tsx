@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { AdminApiError, createAccount, type AccountDetail, type NewAccount } from '../../services/adminApi'
 import { SESSION_LOST } from './accountStatus'
 
@@ -21,6 +21,7 @@ function suggestUsername(nombre: string, apellido: string) {
 export function NewAccountForm({ onCancel, onCreated, onSessionLost }: Props) {
   const [form, setForm] = useState<NewAccount>(EMPTY)
   const [usernameTouched, setUsernameTouched] = useState(false)
+  const [showOptional, setShowOptional] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -100,25 +101,43 @@ export function NewAccountForm({ onCancel, onCreated, onSessionLost }: Props) {
           />
           <small>Letras sin tildes, números, punto o guion.</small>
         </label>
-        <label className="admin-field">
-          <span>Cómo le gusta que la llamen <em>(opcional)</em></span>
-          <input
-            value={form.nombrePreferido}
-            onChange={event => update('nombrePreferido', event.target.value)}
-            maxLength={100}
-          />
-        </label>
-        <label className="admin-field">
-          <span>Correo <em>(opcional)</em></span>
-          <input
-            type="email"
-            value={form.correo}
-            autoCapitalize="none"
-            onChange={event => update('correo', event.target.value)}
-            maxLength={254}
-          />
-        </label>
-        <p className="admin-muted">Rupi genera una clave temporal fácil de dictar. La verás una sola vez al crear la cuenta.</p>
+        <div className="admin-panel-fold">
+          <button
+            type="button"
+            className="admin-collapse-btn"
+            aria-expanded={showOptional}
+            onClick={() => setShowOptional(open => !open)}
+          >
+            <span className="admin-collapse-title">
+              <strong>Datos opcionales</strong>
+              <small>Apodo y correo</small>
+            </span>
+            <ChevronDown size={18} className="admin-collapse-arrow" aria-hidden="true" />
+          </button>
+          {showOptional && (
+            <div className="admin-collapse-body">
+              <label className="admin-field">
+                <span>Cómo le gusta que la llamen <em>(opcional)</em></span>
+                <input
+                  value={form.nombrePreferido}
+                  onChange={event => update('nombrePreferido', event.target.value)}
+                  maxLength={100}
+                />
+              </label>
+              <label className="admin-field">
+                <span>Correo <em>(opcional)</em></span>
+                <input
+                  type="email"
+                  value={form.correo}
+                  autoCapitalize="none"
+                  onChange={event => update('correo', event.target.value)}
+                  maxLength={254}
+                />
+              </label>
+            </div>
+          )}
+        </div>
+        <p className="admin-muted admin-panel-note">Rupi genera una clave temporal única al crear la cuenta.</p>
         {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}
         <div className="admin-actions">
           <button type="button" className="admin-btn admin-btn--quiet" onClick={onCancel} disabled={busy}>Cancelar</button>

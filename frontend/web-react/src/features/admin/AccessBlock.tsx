@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { KeyRound, LockOpen } from 'lucide-react'
+import { KeyRound, Lock, LockOpen, Pencil } from 'lucide-react'
 import { formatDateTime, lockAccount, resetPassword, unlockAccount, type AccountDetail } from '../../services/adminApi'
 
 interface Props {
@@ -78,11 +78,30 @@ export function AccessBlock({ account, busy, run }: Props) {
             <button type="submit" className="admin-btn admin-btn--sky" disabled={busy}>Guardar contraseña</button>
           </div>
         </form>
+      ) : mode === 'confirmLock' && !account.bloqueada ? (
+        <div className="admin-confirm" role="group" aria-label="Confirmar bloqueo">
+          <p>No podrá ingresar y se cerrará su sesión abierta. Úsalo si la clave se compartió o alguien la usa sin permiso.</p>
+          <div className="admin-actions">
+            <button type="button" className="admin-btn admin-btn--quiet" onClick={() => setMode('idle')}>Cancelar</button>
+            <button
+              type="button"
+              className="admin-btn admin-btn--danger"
+              disabled={busy}
+              onClick={async () => {
+                await run(() => lockAccount(account.id), 'Cuenta bloqueada.')
+                setMode('idle')
+              }}
+            >
+              Sí, bloquear
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="admin-actions admin-actions--start">
+        <div className="admin-access-actions">
           <button
             type="button"
             className="admin-btn admin-btn--sky"
+            title="Generar clave temporal"
             disabled={busy}
             onClick={() =>
               run(
@@ -94,16 +113,35 @@ export function AccessBlock({ account, busy, run }: Props) {
               )
             }
           >
-            <KeyRound size={18} aria-hidden="true" />
-            Generar clave temporal
+            <KeyRound size={16} aria-hidden="true" />
+            Clave temporal
           </button>
-          <button type="button" className="admin-btn admin-btn--quiet" disabled={busy} onClick={() => setMode('typing')}>
-            Escribir una contraseña
+          <button
+            type="button"
+            className="admin-btn admin-btn--quiet"
+            title="Escribir una contraseña manualmente"
+            disabled={busy}
+            onClick={() => setMode('typing')}
+          >
+            <Pencil size={16} aria-hidden="true" />
+            Escribir clave
           </button>
+          {!account.bloqueada && (
+            <button
+              type="button"
+              className="admin-btn admin-btn--danger-quiet"
+              title="Bloquear cuenta"
+              disabled={busy}
+              onClick={() => setMode('confirmLock')}
+            >
+              <Lock size={16} aria-hidden="true" />
+              Bloquear
+            </button>
+          )}
         </div>
       )}
 
-      {account.bloqueada ? (
+      {account.bloqueada && (
         <div className="admin-confirm admin-confirm--calm">
           {account.bloqueoAutomatico && account.bloqueadoHasta ? (
             <p>Se bloqueó sola por varios intentos fallidos. Podrá volver a ingresar el {formatDateTime(account.bloqueadoHasta)}, o ahora si la desbloqueas.</p>
@@ -126,30 +164,6 @@ export function AccessBlock({ account, busy, run }: Props) {
           >
             <LockOpen size={18} aria-hidden="true" />
             Desbloquear
-          </button>
-        </div>
-      ) : mode === 'confirmLock' ? (
-        <div className="admin-confirm" role="group" aria-label="Confirmar bloqueo">
-          <p>No podrá ingresar y se cerrará su sesión abierta. Úsalo si la clave se compartió o alguien la usa sin permiso.</p>
-          <div className="admin-actions">
-            <button type="button" className="admin-btn admin-btn--quiet" onClick={() => setMode('idle')}>Cancelar</button>
-            <button
-              type="button"
-              className="admin-btn admin-btn--danger"
-              disabled={busy}
-              onClick={async () => {
-                await run(() => lockAccount(account.id), 'Cuenta bloqueada.')
-                setMode('idle')
-              }}
-            >
-              Sí, bloquear
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="admin-actions admin-actions--start">
-          <button type="button" className="admin-btn admin-btn--quiet" disabled={busy} onClick={() => setMode('confirmLock')}>
-            Bloquear cuenta
           </button>
         </div>
       )}

@@ -88,7 +88,7 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
         <div className="admin-section-head">
           <div>
             <h1 id="admin-accounts-title">Gestión de usuarios</h1>
-            <p className="admin-muted">Docentes y estudiantes de la plataforma. Ninguna cuenta se borra: se da de baja.</p>
+            <p className="admin-muted">Docentes y estudiantes de la plataforma. Ninguna cuenta se borra: se desactiva.</p>
           </div>
           {canManage && (
             <button type="button" className="admin-btn admin-btn--primary" onClick={() => setPanel({ kind: 'new' })}>
@@ -98,7 +98,9 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
           )}
         </div>
 
-        <AccountOverview revision={reloadKey} admin={admin} onNavigate={onNavigate} onSessionLost={onSessionLost} />
+        {panel.kind === 'none' && (
+          <AccountOverview revision={reloadKey} admin={admin} onNavigate={onNavigate} onSessionLost={onSessionLost} />
+        )}
         <h2>Cuentas</h2>
         <div className="admin-filters" role="search">
           <label className="admin-field admin-field--search">
@@ -127,9 +129,9 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
             value={state}
             options={[
               { value: '', label: 'Todos' },
-              { value: 'ACTIVO', label: 'Activas' },
-              { value: 'BLOQUEADO', label: 'Bloqueadas' },
-              { value: 'DESHABILITADO', label: 'De baja' },
+              { value: 'ACTIVO', label: 'Activo' },
+              { value: 'BLOQUEADO', label: 'Bloqueado' },
+              { value: 'DESHABILITADO', label: 'Desactivado' },
             ]}
             onChange={nextState => { setState(nextState); setPageNumber(1) }}
           />

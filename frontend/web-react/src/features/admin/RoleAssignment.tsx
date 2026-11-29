@@ -12,10 +12,10 @@ interface Props {
 const ROLE_ORDER = ['ESTUDIANTE', 'DOCENTE', 'SOPORTE', 'ADMINISTRADOR']
 
 const ROLE_HINTS: Record<string, string> = {
-  ESTUDIANTE: 'Aprende en la web y el celular. No se combina con otros roles.',
-  DOCENTE: 'Arma rutas, ve reportes y su aula.',
-  SOPORTE: 'Entra a la consola para atender pedidos, sin datos personales completos.',
-  ADMINISTRADOR: 'Gestiona cuentas, roles y la plataforma.',
+  ESTUDIANTE: 'Web y celular (exclusivo)',
+  DOCENTE: 'Rutas, aula y reportes',
+  SOPORTE: 'Consola con datos limitados',
+  ADMINISTRADOR: 'Cuentas, roles y plataforma',
 }
 
 export function RoleAssignment({ account, admin, busy, onSave }: Props) {
@@ -29,17 +29,25 @@ export function RoleAssignment({ account, admin, busy, onSave }: Props) {
 
   return (
     <div className="admin-form">
+      {account.roles.length === 0 && !changed && (
+        <p className="admin-feedback admin-feedback--info" role="status">
+          Esta cuenta no tiene un rol asignado aún. Marca el rol correspondiente y guarda.
+        </p>
+      )}
       <fieldset className="admin-role-checks">
         <legend className="admin-sr-only">Roles de la cuenta</legend>
-        {ROLE_ORDER.map(code => (
-          <label key={code} className={`admin-role-check${selected.includes(code) ? ' is-checked' : ''}`}>
-            <input type="checkbox" checked={selected.includes(code)} onChange={() => toggle(code)} disabled={busy} />
-            <span>
-              <strong>{ROLE_LABELS[code]}</strong>
-              <small>{ROLE_HINTS[code]}</small>
-            </span>
-          </label>
-        ))}
+        {ROLE_ORDER.map(code => {
+          const checked = selected.includes(code)
+          return (
+            <label key={code} className={`admin-role-check${checked ? ' is-checked' : ''}`}>
+              <input type="checkbox" checked={checked} onChange={() => toggle(code)} disabled={busy} />
+              <span className="admin-role-copy">
+                <strong>{ROLE_LABELS[code]}</strong>
+                <small>{ROLE_HINTS[code]}</small>
+              </span>
+            </label>
+          )
+        })}
       </fieldset>
       {problem && changed && <p className="admin-feedback admin-feedback--error" role="alert">{problem}</p>}
       {changed && !problem && (
