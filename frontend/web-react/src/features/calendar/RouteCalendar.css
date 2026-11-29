@@ -1,9 +1,15 @@
-.route-calendar{padding:18px;margin:18px 0;border:2px solid #173e30;border-radius:18px;background:#faf8f5;color:#173e30;box-shadow:0 4px 0 #173e30;font-family:var(--body-font,'Nunito',sans-serif);min-width:0;grid-column:1/-1}
-.route-calendar h3{display:flex;align-items:center;gap:8px;margin:0;font-size:21px}.route-calendar p{font-size:14px;line-height:1.5}.route-calendar label{display:grid;gap:6px;margin:12px 0;font-weight:800}
-.route-calendar button,.route-calendar select,.route-calendar input{font:inherit;min-height:48px;min-width:48px;padding:8px;border:2px solid #31724b;border-radius:10px;background:#fff;color:#173e30;max-width:100%;width:auto}.route-calendar input,.route-calendar select{width:100%;min-width:0}
-.route-calendar button{cursor:pointer;box-shadow:0 3px 0 #173e30;font-weight:800}.route-calendar button:active{transform:translateY(2px);box-shadow:0 1px 0 #173e30}.route-calendar button:disabled{cursor:wait;opacity:.65}.route-calendar :focus-visible{outline:3px solid #246a91;outline-offset:3px}.route-calendar .calendar-save{background:#ffd26a}
+.route-calendar{padding:18px;margin:16px 0 0;border:2px solid #dce7d5;border-radius:24px;background:#fffefa;color:#173e30;box-shadow:0 8px 0 #cad8c2,0 16px 28px rgba(23,62,48,0.08);font-family:var(--body-font,'Nunito',sans-serif);min-width:0;grid-column:1/-1;box-sizing:border-box}
+.route-calendar h3{display:flex;align-items:center;gap:10px;margin:0;font-size:1.08rem;font-weight:900;color:#173e30}
+.calendar-icon-badge{width:34px;height:34px;border-radius:10px;background:#edf7ed;color:#31724b;border:1.5px solid #bdd7b4;display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px}
+.calendar-subtitle{margin:6px 0 12px;font-size:0.84rem;font-weight:700;line-height:1.4;color:#476351}
+.calendar-error-box{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:16px;background:#fff6f3;border:1.5px solid #f4c7ba}
+.calendar-error-text{margin:0;font-size:0.88rem;font-weight:700;line-height:1.4;color:#8c2f19}
+.calendar-status-box{margin:8px 0 0;padding:10px 12px;border-radius:14px;background:#f4faef;border:1.5px solid #bdd7b4;font-size:0.86rem;font-weight:700;line-height:1.4;color:#285e3d}
+.route-calendar p{font-size:14px;line-height:1.5}.route-calendar label{display:grid;gap:6px;margin:12px 0;font-weight:800}
+.route-calendar button,.route-calendar select,.route-calendar input{font:inherit;min-height:48px;min-width:48px;padding:8px 12px;border:2px solid #31724b;border-radius:12px;background:#fff;color:#173e30;max-width:100%;width:auto}.route-calendar input,.route-calendar select{width:100%;min-width:0}
+.route-calendar button{cursor:pointer;box-shadow:0 3px 0 #31724b;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s ease,box-shadow .08s ease}.route-calendar button:hover{background:#f3faee}.route-calendar button:active{transform:translateY(2px);box-shadow:0 1px 0 #31724b}.route-calendar button:disabled{cursor:wait;opacity:.65}.route-calendar :focus-visible{outline:3px solid #246a91;outline-offset:3px}.route-calendar .calendar-save{background:#ffd26a;border-color:#173e30;box-shadow:0 3px 0 #173e30}.route-calendar .calendar-retry-btn{width:100%;background:#ffffff}
 .calendar-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0;text-align:center}.calendar-month strong{text-transform:capitalize}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}.calendar-grid>span{min-height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;border-radius:8px}.calendar-grid small{font-size:9px;line-height:10px}.calendar-grid .has-events{background:#ffd26a;color:#173e30;border:1px solid #31724b}
-.calendar-events{list-style:none;padding:0}.calendar-events li{padding:12px;border-left:5px solid #f95738;margin:12px 0;background:#fffefa;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}.calendar-kind{color:#31724b;font-size:13px;font-weight:900}.calendar-events time,.calendar-events li>span{font-size:14px}.calendar-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.route-calendar form{border-top:2px dashed #31724b;margin-top:18px}.route-calendar form>button{margin:6px 8px 6px 0}
+.calendar-events{list-style:none;padding:0}.calendar-events li{padding:12px;border:1.5px solid #dce7d5;border-left:5px solid #f95738;border-radius:14px;margin:10px 0;background:#fffefa;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}.calendar-kind{color:#31724b;font-size:13px;font-weight:900}.calendar-events time,.calendar-events li>span{font-size:14px}.calendar-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.route-calendar form{border-top:2px dashed #bdd7b4;margin-top:16px;padding-top:12px}.route-calendar form>button{margin:6px 8px 6px 0}
 
 /* =============================================================================
    Modo compacto para el panel del roadmap (ubicado a la izquierda)
@@ -14,7 +20,68 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.route-calendar .refresh-dates-btn {
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 1.5px solid #bdd7b4;
+  background: #f4faef;
+  box-shadow: 0 2px 0 #bdd7b4;
+  flex: 0 0 40px;
+}
+
+.calendar-grid-card {
+  background: #f9fbf8;
+  border: 1.5px solid #dce7d5;
+  border-radius: 16px;
+  padding: 10px 10px 8px;
+  margin-top: 8px;
+}
+
+.calendar-grid-card .calendar-month {
+  margin: 0 0 10px;
+}
+
+.calendar-grid-card .calendar-month strong {
+  text-transform: none;
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+
+.route-calendar .calendar-nav-btn {
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1.5px solid #bdd7b4;
+  box-shadow: 0 2px 0 #bdd7b4;
+}
+
+.calendar-grid-card .calendar-grid b {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #5b6f5e;
+  padding-bottom: 4px;
+}
+
+.calendar-grid-card .calendar-grid > span {
+  min-height: 32px;
+  font-size: 0.84rem;
+}
+
+.calendar-grid-card .calendar-key {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed #dce7d5;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #5b6f5e;
 }
 
 .route-calendar.is-compact {

@@ -1261,6 +1261,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-
 
 .cultural-companion-card.simple-motivational {
   padding: 16px;
+  gap: 12px;
+}
+
+.cultural-companion-card.simple-motivational .companion-rupi-quote {
+  margin: 0;
 }
 
 /* Imagen cultural de la aventura */
@@ -1498,7 +1503,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 12px 14px;
   margin: 0 16px 12px;
   background: #f4faef;
   border: 1.5px solid #bdd7b4;
@@ -1506,10 +1511,36 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-
 }
 
 .companion-rupi-avatar {
-  width: 52px;
-  height: 56px;
-  flex: 0 0 52px;
+  width: 64px;
+  height: 68px;
+  flex: 0 0 64px;
   filter: drop-shadow(0 2px 0 rgba(158, 71, 47, 0.25));
+}
+
+.companion-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.companion-extras-padded {
+  padding: 0 16px 14px;
+}
+
+.companion-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.companion-actions-row .rupi-wardrobe-trigger-btn {
+  margin-top: 0;
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  padding: 8px 10px;
+  white-space: nowrap;
 }
 
 .rupi-quote-body {

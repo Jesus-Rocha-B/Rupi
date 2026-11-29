@@ -1,5 +1,6 @@
 import { ArrowRight, Award, Feather, Play, Sparkles, Star, Volume2 } from 'lucide-react'
 import { RupiCharacter } from './RupiCharacter'
+import { useEquippedAccessories } from '../hooks/useEquippedAccessories'
 import { speakText } from '../utils/speech'
 import type { BadgeDto, RouteDetail, RouteNode } from '../services/learningRoutesApi'
 
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export function RouteOverview({ route, name, badges = [], onSelect, onOpenBadges }: Props) {
+  const [equippedAccessories] = useEquippedAccessories()
   const completed = route.progress.completedNodes
   const total = route.progress.totalNodes || 10
   const lastVisited = route.enrollment?.lastVisitedNodeId
@@ -176,7 +178,7 @@ export function RouteOverview({ route, name, badges = [], onSelect, onOpenBadges
           </div>
 
           <div className="mascot-badge" aria-hidden="true">
-            <RupiCharacter mood="cheering" className="mascot-img-sm" />
+            <RupiCharacter mood="cheering" accessories={equippedAccessories} className="mascot-img-sm" />
             <span className="mascot-cheer">¡Vamos juntos!</span>
           </div>
         </div>

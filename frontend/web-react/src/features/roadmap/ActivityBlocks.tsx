@@ -26,6 +26,7 @@ import {
   type QuestionDto,
 } from '../../services/learningRoutesApi'
 import { RupiCharacter } from '../../components/RupiCharacter'
+import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import { speakText } from '../../utils/speech'
 
 function safeResource(value: string | null) {
@@ -75,6 +76,7 @@ export function ActivityBlocks({ activity, routeId, onComplete, onClose, onOpenB
   const [feedbackMap, setFeedbackMap] = useState<Record<string, AnswerFeedbackResponse>>({})
   const [submittingQuestionId, setSubmittingQuestionId] = useState<string | null>(null)
   const [summary, setSummary] = useState<EvaluationSummaryDto | null>(null)
+  const [equippedAccessories] = useEquippedAccessories()
 
   const isCompleted = activity.state === 'COMPLETADO' || completionResult !== null
   const questions: QuestionDto[] = activity.questions || []
@@ -142,7 +144,7 @@ export function ActivityBlocks({ activity, routeId, onComplete, onClose, onOpenB
         </button>
 
         <div className="celebration-mascot" aria-hidden="true">
-          <RupiCharacter mood="cheering" className="celebration-rupi-svg" />
+          <RupiCharacter mood="cheering" accessories={equippedAccessories} className="celebration-rupi-svg" />
         </div>
 
         <div className="celebration-xp-pill">
@@ -474,6 +476,7 @@ export function ActivityBlocks({ activity, routeId, onComplete, onClose, onOpenB
                       <div className="feedback-mascot-col" aria-hidden="true">
                         <RupiCharacter
                           mood={feedback.isCorrect ? 'cheering' : 'thinking'}
+                          accessories={equippedAccessories}
                           className="feedback-rupi-svg"
                         />
                       </div>

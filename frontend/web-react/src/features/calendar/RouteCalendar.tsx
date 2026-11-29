@@ -1,7 +1,8 @@
 import { EvaluationReminders } from '../reminders/EvaluationReminders'
 import { useEffect, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { calendarRequest, type Schedule, type CalendarEvent } from '../../services/calendarApi'
+import { ApiError } from '../../services/learningRoutesApi'
 import { limaInput, limaInstant, monthCells, occursOn, shiftMonth } from './calendarDates'
 import './RouteCalendar.css'
 
@@ -23,7 +24,15 @@ export function RouteCalendar({ routeId, teacher = false, compact = false }: { r
     const abort = new AbortController()
     calendarRequest<Schedule>(role, routeId, '', {signal: abort.signal}).then(value => {
       if (!abort.signal.aborted) { setData(value); setError('') }
-    }).catch(() => { if (!abort.signal.aborted) setError('No pudimos cargar el calendario. Vuelve a intentarlo.') })
+    }).catch((err) => {
+      if (abort.signal.aborted) return
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+        setData({ classrooms: [], targets: [], events: [] })
+        setError('')
+        return
+      }
+      setError('No pudimos cargar el calendario. Vuelve a intentarlo.')
+    })
     return () => abort.abort()
   }, [role, routeId, retry])
   const selectedRoom = room || data?.classrooms[0]?.id || ''
@@ -52,36 +61,67 @@ export function RouteCalendar({ routeId, teacher = false, compact = false }: { r
     } catch (err) { setError(err instanceof Error ? err.message : 'No se pudo retirar la fecha. Inténtalo otra vez.') }
     finally { setBusy(false) }
   }
-  if (!teacher && data && data.classrooms.length === 0) {
-    return null
-  }
-
-  return <section className={`route-calendar ${compact ? 'is-compact' : ''}`} aria-label="Calendario del aula">
+  return <section className={`route-calendar ${compact ? 'is-compact' : ''}`} aria-label={teacher ? 'Calendario del aula' : 'Calendario de la ruta'}>
     <div className="calendar-title-bar">
-      <h3><CalendarDays aria-hidden="true" /> Calendario del aula</h3>
-      {data && <button type="button" className="refresh-dates-btn" disabled={busy} onClick={() => setRetry(r => r + 1)}>Actualizar fechas</button>}
+      <h3>
+        <span className="calendar-icon-badge" aria-hidden="true">
+          <CalendarDays size={18} />
+        </span>
+        <span>{teacher ? 'Calendario del aula' : 'Calendario de la ruta'}</span>
+      </h3>
     </div>
-    {!compact && <p>Unidades y evaluaciones de nuestra ruta. Horarios de Perú.</p>}
-    {error && <p role="alert">{error} {!data && <button type="button" onClick={() => setRetry(r => r + 1)}>Volver a intentar</button>}</p>}
-    {message && <p role="status">{message}</p>}
-    {!data && !error && <p role="status">Cargando las fechas…</p>}
+    {!compact && <p className="calendar-subtitle">Unidades y evaluaciones · Horario de Perú</p>}
+    {error && (
+      <div className="calendar-error-box" role="alert">
+        <p className="calendar-error-text">{error}</p>
+        {!data && (
+          <button type="button" className="calendar-retry-btn" onClick={() => setRetry(r => r + 1)}>
+            <RotateCcw size={16} aria-hidden="true" />
+            <span>Volver a intentar</span>
+          </button>
+        )}
+      </div>
+    )}
+    {message && <p className="calendar-status-box" role="status">{message}</p>}
+    {!data && !error && <p className="calendar-status-box" role="status">Cargando las fechas…</p>}
     {data && <>
       {data.classrooms.length === 0 ? (
-        <div className="calendar-no-classrooms-box">
-          <p className="calendar-no-classrooms-text">
-            Esta ruta curricular aún no tiene un aula activa asociada para este grado escolar. Puedes continuar planificando y editando tus paradas, preguntas y materiales didácticos con normalidad.
+        <div className={teacher ? 'calendar-no-classrooms-box' : 'calendar-status-box'}>
+          <p className={teacher ? 'calendar-no-classrooms-text' : undefined} style={teacher ? undefined : { margin: 0 }}>
+            {teacher
+              ? 'Esta ruta curricular aún no tiene un aula activa asociada para este grado escolar. Puedes continuar planificando y editando tus paradas, preguntas y materiales didácticos con normalidad.'
+              : 'Aún no hay fechas programadas para esta ruta.'}
           </p>
         </div>
       ) : <>
-        <label>Aula<select aria-label="Aula" value={selectedRoom} disabled={busy} onChange={e => {setRoom(e.target.value); reset()}}>{data.classrooms.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        {(teacher || data.classrooms.length > 1) && (
+          <label>Aula<select aria-label="Aula" value={selectedRoom} disabled={busy} onChange={e => {setRoom(e.target.value); reset()}}>{data.classrooms.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+        )}
         {!teacher && <EvaluationReminders key={routeId} routeId={routeId} classroomId={selectedRoom} />}
-        <div className="calendar-month"><button type="button" aria-label="Mes anterior" onClick={() => setMonth(m => shiftMonth(m, -1))}><ChevronLeft /></button><strong aria-live="polite">{new Intl.DateTimeFormat('es-PE', {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(new Date(`${month}-01T12:00:00Z`))}</strong><button type="button" aria-label="Mes siguiente" onClick={() => setMonth(m => shiftMonth(m, 1))}><ChevronRight /></button></div>
-        <div className="calendar-grid" aria-label="Fechas del mes">
-          {['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(day => <b key={day}>{day}</b>)}
-          {monthCells(month).map((day, index) => { const scheduled = day ? events.filter(e => occursOn(e.start,e.end,day)) : []; return <span key={day ?? index} className={scheduled.length ? 'has-events' : ''} title={scheduled.map(e => e.title).join(', ')} aria-label={day ? `${day}${scheduled.length ? ': ' + scheduled.map(e => e.title).join(', ') : ''}` : undefined}>{day ? Number(day.slice(-2)) : ''}{scheduled.length > 0 && <small aria-hidden="true">●</small>}</span> })}
+        <div className="calendar-grid-card">
+          <div className="calendar-month">
+            <button type="button" className="calendar-nav-btn" aria-label="Mes anterior" onClick={() => setMonth(m => shiftMonth(m, -1))}>
+              <ChevronLeft size={18} />
+            </button>
+            <strong aria-live="polite">
+              {(() => {
+                const raw = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+                  .format(new Date(`${month}-01T12:00:00Z`))
+                  .replace(' de ', ' ')
+                return raw.charAt(0).toUpperCase() + raw.slice(1)
+              })()}
+            </strong>
+            <button type="button" className="calendar-nav-btn" aria-label="Mes siguiente" onClick={() => setMonth(m => shiftMonth(m, 1))}>
+              <ChevronRight size={18} />
+            </button>
+          </div>
+          <div className="calendar-grid" aria-label="Fechas del mes">
+            {['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(day => <b key={day}>{day}</b>)}
+            {monthCells(month).map((day, index) => { const scheduled = day ? events.filter(e => occursOn(e.start,e.end,day)) : []; return <span key={day ?? index} className={scheduled.length ? 'has-events' : ''} title={scheduled.map(e => e.title).join(', ')} aria-label={day ? `${day}${scheduled.length ? ': ' + scheduled.map(e => e.title).join(', ') : ''}` : undefined}>{day ? Number(day.slice(-2)) : ''}{scheduled.length > 0 && <small aria-hidden="true">●</small>}</span> })}
+          </div>
+          <p className="calendar-key">● Hay una unidad o evaluación programada.</p>
         </div>
-        <p className="calendar-key">● Hay una unidad o evaluación programada.</p>
-        {visible.length === 0 && <p>No hay fechas programadas para este mes.</p>}
+        {visible.length === 0 && <p className="calendar-status-box">No hay fechas programadas para este mes.</p>}
         <ol className="calendar-events">{visible.map(event => <li key={event.id}>
           <span className="calendar-kind">{event.type === 'UNIDAD' ? 'Unidad' : 'Evaluación'}</span><strong>{event.title}</strong>
           {event.periodName && <span className="calendar-kind">{event.periodName}</span>}

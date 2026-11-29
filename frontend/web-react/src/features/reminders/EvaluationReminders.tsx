@@ -49,12 +49,17 @@ export function EvaluationReminders({ routeId, classroomId }: { routeId: string;
   const visible = items?.filter(item => item.classroomId === classroomId) ?? []
   const unread = visible.filter(item => !item.read).length
   return <section className="evaluation-reminders" aria-label="Recordatorios de evaluaciones">
-    <h4><Bell size={20} aria-hidden="true" /> Tus próximas evaluaciones</h4>
-    <p>Rupi te avisa durante las 24 horas anteriores. Horarios de Perú.</p>
-    <p role="status">{items === null ? (error ? 'Los recordatorios no están disponibles por el momento.' : 'Buscando recordatorios…') : unread ? `${unread} ${unread === 1 ? 'aviso nuevo' : 'avisos nuevos'}` : 'Estás al día con tus avisos.'}</p>
-    {error && <p role="alert">{error}</p>}
-    <button type="button" onClick={() => setRetry(value => value + 1)}>Actualizar avisos</button>
-    {items !== null && visible.length === 0 && <p>No tienes evaluaciones próximas con recordatorios.</p>}
+    <div className="reminders-header-row">
+      <h4><Bell size={17} aria-hidden="true" /> Próximas evaluaciones</h4>
+    </div>
+    <p className="reminders-status-line" role="status">
+      {items === null
+        ? (error ? 'Los recordatorios no están disponibles por el momento.' : 'Buscando recordatorios…')
+        : unread > 0
+          ? `${unread} ${unread === 1 ? 'aviso nuevo' : 'avisos nuevos'} · Aviso 24 h antes.`
+          : 'Al día · Sin evaluaciones (24 h).'}
+    </p>
+    {error && <p className="reminders-error-line" role="alert">{error}</p>}
     <ul>{visible.map(item => <li key={item.id} className={item.read ? 'is-read' : 'is-new'}>
       <strong>{item.title}</strong>
       <time dateTime={item.startsAt}>{dateLabel(item.startsAt)}</time>

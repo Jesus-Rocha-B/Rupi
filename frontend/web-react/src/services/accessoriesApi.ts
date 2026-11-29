@@ -36,7 +36,9 @@ export async function fetchWardrobe(signal?: AbortSignal): Promise<StudentWardro
   if (!res.ok) {
     throw new Error('No se pudo cargar el armario de accesorios de Rupi.')
   }
-  return res.json()
+  const updated = await res.json()
+  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
+  return updated
 }
 
 export async function unlockAccessory(codigo: string): Promise<AccessoryItem> {
@@ -48,7 +50,9 @@ export async function unlockAccessory(codigo: string): Promise<AccessoryItem> {
     const errorData = await res.json().catch(() => null)
     throw new Error(errorData?.message || 'No se pudo desbloquear el accesorio.')
   }
-  return res.json()
+  const updated = await res.json()
+  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
+  return updated
 }
 
 export async function equipAccessory(codigo: string, equip = true): Promise<AccessoryItem[]> {
@@ -61,7 +65,9 @@ export async function equipAccessory(codigo: string, equip = true): Promise<Acce
     const errorData = await res.json().catch(() => null)
     throw new Error(errorData?.message || 'No se pudo equipar el accesorio.')
   }
-  return res.json()
+  const updated = await res.json()
+  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
+  return updated
 }
 
 export async function fetchEquippedAccessories(signal?: AbortSignal): Promise<Record<string, string>> {
@@ -69,5 +75,7 @@ export async function fetchEquippedAccessories(signal?: AbortSignal): Promise<Re
   if (!res.ok) {
     return {}
   }
-  return res.json()
+  const updated = await res.json()
+  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
+  return updated
 }

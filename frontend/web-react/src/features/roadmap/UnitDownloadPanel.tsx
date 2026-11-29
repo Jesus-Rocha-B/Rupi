@@ -13,6 +13,7 @@ import {
 import { ApiError, downloadUnitPackage, type RouteDetail } from '../../services/learningRoutesApi'
 import { downloadableUnits, LOOSE_UNIT_KEY } from './unitDownloads'
 import { RupiCharacter } from '../../components/RupiCharacter'
+import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import { OfficialStudyResources } from './OfficialStudyResources'
 import './UnitDownloadPanel.css'
 
@@ -72,6 +73,7 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
   }, [route.nodes])
 
   const items = scope === 'unit' ? availableUnits : nodesList
+  const [equippedAccessories] = useEquippedAccessories()
   const [status, setStatus] = useState<Record<string, Status>>({})
   const controllers = useRef(new Map<string, AbortController>())
 
@@ -227,7 +229,7 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
       {/* Mensaje motivador y cercano de Rupi para niños y familias */}
       <aside className="offline-friendly-tip" aria-label="Consejo para estudiar sin internet">
         <div className="tip-rupi-avatar" aria-hidden="true">
-          <RupiCharacter mood="cheering" className="tip-rupi-svg" />
+          <RupiCharacter mood="cheering" accessories={equippedAccessories} className="tip-rupi-svg" />
         </div>
         <div className="tip-text-content">
           <strong>

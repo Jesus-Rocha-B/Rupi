@@ -63,8 +63,8 @@ import { useMapBackground } from '../../utils/mapBackgrounds'
 
 
 
-import { RupiCharacter, type EquippedAccessories } from '../../components/RupiCharacter'
-import { fetchEquippedAccessories } from '../../services/accessoriesApi'
+import { RupiCharacter } from '../../components/RupiCharacter'
+import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 
 import { UnitDownloadPanel } from './UnitDownloadPanel'
 
@@ -332,48 +332,31 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
 
 
   const [mapBg] = useMapBackground(route.versionRouteId)
-  const [equippedAccessories, setEquippedAccessories] = useState<EquippedAccessories>({})
-
-  useEffect(() => {
-    let active = true
-    fetchEquippedAccessories()
-      .then((acc) => {
-        if (!active) return
-        setEquippedAccessories({
-          sombrero: acc.sombrero,
-          vestimenta: acc.vestimenta,
-          fondo: acc.fondo,
-        })
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
-
-
+  const [equippedAccessories] = useEquippedAccessories()
 
   // Separación vertical fija de 145px entre paradas a lo largo del sendero
-
   const STOP_VERTICAL_GAP = 145
-
   const TOP_OFFSET = 75
 
-
-
-  // Bandas curriculares por unidad del MINEDU (HU-04): cada banda empuja hacia abajo las paradas que le siguen
-
+  // Bandas curriculares por unidad del MINEDU (HU-04): omitimos la primera si ya figura en la cabecera superior
   const unitBands = useMemo(() => unitBandsByNode(route), [route])
+  const visibleUnitBands = useMemo(() => {
+    const firstNode = route.nodes[0]
+    const firstUnit = route.curriculum?.units?.[0]
+    const firstBand = firstNode ? unitBands.get(firstNode.id) : undefined
+    if (!firstNode || !firstBand || !firstUnit || firstBand.unit.title !== firstUnit.title) {
+      return unitBands
+    }
+    const next = new Map(unitBands)
+    next.delete(firstNode.id)
+    return next
+  }, [unitBands, route.nodes, route.curriculum])
 
   const UNIT_BAND_GAP = 140
-
   const bandsBefore = useMemo(() => {
-
     let count = 0
-
-    return route.nodes.map(node => (unitBands.has(node.id) ? ++count : count))
-
-  }, [route.nodes, unitBands])
+    return route.nodes.map(node => (visibleUnitBands.has(node.id) ? ++count : count))
+  }, [route.nodes, visibleUnitBands])
 
 
 
@@ -737,7 +720,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
 
           const ThemeIcon = getStopThemeIcon(node, route.area?.code)
 
-          const unitBand = unitBands.get(node.id)
+          const unitBand = visibleUnitBands.get(node.id)
 
 
 

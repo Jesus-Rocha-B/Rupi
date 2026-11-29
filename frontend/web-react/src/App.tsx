@@ -7,6 +7,7 @@ import {
   Calculator,
   Compass,
   FlaskConical,
+  Gamepad2,
   GraduationCap,
   Heart,
   House,
@@ -877,26 +878,38 @@ function App() {
                     )
 
                     return (
-                      <button
-                        type="button"
-                        className="change-grade-btn"
-                        onClick={() => {
-                          if (isCommunity) {
-                            setCurrentView('explorar')
-                          } else {
-                            setSelectedGrade(null)
-                            setSelectedCourse(null)
-                            setRouteId('')
-                            clearStoredNavigation()
-                            resetView()
-                          }
-                        }}
-                        title={isCommunity ? 'Explorar otros roadmaps de la comunidad o docentes' : 'Cambiar de grado o sección escolar'}
-                        aria-label={isCommunity ? 'Cambiar de roadmap' : 'Cambiar de grado o sección escolar'}
-                      >
-                        <Compass size={16} aria-hidden="true" />
-                        <span>{isCommunity ? 'Cambiar roadmap' : 'Cambiar grado'}</span>
-                      </button>
+                      <>
+                        {isCommunity && student.role === 'ESTUDIANTE' && (
+                          <button
+                            type="button"
+                            className="course-switch-tab review-nav"
+                            onClick={() => setCurrentView('repaso')}
+                          >
+                            <Gamepad2 size={18} aria-hidden="true" />
+                            <span>Repasar y jugar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="change-grade-btn"
+                          onClick={() => {
+                            if (isCommunity) {
+                              setCurrentView('explorar')
+                            } else {
+                              setSelectedGrade(null)
+                              setSelectedCourse(null)
+                              setRouteId('')
+                              clearStoredNavigation()
+                              resetView()
+                            }
+                          }}
+                          title={isCommunity ? 'Explorar otros roadmaps de la comunidad o docentes' : 'Cambiar de grado o sección escolar'}
+                          aria-label={isCommunity ? 'Cambiar de roadmap' : 'Cambiar de grado o sección escolar'}
+                        >
+                          <Compass size={16} aria-hidden="true" />
+                          <span>{isCommunity ? 'Cambiar roadmap' : 'Cambiar grado'}</span>
+                        </button>
+                      </>
                     )
                   })()}
                 </div>
@@ -946,7 +959,7 @@ function App() {
                   <FlaskConical size={18} aria-hidden="true" />
                   <span>Ciencia y Tecnología</span>
                 </button>
-                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('repaso')}><span aria-hidden="true">🎒</span><span>Repasar y jugar</span></button>}
+                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('repaso')}><Gamepad2 size={18} aria-hidden="true" /><span>Repasar y jugar</span></button>}
               </nav>
             )}
 
@@ -994,7 +1007,18 @@ function App() {
                         onGuideClick={() => setGuideIndex(index => (index + 1) % guideMessages.length)}
                         onSelectNode={handleOpenNode}
                       />
-                      <RouteCompanion route={selectedRoute} onSelect={handleOpenNode} teacher={student.role === 'DOCENTE'} />
+                      <RouteCompanion
+                        route={selectedRoute}
+                        onSelect={handleOpenNode}
+                        teacher={student.role === 'DOCENTE'}
+                        showCalendar={Boolean(
+                          routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
+                          (selectedRoute as { category?: string }).category === 'COMUNIDAD' ||
+                          routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('PROFESOR') ||
+                          routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('CARLOS') ||
+                          !['COM', 'MAT', 'CYT'].includes(selectedRoute.area?.code || '')
+                        )}
+                      />
                     </div>
                   ) : (
                     <section className="status-panel" role="status">

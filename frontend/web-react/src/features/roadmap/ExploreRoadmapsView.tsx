@@ -1,18 +1,25 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
+  Activity,
+  AlertCircle,
   BookOpen,
   Calculator,
-  SlidersHorizontal,
-  GraduationCap,
-  KeyRound,
-  Search,
-  Users,
-  FlaskConical,
-  Filter,
-  RefreshCw,
   CheckCircle2,
-  AlertCircle,
+  Compass,
+  Filter,
+  FlaskConical,
+  Globe2,
+  GraduationCap,
+  HeartHandshake,
+  KeyRound,
+  Laptop,
+  Languages,
+  Palette,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
   Sparkles,
+  Users,
 } from 'lucide-react'
 import {
   searchAlternativeRoutes,
@@ -34,6 +41,25 @@ interface ExploreRoadmapsViewProps {
 }
 
 type CategoryTab = 'OFICIAL' | 'COMUNIDAD'
+
+const OFFICIAL_AREA_CODES = new Set(['COM', 'MAT', 'CYT'])
+
+const AREA_OPTIONS: {
+  code: string
+  label: string
+  icon: typeof BookOpen
+}[] = [
+  { code: 'COM', label: 'Comunicación', icon: BookOpen },
+  { code: 'MAT', label: 'Matemática', icon: Calculator },
+  { code: 'CYT', label: 'Ciencia y Tecnología', icon: FlaskConical },
+  { code: 'SOC', label: 'Personal Social', icon: Globe2 },
+  { code: 'ART', label: 'Arte y Cultura', icon: Palette },
+  { code: 'REL', label: 'Educación Religiosa', icon: HeartHandshake },
+  { code: 'EFI', label: 'Educación Física', icon: Activity },
+  { code: 'ING', label: 'Inglés', icon: Languages },
+  { code: 'TOE', label: 'Tutoría', icon: Compass },
+  { code: 'TIC', label: 'Computación TIC', icon: Laptop },
+]
 
 export function ExploreRoadmapsView({
   enrolledRoutes,
@@ -210,7 +236,12 @@ export function ExploreRoadmapsView({
         <button
           type="button"
           className={`category-tab-btn ${activeTab === 'OFICIAL' ? 'active oficial' : ''}`}
-          onClick={() => setActiveTab('OFICIAL')}
+          onClick={() => {
+            setActiveTab('OFICIAL')
+            if (filterArea !== 'TODAS' && !OFFICIAL_AREA_CODES.has(filterArea)) {
+              setFilterArea('TODAS')
+            }
+          }}
           aria-pressed={activeTab === 'OFICIAL'}
         >
           <GraduationCap size={20} aria-hidden="true" />
@@ -307,7 +338,7 @@ export function ExploreRoadmapsView({
               </button>
             </div>
 
-            {/* Filtro por Materia Escolar */}
+            {/* Filtro por Materia Escolar (3 oficiales en RUPI; todas las áreas CNEB en Comunidad y Profesores) */}
             <div className="explore-area-chips" role="group" aria-label="Filtrar por materia">
               <button
                 type="button"
@@ -316,27 +347,19 @@ export function ExploreRoadmapsView({
               >
                 Todas las materias
               </button>
-              <button
-                type="button"
-                className={`area-chip-btn ${filterArea === 'COM' ? 'active' : ''}`}
-                onClick={() => setFilterArea('COM')}
-              >
-                <BookOpen size={14} aria-hidden="true" /> Comunicación
-              </button>
-              <button
-                type="button"
-                className={`area-chip-btn ${filterArea === 'MAT' ? 'active' : ''}`}
-                onClick={() => setFilterArea('MAT')}
-              >
-                <Calculator size={14} aria-hidden="true" /> Matemática
-              </button>
-              <button
-                type="button"
-                className={`area-chip-btn ${filterArea === 'CYT' ? 'active' : ''}`}
-                onClick={() => setFilterArea('CYT')}
-              >
-                <FlaskConical size={14} aria-hidden="true" /> Ciencia y Tecnología
-              </button>
+              {AREA_OPTIONS.filter((a) => activeTab === 'COMUNIDAD' || OFFICIAL_AREA_CODES.has(a.code)).map((area) => {
+                const Icon = area.icon
+                return (
+                  <button
+                    key={area.code}
+                    type="button"
+                    className={`area-chip-btn ${filterArea === area.code ? 'active' : ''}`}
+                    onClick={() => setFilterArea(area.code)}
+                  >
+                    <Icon size={14} aria-hidden="true" /> {area.label}
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}

@@ -29,6 +29,7 @@ import {
 } from '../../services/learningRoutesApi'
 import { resolveEducationalVideo, getYouTubeEmbedUrl } from '../../utils/educationalVideos'
 import { RupiCharacter } from '../../components/RupiCharacter'
+import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import { speakText } from '../../utils/speech'
 import { ListenButton } from '../../components/ListenButton'
 import './LessonScreenView.css'
@@ -72,6 +73,7 @@ export function LessonScreenView({
   const [feedbackMap, setFeedbackMap] = useState<Record<string, AnswerFeedbackResponse>>({})
   const [submittingQuestionId, setSubmittingQuestionId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [equippedAccessories] = useEquippedAccessories()
 
   const questions: QuestionDto[] = activity?.questions || []
   const hasQuestions = questions.length > 0
@@ -131,7 +133,7 @@ export function LessonScreenView({
     return (
       <div className="lesson-screen-container" role="main">
         <div className="lesson-loading-card" role="status" aria-live="polite">
-          <RupiCharacter mood="thinking" className="loading-rupi-svg" />
+          <RupiCharacter mood="thinking" accessories={equippedAccessories} className="loading-rupi-svg" />
           <h2>Preparando tu lección...</h2>
           <p>Rupi está organizando tus materiales y videos de clase. ¡Ya casi estamos listos!</p>
         </div>
@@ -144,7 +146,7 @@ export function LessonScreenView({
     return (
       <div className="lesson-screen-container" role="main">
         <div className="lesson-error-card" role="alert">
-          <RupiCharacter mood="thinking" className="loading-rupi-svg" />
+          <RupiCharacter mood="thinking" accessories={equippedAccessories} className="loading-rupi-svg" />
           <h2>No pudimos abrir esta parada</h2>
           <p>{error || 'Esta parada aún no tiene actividades cargadas o se encuentra temporalmente inaccesible.'}</p>
           <button type="button" className="btn-back-to-map" onClick={onBackToRoadmap}>
@@ -162,7 +164,7 @@ export function LessonScreenView({
       <div className="lesson-screen-container celebration-mode" role="main">
         <div className="lesson-celebration-hero" role="region" aria-label="Celebración de parada culminada">
           <div className="celebration-mascot" aria-hidden="true">
-            <RupiCharacter mood="cheering" className="celebration-rupi-svg" />
+            <RupiCharacter mood="cheering" accessories={equippedAccessories} className="celebration-rupi-svg" />
           </div>
 
           <div className="celebration-xp-pill">
@@ -384,7 +386,7 @@ export function LessonScreenView({
           ) : (
             <div className="lesson-illustration-card">
               <div className="illustration-character-col">
-                <RupiCharacter mood="cheering" className="lesson-guide-rupi" />
+                <RupiCharacter mood="cheering" accessories={equippedAccessories} className="lesson-guide-rupi" />
               </div>
               <div className="illustration-text-col">
                 <span className="card-badge-tag">GUÍA DE RUPI</span>
@@ -459,7 +461,7 @@ export function LessonScreenView({
           {/* Banner de Salto a la Práctica / Preguntas */}
           <div className="lesson-action-cta-card">
             <div className="cta-mascot-group">
-              <RupiCharacter mood="cheering" role="mathematician" className="cta-rupi" />
+              <RupiCharacter mood="cheering" role="mathematician" accessories={equippedAccessories} className="cta-rupi" />
               <div className="cta-text-group">
                 <h4>¿Listo para tu reto?</h4>
                 <p>Pon a prueba lo que aprendiste y gana puntos de experiencia.</p>
@@ -589,7 +591,7 @@ export function LessonScreenView({
                     ) : (
                       <div className={`feedback-result-card ${feedback.isCorrect ? 'correct' : 'retry'}`}>
                         <div className="feedback-avatar">
-                          <RupiCharacter mood={feedback.isCorrect ? 'cheering' : 'thinking'} className="rupi-feedback-svg" />
+                          <RupiCharacter mood={feedback.isCorrect ? 'cheering' : 'thinking'} accessories={equippedAccessories} className="rupi-feedback-svg" />
                         </div>
                         <div className="feedback-text-col">
                           <strong>{feedback.isCorrect ? '¡Excelente trabajo!' : '¡Buen intento! Sigamos aprendiendo'}</strong>
@@ -626,7 +628,7 @@ export function LessonScreenView({
             </div>
           ) : (
             <div className="no-questions-card">
-              <RupiCharacter mood="cheering" className="no-q-rupi" />
+              <RupiCharacter mood="cheering" accessories={equippedAccessories} className="no-q-rupi" />
               <h3>¡Excelente lectura y exploración!</h3>
               <p>Esta parada de descubrimiento no tiene preguntas de opción múltiple. Guarda tu avance para sumar experiencia y avanzar en el mapa.</p>
             </div>

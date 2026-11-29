@@ -159,9 +159,9 @@ export function StudentProfileView({
       .then((dataAcc) => {
         if (!active) return
         setEquippedFallback({
-          sombrero: dataAcc.sombrero,
-          vestimenta: dataAcc.vestimenta,
-          fondo: dataAcc.fondo,
+          sombrero: dataAcc.sombrero ?? dataAcc.SOMBRERO ?? null,
+          vestimenta: dataAcc.vestimenta ?? dataAcc.VESTIMENTA ?? null,
+          fondo: dataAcc.fondo ?? dataAcc.FONDO ?? null,
         })
       })
       .catch(() => {

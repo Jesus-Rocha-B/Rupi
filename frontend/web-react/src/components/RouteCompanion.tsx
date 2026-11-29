@@ -1,5 +1,5 @@
 import { RouteCalendar } from '../features/calendar/RouteCalendar'
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Award,
   Bell,
@@ -21,11 +21,11 @@ import {
   Trophy,
   Volume2,
 } from 'lucide-react'
-import { RupiCharacter, type EquippedAccessories } from './RupiCharacter'
+import { RupiCharacter } from './RupiCharacter'
 import { RupiCustomizerModal } from './RupiCustomizerModal'
 import { ClassroomLeaderboardModal } from './ClassroomLeaderboardModal'
 import { DailyGoalRing } from './DailyGoalRing'
-import { fetchEquippedAccessories } from '../services/accessoriesApi'
+import { useEquippedAccessories } from '../hooks/useEquippedAccessories'
 import { StreakBadge } from './StreakBadge'
 import { speakText } from '../utils/speech'
 import type { CulturalContext, CulturalFact, RouteDetail, RouteNode } from '../services/learningRoutesApi'
@@ -35,6 +35,8 @@ type Props = {
   onSelect?: (node: RouteNode) => void
   /** Docente en vista de alumno: el calendario permite gestionar las fechas de sus aulas (HU-13, ruta institucional). */
   teacher?: boolean
+  /** El calendario escolar solo se muestra en roadmaps de comunidad y profesores, no en los oficiales de RUPI. */
+  showCalendar?: boolean
 }
 
 // Catálogo de íconos SVG de Lucide para resolver dinámicamente según la BD (¡Cero emojis!)
@@ -60,7 +62,7 @@ const FACT_ICONS: Record<
   'map-pin': MapPin,
 }
 
-export function RouteCompanion({ route, teacher = false }: Props) {
+export function RouteCompanion({ route, teacher = false, showCalendar = false }: Props) {
   // Identificar la parada actual (EN_CURSO o primera DISPONIBLE)
   const currentNode = useMemo(() => {
     return (
@@ -89,28 +91,38 @@ export function RouteCompanion({ route, teacher = false }: Props) {
 
   const [showCustomizer, setShowCustomizer] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
-  const [equippedAccessories, setEquippedAccessories] = useState<EquippedAccessories>({})
-
-  useEffect(() => {
-    let active = true
-    fetchEquippedAccessories()
-      .then((data) => {
-        if (!active) return
-        setEquippedAccessories({
-          sombrero: data.sombrero,
-          vestimenta: data.vestimenta,
-          fondo: data.fondo,
-        })
-      })
-      .catch(() => {
-        // Fallback silencioso sin romper la interfaz
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  const [equippedAccessories, setEquippedAccessories] = useEquippedAccessories()
 
   // Si no hay contexto cultural, mostrar solo la tarjeta de ánimo pedagógico de Rupi sin romper la pantalla
+  const studentExtras = (
+    <div className="companion-extras">
+      {!teacher && <StreakBadge completedNodes={route.progress.completedNodes} />}
+      {!teacher && <DailyGoalRing compact />}
+      <div className="companion-actions-row">
+        <button
+          type="button"
+          className="rupi-wardrobe-trigger-btn"
+          onClick={() => setShowCustomizer(true)}
+          title="Abrir la tienda y vestir a Rupi"
+          aria-label="Abrir la tienda y vestir a Rupi"
+        >
+          <Shirt size={15} aria-hidden="true" />
+          <span>Vestir a Rupi</span>
+        </button>
+        <button
+          type="button"
+          className="rupi-wardrobe-trigger-btn"
+          onClick={() => setShowLeaderboard(true)}
+          title="Ver la tabla de posiciones de tu aula"
+          aria-label="Ver la tabla de posiciones de tu aula"
+        >
+          <Trophy size={15} aria-hidden="true" />
+          <span>Tabla del Aula</span>
+        </button>
+      </div>
+    </div>
+  )
+
   if (!context || !facts.length) {
     return (
       <aside className="route-companion" aria-label="Acompañamiento de tu ruta">
@@ -119,40 +131,18 @@ export function RouteCompanion({ route, teacher = false }: Props) {
             <RupiCharacter mood="cheering" accessories={equippedAccessories} className="companion-rupi-avatar" />
             <div className="rupi-quote-body">
               <span className="quote-badge">
-                <Sparkles size={16} aria-hidden="true" />
+                <Sparkles size={15} aria-hidden="true" />
                 Mensaje de Rupi
               </span>
               <p className="quote-text">
                 {context?.motivationalMessage ||
                   'No hay prisa en el camino. ¡Cada paso que das te hace crecer!'}
               </p>
-              {!teacher && <StreakBadge completedNodes={route.progress.completedNodes} />}
-            {!teacher && <DailyGoalRing compact />}
-              {!teacher && <DailyGoalRing compact />}
-              <button
-                type="button"
-                className="rupi-wardrobe-trigger-btn"
-                onClick={() => setShowCustomizer(true)}
-                title="Abrir la tienda y vestir a Rupi"
-                aria-label="Abrir la tienda y vestir a Rupi"
-              >
-                <Shirt size={14} aria-hidden="true" />
-                <span>Vestir a Rupi</span>
-              </button>
-              <button
-                type="button"
-                className="rupi-wardrobe-trigger-btn"
-                onClick={() => setShowLeaderboard(true)}
-                title="Ver la tabla de posiciones de tu aula"
-                aria-label="Ver la tabla de posiciones de tu aula"
-              >
-                <Trophy size={14} aria-hidden="true" />
-                <span>Tabla del Aula</span>
-              </button>
             </div>
           </div>
+          {studentExtras}
         </section>
-      <RouteCalendar key={route.versionRouteId} routeId={route.versionRouteId} teacher={teacher} />
+      {showCalendar && <RouteCalendar key={route.versionRouteId} routeId={route.versionRouteId} teacher={teacher} />}
       <RupiCustomizerModal
         isOpen={showCustomizer}
         onClose={() => setShowCustomizer(false)}
@@ -264,30 +254,9 @@ export function RouteCompanion({ route, teacher = false }: Props) {
               Rupi te acompaña
             </span>
             <p className="quote-text">{context.motivationalMessage}</p>
-            {!teacher && <StreakBadge completedNodes={route.progress.completedNodes} />}
-            {!teacher && <DailyGoalRing compact />}
-            <button
-              type="button"
-              className="rupi-wardrobe-trigger-btn"
-              onClick={() => setShowCustomizer(true)}
-              title="Abrir la tienda y vestir a Rupi"
-              aria-label="Abrir la tienda y vestir a Rupi"
-            >
-              <Shirt size={14} aria-hidden="true" />
-              <span>Vestir a Rupi</span>
-            </button>
-            <button
-              type="button"
-              className="rupi-wardrobe-trigger-btn"
-              onClick={() => setShowLeaderboard(true)}
-              title="Ver la tabla de posiciones de tu aula"
-              aria-label="Ver la tabla de posiciones de tu aula"
-            >
-              <Trophy size={14} aria-hidden="true" />
-              <span>Tabla del Aula</span>
-            </button>
           </div>
         </div>
+        <div className="companion-extras-padded">{studentExtras}</div>
 
         {/* 5. Atribución visible de la imagen con enlace a la licencia */}
         <footer className="companion-footer-credit">
@@ -306,7 +275,7 @@ export function RouteCompanion({ route, teacher = false }: Props) {
           </span>
         </footer>
       </section>
-    <RouteCalendar key={route.versionRouteId} routeId={route.versionRouteId} teacher={teacher} />
+    {showCalendar && <RouteCalendar key={route.versionRouteId} routeId={route.versionRouteId} teacher={teacher} />}
     <RupiCustomizerModal
       isOpen={showCustomizer}
       onClose={() => setShowCustomizer(false)}

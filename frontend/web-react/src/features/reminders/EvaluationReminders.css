@@ -1,5 +1,9 @@
-.evaluation-reminders{padding:14px;margin:18px 0;border:2px solid #31724b;border-radius:14px;background:#fff3ce;color:#173e30}
-.evaluation-reminders h4{display:flex;align-items:center;gap:8px;margin:0;font-size:18px}.evaluation-reminders h4 svg{flex:none}
-.evaluation-reminders ul{list-style:none;margin:14px 0 0;padding:0}.evaluation-reminders li{display:flex;flex-direction:column;gap:8px;padding:12px;margin-top:12px;border-left:5px solid #f95738;background:#fffefa;overflow-wrap:anywhere}.evaluation-reminders li.is-read{border-left-color:#31724b}
-.evaluation-reminders time,.evaluation-reminders li>span{font-size:14px}.evaluation-reminders button{min-height:48px;min-width:48px;padding:10px;border:2px solid #173e30;border-radius:10px;box-shadow:0 3px 0 #173e30;color:#173e30;background:#fff;font:inherit;font-weight:800;cursor:pointer}
-.evaluation-reminders button:active{transform:translateY(2px);box-shadow:0 1px 0 #173e30}.evaluation-reminders button:focus-visible{outline:3px solid #246a91;outline-offset:3px}.evaluation-reminders .reminder-read{display:flex;align-items:center;gap:6px;color:#31724b;font-weight:800}
+.evaluation-reminders{padding:10px 12px;margin:10px 0 14px;border:1.5px solid #e6cf8b;border-radius:16px;background:#fff9e6;color:#173e30}
+.reminders-header-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.evaluation-reminders h4{display:flex;align-items:center;gap:7px;margin:0;font-size:0.95rem;font-weight:900;color:#173e30}.evaluation-reminders h4 svg{flex:none;color:#b87d14}
+.reminders-status-line{margin:5px 0 0;font-size:0.78rem;font-weight:700;line-height:1.35;color:#4f4320}
+.reminders-error-line{margin:6px 0 0;font-size:0.82rem;font-weight:700;color:#8c2f19}
+.evaluation-reminders ul{list-style:none;margin:10px 0 0;padding:0}.evaluation-reminders li{display:flex;flex-direction:column;gap:6px;padding:10px 12px;margin-top:8px;border-radius:12px;border:1px solid #eadba9;border-left:4px solid #f95738;background:#fffefa;overflow-wrap:anywhere}.evaluation-reminders li.is-read{border-left-color:#31724b}
+.evaluation-reminders time,.evaluation-reminders li>span{font-size:0.82rem}.evaluation-reminders button{min-height:44px;min-width:44px;padding:8px 12px;border:2px solid #31724b;border-radius:12px;box-shadow:0 2px 0 #31724b;color:#173e30;background:#fff;font:inherit;font-size:0.84rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.evaluation-reminders .reminders-refresh-btn{width:40px;min-width:40px;min-height:40px;padding:0;border-radius:10px;border:1.5px solid #d5bf79;box-shadow:0 2px 0 #d5bf79}
+.evaluation-reminders button:active{transform:translateY(2px);box-shadow:none}.evaluation-reminders button:focus-visible{outline:3px solid #246a91;outline-offset:3px}.evaluation-reminders .reminder-read{display:flex;align-items:center;gap:6px;color:#31724b;font-weight:800}
