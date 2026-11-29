@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { UserRound, TriangleAlert, Plus, RefreshCw, RotateCcw, Search, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { TriangleAlert, Plus, RefreshCw, RotateCcw, Search, ShieldCheck } from 'lucide-react'
 import {
   AdminApiError,
   ROLE_LABELS,
@@ -247,44 +247,67 @@ export function TwoFactorView({ admin, onSessionLost }: Props) {
           </div>
 
           {filteredAccounts.length === 0 ? (
-            <p className="admin-empty-line">No hay cuentas obligatorias con ese filtro.</p>
+            <p className="admin-empty-line" key={`${statusFilter}-empty`}>No hay cuentas obligatorias con ese filtro.</p>
           ) : (
-            <ul className="tfa-account-list">
-              {filteredAccounts.map(row => (
-                <li key={row.id} className="tfa-account-row">
-                  <UserRound className="tfa-avatar" aria-hidden="true"/><div className="tfa-account-info">
-                    <div className="tfa-account-title">
-                      <strong>{row.nombre}</strong>
-                      <span>@{row.usuario}</span>
-                    </div>
-                    <div className="admin-chips">
-                      {row.roles.map(code => (
-                        <span key={code} className={`admin-chip admin-chip--role-${code.toLowerCase()}`}>
-                          {ROLE_LABELS[code] ?? code}
-                        </span>
-                      ))}
-                      <span className={`admin-chip ${row.verificado ? 'admin-chip--ok' : 'admin-chip--warn'}`}>
-                        {row.verificado ? '2FA Activo' : 'Pendiente QR'}
-                      </span>
-                    </div>
-                    {!row.verificado && <small className="admin-muted">Pendiente de activación</small>}{row.activadoEn && (
-                      <small className="admin-muted">Activado: {formatDateTime(row.activadoEn)}</small>
-                    )}
-                  </div>
-                  {overview.puedeGestionar && (
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--quiet"
-                      disabled={busy}
-                      onClick={() => handleResetAccount(row.id)}
-                    >
-                      <RotateCcw size={15} aria-hidden="true" />
-                      Reiniciar QR
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div className="admin-table-wrap tfa-table-wrap" key={statusFilter}>
+              <table className="admin-table tfa-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Usuario</th>
+                    <th>Roles</th>
+                    <th>Pendiente QR</th>
+                    {overview.puedeGestionar && <th className="tfa-col-actions">Acción</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAccounts.map((row, idx) => {
+                    const avatarIndex = Array.from(row.usuario).reduce((hash, c) => hash * 31 + c.charCodeAt(0) | 0, 0) >>> 0 & 3
+                    return (
+                      <tr key={row.id} style={{ '--row-i': idx } as CSSProperties}>
+                        <td>
+                          <div className="tfa-person-cell">
+                            <img className="console-avatar" src={`/explorador-${avatarIndex}.png`} alt="" />
+                            <div className="tfa-person-meta">
+                              <strong>{row.nombre}</strong>
+                              <small>{row.activadoEn ? `Activado: ${formatDateTime(row.activadoEn)}` : 'Pendiente de activación'}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td><span className="tfa-username">@{row.usuario}</span></td>
+                        <td>
+                          <div className="admin-chips">
+                            {row.roles.map(code => (
+                              <span key={code} className={`admin-chip admin-chip--role-${code.toLowerCase()}`}>
+                                {ROLE_LABELS[code] ?? code}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`admin-chip ${row.verificado ? 'admin-chip--ok' : 'admin-chip--warn'}`}>
+                            {row.verificado ? 'No' : 'Sí'}
+                          </span>
+                        </td>
+                        {overview.puedeGestionar && (
+                          <td className="tfa-col-actions">
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--quiet admin-btn--compact"
+                              disabled={busy}
+                              onClick={() => handleResetAccount(row.id)}
+                            >
+                              <RotateCcw size={14} aria-hidden="true" />
+                              Reiniciar QR
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

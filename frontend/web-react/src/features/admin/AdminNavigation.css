@@ -81,7 +81,7 @@
   accent-color:#62d992;
 }
 [data-theme="dark"] .admin-topbar {background:#0b0c0f;color:#fff;border-bottom:2px solid #ffd26a;box-shadow:0 4px 14px rgba(0,0,0,0.45)}
-[data-theme="dark"] .console-workspace .admin-topbar .admin-nav,
+.console-workspace[data-theme="dark"] .admin-topbar .admin-nav,
 [data-theme="dark"] .console-theme {background:#14171d;border-color:#2d333f}
 [data-theme="dark"] .console-sidebar {background:#0d0f12;border-right-color:#232730}
 [data-theme="dark"] .admin-account-popover {background:#14171c;color:#f5f2ea;border-color:#2d333f;box-shadow:0 8px 20px rgba(0,0,0,0.55)}

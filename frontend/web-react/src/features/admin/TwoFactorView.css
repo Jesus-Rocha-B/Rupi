@@ -177,6 +177,7 @@
 .console-workspace[data-theme=dark] .tfa-own-status .admin-btn:not(:disabled):active {box-shadow:0 1px 0 #2e8b57}
 .tfa-metric {--metric-color:var(--accent);position:relative;display:grid;align-content:space-between;gap:8px;text-align:left;font:inherit;color:var(--adm-ink);border-top:5px solid var(--metric-color);cursor:pointer;transition:transform 180ms cubic-bezier(0.22,1,0.36,1),border-color 180ms ease,box-shadow 180ms ease}
 .tfa-metric:hover {transform:translateY(-2px)}
+.tfa-metric[aria-pressed=true] {border-color:var(--metric-color);box-shadow:0 0 0 1px var(--metric-color);transform:translateY(-2px)}
 .tfa-metric[data-filter=ACTIVO] {--metric-color:var(--ok)}
 .tfa-metric[data-filter=PENDIENTE] {--metric-color:var(--warn)}
 .tfa-metric strong {font-size:clamp(34px,3.5vw,54px);line-height:1;color:var(--metric-color)}
@@ -200,28 +201,87 @@
 @media(max-width:1150px){.tfa-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.tfa-overview,.tfa-grid .admin-filters{grid-template-columns:1fr}.tfa-grid .admin-head{flex-wrap:wrap}.tfa-account-info{min-width:150px}}
 
-/* Etiquetas de rol y estado dentro de las filas de doble factor. */
-.tfa-account-row .admin-chip {
+/* Tabla y etiquetas de rol/estado de doble factor. */
+@keyframes tfaRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.tfa-table-wrap {
+  margin-top: 16px;
+}
+.tfa-table tbody tr {
+  animation: tfaRowEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--row-i, 0), 10) * 24ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tfa-table tbody tr { animation: none !important; }
+}
+.tfa-table th,
+.tfa-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+}
+.tfa-table tbody tr:hover td {
+  background: #f5fbf6;
+}
+.console-workspace[data-theme=dark] .tfa-table tbody tr:hover td {
+  background: #171a20 !important;
+}
+.tfa-person-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 210px;
+}
+.tfa-person-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tfa-person-meta strong {
+  color: var(--adm-ink);
+  font-size: 0.96rem;
+  line-height: 1.25;
+}
+.tfa-person-meta small {
+  color: var(--adm-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.tfa-username {
+  color: var(--adm-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tfa-col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.tfa-table .admin-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
-  padding: 5px 10px;
-  border: 1px solid var(--accent);
+  padding: 3px 10px;
+  border-width: 1.5px;
   border-radius: 9px;
-  background: var(--card);
-  color: var(--adm-ink);
-  font-weight: 700;
-  line-height: 1.2;
-  box-shadow: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.25;
 }
-.tfa-account-row :is(.admin-chip--ok, .admin-chip--warn)::before {
+.tfa-table :is(.admin-chip--ok, .admin-chip--warn)::before {
   content: '';
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--ok);
 }
-.tfa-account-row .admin-chip--warn::before {
+.tfa-table .admin-chip--warn::before {
   background: var(--warn);
 }
 
