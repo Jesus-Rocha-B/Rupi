@@ -218,3 +218,20 @@
 .tfa-account-row .admin-chip--warn::before {
   background: var(--warn);
 }
+
+/* Compact enrollment panel within the administrative console. */
+.console-workspace .tfa-setup-wrap {
+  box-sizing: border-box; width: 80%; margin-inline: auto; padding: 14px;
+  background: var(--adm-paper); border: 1px solid var(--nav-edge); border-radius: 12px;
+}
+.tfa-setup-wrap .rupi-2fa-card { gap: 12px; }
+.tfa-setup-wrap .rupi-2fa-steps { gap: 14px; }
+.tfa-setup-wrap .rupi-2fa-guide { min-width: 0; gap: 8px; }
+.tfa-setup-wrap :is(.rupi-2fa-step-title,.rupi-2fa-code-field span,.rupi-2fa-head h2,.rupi-2fa-secret-row code) { color: var(--adm-ink); }
+.tfa-setup-wrap :is(.rupi-2fa-muted,.rupi-2fa-head p) { color: var(--adm-muted); }
+.tfa-setup-wrap :is(.rupi-2fa-secret-row,.rupi-2fa-code-field input) { background: var(--adm-paper-deep); color: var(--adm-ink); border: 1px solid var(--adm-line); }
+.tfa-setup-wrap .rupi-2fa-code-field input { width: min(100%, 18rem); box-sizing:border-box; }
+.tfa-setup-wrap :is(.rupi-2fa-icon,.rupi-2fa-copy-btn) { color:var(--nav-accent); background:var(--adm-paper); border:1px solid var(--nav-edge); }
+.tfa-setup-wrap .rupi-2fa-copy-btn:hover { background:var(--nav-tint); }
+.tfa-setup-wrap :is(button,input):focus-visible { outline: 2px solid var(--nav-edge); outline-offset:2px; }
+@media (max-width:850px) { .console-workspace .tfa-setup-wrap { width:100%; } }

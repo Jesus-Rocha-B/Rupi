@@ -1,7 +1,5 @@
 import {
-  Activity,
-  AlertOctagon,
-  BarChart3,
+
   CheckCircle2,
   Clock,
   Database,
@@ -17,6 +15,7 @@ import {
   type TimeSeriesPoint,
 } from '../../services/adminApi'
 import { useArchitectureDashboard } from './useArchitectureDashboard'
+import './ArchitectureDashboardView.css'
 
 interface Props {
   onSessionLost: (message: string) => void
@@ -107,93 +106,12 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
 
         {error && <p className="admin-feedback admin-feedback--error" role="alert">{error}</p>}
 
-        {/* 4 KPIs de Alto Nivel: Uptime 24h, 7d/30d, Errores y Servidor */}
-        {resumen && (
-          <div className="admin-kpi-grid">
-            {/* KPI 1: Uptime 24 Horas */}
-            <div className="admin-kpi-card admin-kpi-card--primary">
-              <div className="admin-kpi-header">
-                <span className="admin-kpi-label">Uptime 24 Horas</span>
-                <span className={`admin-sla-badge admin-sla-badge--${resumen.slaCalidad.toLowerCase()}`}>
-                  {resumen.slaCalidad}
-                </span>
-              </div>
-              <div className="admin-kpi-value">
-                {resumen.uptime24h.toFixed(2)}
-                <span className="admin-kpi-unit">%</span>
-              </div>
-              <p className="admin-kpi-sub">
-                {resumen.segundosCaida24h === 0
-                  ? '✓ 100 % de fluidez en clases'
-                  : `Fuera de servicio: ${resumen.tiempoCaidaTexto24h}`}
-              </p>
-            </div>
-
-            {/* KPI 2: Uptime 7d y 30d */}
-            <div className="admin-kpi-card">
-              <div className="admin-kpi-header">
-                <span className="admin-kpi-label">Disponibilidad Histórica</span>
-                <Clock size={18} className="admin-kpi-icon" aria-hidden="true" />
-              </div>
-              <div className="admin-kpi-split">
-                <div>
-                  <span className="admin-split-label">7 Días</span>
-                  <strong className="admin-split-val">{resumen.uptime7d.toFixed(2)}%</strong>
-                </div>
-                <div className="admin-split-divider" />
-                <div>
-                  <span className="admin-split-label">30 Días</span>
-                  <strong className="admin-split-val">{resumen.uptime30d.toFixed(2)}%</strong>
-                </div>
-              </div>
-              <p className="admin-kpi-sub">Compromiso SLA escolar: ≥ 99.00 %</p>
-            </div>
-
-            {/* KPI 3: Errores Reportados */}
-            <div className="admin-kpi-card">
-              <div className="admin-kpi-header">
-                <span className="admin-kpi-label">Errores Reportados</span>
-                <AlertOctagon size={18} className="admin-kpi-icon" aria-hidden="true" />
-              </div>
-              <div className="admin-kpi-value">
-                {resumen.totalErroresReportados}
-                <span className="admin-kpi-unit">totales</span>
-              </div>
-              <p className="admin-kpi-sub">
-                {resumen.errores24h} en las últimas 24 horas · {resumen.incidentesAbiertos} incidente(s) abierto(s)
-              </p>
-            </div>
-
-            {/* KPI 4: Estado del Servidor Principal */}
-            <div className="admin-kpi-card">
-              <div className="admin-kpi-header">
-                <span className="admin-kpi-label">Servidor Principal</span>
-                <Server size={18} className="admin-kpi-icon" aria-hidden="true" />
-              </div>
-              <div className="admin-kpi-server-status">
-                <span className={`admin-server-dot admin-server-dot--${resumen.estadoServidor.toLowerCase()}`} />
-                <span className="admin-server-text">{resumen.estadoServidor}</span>
-              </div>
-              <p className="admin-kpi-sub">
-                Latencia promedio: <strong>{resumen.latenciaPromedioMs} ms</strong>
-              </p>
-            </div>
-          </div>
-        )}
       </section>
-
-      {/* Gráficos en Tiempo Real (Uptime y Conteo de Errores) */}
-      {data && (
-        <section className="admin-card" aria-labelledby="admin-charts-title">
-          <div className="admin-section-head">
-            <div>
-              <h2 id="admin-charts-title">Métricas de Fluidez y Errores en Tiempo Real</h2>
-              <p className="admin-muted">
-                Visualización continua de estabilidad y fallos detectados por intervalo de tiempo.
-              </p>
-            </div>
-
-            {/* Selector de Ventana Temporal (24h vs 7d) */}
+      {data && resumen && <div className="uptime-layout">
+        <div className="uptime-column">
+          <section className="admin-card">
+            <div className="admin-section-head">
+              <h2>Métricas de fluidez y uptime ({timeWindow === '24h' ? '24 h' : '7 días'})</h2>
             <div className="admin-actions">
               <div className="admin-pill-selector">
                 <button
@@ -201,114 +119,34 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
                   className={`admin-pill-btn ${timeWindow === '24h' ? 'is-active' : ''}`}
                   onClick={() => setTimeWindow('24h')}
                 >
-                  Últimas 24 horas (Horas)
+                  Últimas 24 horas
                 </button>
                 <button
                   type="button"
                   className={`admin-pill-btn ${timeWindow === '7d' ? 'is-active' : ''}`}
                   onClick={() => setTimeWindow('7d')}
                 >
-                  Últimos 7 días (Días)
+                  Últimos 7 días
                 </button>
               </div>
             </div>
           </div>
-
-          <div className="admin-charts-container">
-            {/* Gráfico 1: Curva de Uptime y Disponibilidad */}
-            <div className="admin-chart-box">
-              <div className="admin-chart-box-head">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Activity size={18} color="var(--adm-leaf)" aria-hidden="true" />
-                  <h3>Porcentaje de Uptime ({timeWindow === '24h' ? '24 horas' : '7 días'})</h3>
-                </div>
                 <span className="admin-chart-legend">
                   <span className="admin-legend-dot admin-legend-dot--leaf" />
                   Disponibilidad (%)
                 </span>
-              </div>
-
               <UptimeSvgChart
                 points={serie}
                 activeIndex={activePointIndex}
                 onHoverPoint={setActivePointIndex}
               />
+            <div className="uptime-highlights">
+              <div><CheckCircle2/><span><strong>Uptime 24 h</strong><small>{resumen.uptime24h.toFixed(2)} % · {resumen.slaCalidad} · {resumen.tiempoCaidaTexto24h} de caída</small></span></div>
+              <div><Clock/><span><strong>Disponibilidad histórica</strong><small>7 días: {resumen.uptime7d.toFixed(2)} % · 30 días: {resumen.uptime30d.toFixed(2)} % · SLA ≥ 99 %</small></span></div>
             </div>
-
-            {/* Gráfico 2: Conteo de Errores por Intervalo */}
-            <div className="admin-chart-box">
-              <div className="admin-chart-box-head">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <BarChart3 size={18} color="var(--adm-orange)" aria-hidden="true" />
-                  <h3>Frecuencia de Errores ({timeWindow === '24h' ? 'por hora' : 'por día'})</h3>
-                </div>
-                <span className="admin-chart-legend">
-                  <span className="admin-legend-dot admin-legend-dot--orange" />
-                  Errores detectados
-                </span>
-              </div>
-
-              <ErrorsBarChart
-                points={serie}
-                activeIndex={activePointIndex}
-                onHoverPoint={setActivePointIndex}
-              />
-            </div>
-          </div>
-
-          {/* Desglose de Errores por Categoría de Arquitectura */}
-          <div className="admin-error-breakdown">
-            <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem', color: 'var(--adm-forest)' }}>
-              Composición de errores por subsistema técnico
-            </h3>
-            <div className="admin-breakdown-grid">
-              {data.desgloseErrores.map(cat => (
-                <div key={cat.categoria} className="admin-breakdown-card">
-                  <div className="admin-breakdown-head">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <CategoryIcon name={cat.categoria} />
-                      <strong style={{ fontSize: '0.92rem' }}>{cat.categoria}</strong>
-                    </div>
-                    <span className="admin-breakdown-count">{cat.cantidad}</span>
-                  </div>
-
-                  <div className="admin-breakdown-bar-bg" aria-hidden="true">
-                    <div
-                      className="admin-breakdown-bar-fill"
-                      style={{ width: `${cat.porcentaje}%`, background: cat.color }}
-                    />
-                  </div>
-
-                  <div className="admin-breakdown-footer">
-                    <span className="admin-muted" style={{ fontSize: '0.8rem' }}>
-                      {cat.descripcion}
-                    </span>
-                    <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--adm-forest)' }}>
-                      {cat.porcentaje}%
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Historial de Caídas del Servidor Principal (Criterio 3) */}
-      {data && (
-        <section className="admin-card" aria-labelledby="admin-outages-title">
-          <div className="admin-section-head">
-            <div>
-              <h2 id="admin-outages-title">Historial de Caídas del Servidor Principal (HU-48)</h2>
-              <p className="admin-muted">
-                Registro inmutable de interrupciones, duración exacta y evaluación de impacto en la jornada escolar.
-              </p>
-            </div>
-            <span className="admin-badge admin-badge--success">
-              {data.historialCaidas.length} evento(s) registrado(s)
-            </span>
-          </div>
-
+          </section>
+          <section className="admin-card">
+            <div className="admin-section-head"><h2>Historial de caídas</h2><small>{data.historialCaidas.length} eventos registrados</small></div>
           {data.historialCaidas.length === 0 ? (
             <div className="admin-alert-empty" role="status">
               <CheckCircle2 size={24} aria-hidden="true" />
@@ -322,21 +160,15 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
               <table className="admin-matrix">
                 <thead>
                   <tr>
-                    <th scope="col">Servidor</th>
                     <th scope="col">Tipo</th>
                     <th scope="col">Inicio</th>
-                    <th scope="col">Restablecido</th>
                     <th scope="col">Duración</th>
                     <th scope="col">Motivo Técnico</th>
-                    <th scope="col">Impacto en Colegios</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.historialCaidas.map(outage => (
                     <tr key={outage.id}>
-                      <td>
-                        <span className="admin-service-code">{outage.servidor}</span>
-                      </td>
                       <td>
                         <span
                           className={`admin-incident-badge ${
@@ -349,25 +181,15 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
                         </span>
                       </td>
                       <td>{formatDateTime(outage.iniciadoEn)}</td>
-                      <td>{formatDateTime(outage.restablecidoEn)}</td>
                       <td>
                         <strong style={{ color: 'var(--adm-forest)' }}>{outage.duracionTexto}</strong>
                       </td>
                       <td>
-                        <div style={{ maxWidth: '320px' }}>
-                          <span style={{ fontSize: '0.88rem', fontWeight: 700 }}>{outage.motivo}</span>
-                          {outage.codigoError && (
-                            <code style={{ display: 'block', fontSize: '0.78rem', color: 'var(--adm-muted)' }}>
-                              Ref: {outage.codigoError}
-                            </code>
-                          )}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="admin-muted" style={{ fontSize: '0.85rem' }}>
-                          {outage.impactoColegios}
-                        </span>
-                      </td>
+                      <details><summary>{outage.motivo}</summary>
+                        <p>{outage.servidor} · {outage.restablecidoEn ? formatDateTime(outage.restablecidoEn) : 'En curso'}</p>
+                        <p>{outage.impactoColegios}</p>{outage.codigoError && <code>{outage.codigoError}</code>}
+                      </details>
+                    </td>
                     </tr>
                   ))}
                 </tbody>
@@ -375,7 +197,30 @@ export function ArchitectureDashboardView({ onSessionLost }: Props) {
             </div>
           )}
         </section>
-      )}
+        </div>
+        <div className="uptime-column">
+          <section className="admin-card"><div className="admin-section-head"><h2>Servidor principal</h2><span className="uptime-status"><i className={`admin-server-dot admin-server-dot--${resumen.estadoServidor.toLowerCase()}`}/>{resumen.estadoServidor}</span></div>
+            <p>Latencia promedio: <strong>{resumen.latenciaPromedioMs} ms</strong></p>
+          </section>
+          <section className="admin-card"><h2>Incidentes y errores (24 h)</h2>
+            <strong className="uptime-count">{resumen.errores24h}</strong>
+            <p>{resumen.incidentesAbiertos} incidentes abiertos · {resumen.totalErroresReportados} errores históricos</p>
+            <details><summary>Ver frecuencia de errores ({timeWindow})</summary>
+              <ErrorsBarChart
+                points={serie}
+                activeIndex={activePointIndex}
+                onHoverPoint={setActivePointIndex}
+              />
+            </details>
+          </section>
+          <section className="admin-card"><h2>Errores por subsistema</h2>
+            {data.desgloseErrores.map(cat => <details className="uptime-system" key={cat.categoria}>
+              <summary><CategoryIcon name={cat.categoria}/><strong>{cat.categoria}</strong><small>{cat.cantidad} errores · {cat.porcentaje}%</small></summary>
+              <p>{cat.descripcion}</p>
+            </details>)}
+          </section>
+        </div>
+      </div>}
     </div>
   )
 }
@@ -407,7 +252,7 @@ function UptimeSvgChart({
   // Asegura geometría y trazado válidos incluso con un solo punto registrado
   const chartPoints = points.length === 1 ? [points[0], points[0]] : points
 
-  const width = 600
+  const width = 500
   const height = 220
   const paddingX = 40
   const paddingY = 24
@@ -427,15 +272,16 @@ function UptimeSvgChart({
   const polyPoints = chartPoints.map((p, i) => `${getX(i)},${getY(p.uptimePercent)}`).join(' ')
   const areaPoints = `${getX(0)},${height - paddingY} ${polyPoints} ${getX(chartPoints.length - 1)},${height - paddingY}`
 
-  const activePoint = activeIndex !== null && points[activeIndex] ? points[activeIndex] : null
+  const selected = Math.min(activeIndex ?? points.length - 1, points.length - 1)
+  const activePoint = points[selected]
 
   return (
-    <div className="admin-svg-wrapper">
+    <div className="admin-svg-wrapper uptime-explorer">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="admin-chart-svg"
-        preserveAspectRatio="none"
-        onMouseLeave={() => onHoverPoint(null)}
+        preserveAspectRatio="xMidYMid meet"
+
       >
         <defs>
           <linearGradient id="uptimeGrad" x1="0" y1="0" x2="0" y2="1">
@@ -490,9 +336,10 @@ function UptimeSvgChart({
         {points.map((p, i) => {
           const cx = getX(i)
           const cy = getY(p.uptimePercent)
-          const isSelected = activeIndex === i
+          const isSelected = selected === i
           return (
-            <g key={p.timestamp || i} onMouseEnter={() => onHoverPoint(i)}>
+            <g key={p.timestamp || i} onPointerEnter={() => onHoverPoint(i)} onClick={() => onHoverPoint(i)}>
+              <circle cx={cx} cy={cy} r={11} fill="transparent" />
               <circle
                 cx={cx}
                 cy={cy}
@@ -520,21 +367,17 @@ function UptimeSvgChart({
         })}
       </svg>
 
-      {/* Tooltip flotante al pasar el mouse */}
-      {activePoint && activeIndex !== null && (
-        <div
-          className="admin-chart-tooltip"
-          style={{
-            left: `${(getX(activeIndex) / width) * 100}%`,
-            top: `${(getY(activePoint.uptimePercent) / height) * 100}%`,
-          }}
-        >
-          <strong>{activePoint.etiqueta}</strong>
-          <div>Uptime: {activePoint.uptimePercent}%</div>
-          <div>Latencia: {activePoint.latenciaMs} ms</div>
-          {activePoint.errores > 0 && <div style={{ color: '#b8381c' }}>Errores: {activePoint.errores}</div>}
-        </div>
-      )}
+      <div className="uptime-reading">
+        <strong>{activePoint.etiqueta}</strong>
+        <span>Disponibilidad: {activePoint.uptimePercent}%</span>
+        <span>Latencia: {activePoint.latenciaMs} ms</span>
+        <span>Errores: {activePoint.errores}</span>
+      </div>
+      {points.length > 1 && <label>Explorar periodo
+        <input type="range" min={0} max={points.length - 1} value={selected}
+          aria-valuetext={activePoint.etiqueta + ', disponibilidad ' + activePoint.uptimePercent + '%'}
+          onChange={event => onHoverPoint(Number(event.target.value))} />
+      </label>}
     </div>
   )
 }

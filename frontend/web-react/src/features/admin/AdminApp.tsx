@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, BarChart3, BookOpen, Check, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, Moon, Sun, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { AdminApiError, adminLogout, fetchAdminSession, type Administrator } from '../../services/adminApi'
 import { AccessPolicyView } from './AccessPolicyView'
 import { AccountsView } from './AccountsView'
@@ -53,9 +53,9 @@ export function AdminApp() {
   const [notice, setNotice] = useState<string | null>(null)
   const [section, setSection] = useState<SectionId>('cuentas')
   const [dark, setDark] = useState(() => localStorage.getItem('rupi-admin-theme') !== 'light')
-  function toggleTheme() {
-    localStorage.setItem('rupi-admin-theme', dark ? 'light' : 'dark')
-    setDark(!dark)
+  function chooseTheme(useDark: boolean) {
+    localStorage.setItem('rupi-admin-theme', useDark ? 'dark' : 'light')
+    setDark(useDark)
   }
 
   useEffect(() => {
@@ -165,11 +165,17 @@ export function AdminApp() {
       </header>
       <aside className="console-sidebar">
         {currentGroup && current?.id !== 'catalogo' && current?.id !== 'moderacion' && <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}><span className="admin-section-context">{currentGroup.label}</span>{availableSections.filter(s => currentGroup.sections.includes(s.id)).map(item => { const Icon = item.icon; return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" />{item.label}</button> })}</nav>}
-        <button type="button" className="console-theme" aria-pressed={dark} aria-label="Versión oscura" onClick={toggleTheme}>
+        <div className="rupi-theme-picker" role="group" aria-label="Tema del panel">
           <img src="/rupi-logo.jpg" alt="" />
-          <span className={dark ? 'selected' : ''}>Versión oscura</span>
-          <span className={!dark ? 'selected' : ''}>Versión clara</span>
-        </button>
+          <div className="rupi-theme-options">
+            <button type="button" aria-pressed={dark} onClick={() => chooseTheme(true)}>
+              <Moon size={16} aria-hidden="true" /> Oscuro {dark && <Check size={13} aria-hidden="true" />}
+            </button>
+            <button type="button" aria-pressed={!dark} onClick={() => chooseTheme(false)}>
+              <Sun size={16} aria-hidden="true" /> Claro {!dark && <Check size={13} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
       </aside>
       <main id="admin-main" className="admin-main">
         <p>{currentGroup?.label} › {current?.label}</p>

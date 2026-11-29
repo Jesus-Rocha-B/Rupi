@@ -17,6 +17,7 @@ import {
   type SyncDeviceComparison,
   type SyncTrafficEvent,
 } from '../../services/adminApi'
+import './SyncAuditView.css'
 import { SESSION_LOST } from './accountStatus'
 
 interface Props {
@@ -61,7 +62,7 @@ export function SyncAuditView({ onSessionLost }: Props) {
   }, [tick, onSessionLost])
 
   return (
-    <div className="admin-health">
+    <div className="admin-health sync-audit">
       <section className="admin-card" aria-labelledby="admin-sync-title">
         <div className="admin-section-head">
           <div>
@@ -181,7 +182,8 @@ export function SyncAuditView({ onSessionLost }: Props) {
             <div className="admin-actions">
               <button
                 type="button"
-                className={`admin-btn ${activeTab === 'comparativa' ? 'admin-btn--sky' : 'admin-btn--quiet'}`}
+                className="sync-view-button"
+                aria-pressed={activeTab === 'comparativa'}
                 onClick={() => setActiveTab('comparativa')}
               >
                 <ArrowLeftRight size={16} aria-hidden="true" />
@@ -189,7 +191,8 @@ export function SyncAuditView({ onSessionLost }: Props) {
               </button>
               <button
                 type="button"
-                className={`admin-btn ${activeTab === 'bitacora' ? 'admin-btn--sky' : 'admin-btn--quiet'}`}
+                className="sync-view-button"
+                aria-pressed={activeTab === 'bitacora'}
                 onClick={() => setActiveTab('bitacora')}
               >
                 Tráfico en tiempo real ({data.eventosRecientes.length})
@@ -254,7 +257,7 @@ function ComparativaTable({ comparaciones }: { comparaciones: SyncDeviceComparis
                 </td>
                 <td>
                   <span
-                    className={`admin-badge admin-badge--${
+                    className={`sync-state admin-badge--${
                       item.estado === 'DISCREPANCIA'
                         ? 'error'
                         : item.estado === 'SINCRONIZADO'

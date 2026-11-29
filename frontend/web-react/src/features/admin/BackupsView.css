@@ -1,207 +1,45 @@
-/* HU-57 · Respaldos automáticos nocturnos: cuaderno de registro escolar con sellos táctiles. */
-.backups-view h2 {
-  margin: 0 0 12px;
-  color: var(--adm-forest);
-  font-size: 1.2rem;
+.backups-view { display:grid; gap:18px; color:var(--adm-ink); font-size:1rem; }
+.backups-view h1 { font-size:clamp(1.7rem,2.3vw,2.4rem); }
+.backups-view h2 { margin:0; font-size:1.35rem; }
+.backups-view .admin-section-head { margin:0; }
+.backups-strip, .backups-form, .backups-section {
+  background:var(--adm-paper); border:1px solid var(--adm-line); border-radius:14px; padding:clamp(16px,1.6vw,26px); min-width:0;
 }
-
-.backups-form {
-  display: grid;
-  gap: 18px;
-}
-
-.backups-group {
-  margin: 0;
-  padding: 18px 20px 20px;
-  border: 2px solid var(--adm-line);
-  border-radius: 16px;
-  background: #fffdf8;
-  box-shadow: 0 4px 0 var(--adm-paper-deep);
-  min-width: 0;
-}
-
-.backups-group legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  color: var(--adm-forest);
-  font-size: 1.1rem;
-  font-weight: 900;
-}
-
-.backups-group legend svg {
-  color: var(--adm-leaf);
-}
-
-.backups-group > .admin-muted {
-  margin: 0 0 14px;
-  line-height: 1.5;
-}
-
-.backups-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  align-items: start;
-  gap: 16px;
-}
-
-.backups-switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  margin-bottom: 14px;
-  font-weight: 800;
-  color: var(--adm-forest);
-  cursor: pointer;
-}
-
-.backups-switch input {
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  accent-color: var(--adm-leaf);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.backups-switch input:focus-visible {
-  outline: 3px solid var(--adm-sky);
-  outline-offset: 3px;
-}
-
-.backups-summary {
-  margin: 0;
-  padding: 14px 16px;
-  border: 2px solid var(--adm-sun);
-  border-left: 8px solid var(--adm-sun-dark);
-  border-radius: 14px;
-  background: #fff8e3;
-  color: var(--adm-ink);
-  font-weight: 600;
-  line-height: 1.55;
-}
-
-.backups-summary strong {
-  color: var(--adm-forest);
-}
-
-.backups-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.backups-footer .admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.backups-section {
-  margin-top: 26px;
-  padding-top: 22px;
-  border-top: 2px dashed var(--adm-line);
-}
-
-.backups-tasks-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 14px;
-}
-
-.backups-task-card {
-  padding: 14px 16px;
-  border: 2px solid var(--adm-line);
-  border-left: 6px solid var(--adm-sky);
-  border-radius: 14px;
-  background: #fffdf8;
-  display: grid;
-  gap: 8px;
-}
-
-.backups-task-card header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-weight: 800;
-  color: var(--adm-forest);
-}
-
-.backups-code {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--adm-paper-deep);
-  border: 1px solid var(--adm-line);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.85rem;
-  color: var(--adm-ink);
-  overflow-x: auto;
-  word-break: break-all;
-}
-
-.backups-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.backups-history-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px 16px;
-  padding: 14px 16px;
-  border: 2px solid var(--adm-line);
-  border-left: 8px solid var(--adm-leaf);
-  border-radius: 14px;
-  background: #fffdf8;
-}
-
-.backups-history-row.is-failed {
-  border-left-color: var(--adm-orange);
-  background: #fff7f4;
-}
-
-.backups-meta {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.backups-meta strong {
-  color: var(--adm-forest);
-  font-size: 1rem;
-}
-
-.backups-meta small {
-  color: var(--adm-muted);
-  word-break: break-word;
-}
-
-.backups-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.backups-copy-btn {
-  min-height: 48px;
-}
-
-@media (max-width: 640px) {
-  .backups-history-row {
-    grid-template-columns: 1fr;
-  }
-  .backups-badges {
-    justify-content: flex-start;
-  }
-}
+.backups-strip { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; }
+.backups-strip>svg { color:var(--nav-edge); }
+.backups-strip strong { display:block; font-size:1.35rem; }
+.backups-strip .backups-status { border-radius:99px; background:var(--adm-paper-deep); padding:5px 14px; font-weight:800; }
+.backups-status[data-active=true] { background:#19603e; color:white; }
+.backups-strip small { margin-left:auto; color:var(--adm-muted); font-size:1rem; }
+.backups-layout { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:18px; align-items:start; }
+.backups-side,.backups-form { display:grid; gap:16px; min-width:0; }
+.backups-form header,.backups-task-card header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.backups-fields { display:grid; gap:12px; }
+.backups-fields>.admin-field { display:grid; grid-template-columns:minmax(110px, .55fr) minmax(0,1fr); align-items:center; gap:12px; }
+.backups-view .admin-field span,.backups-view .admin-field :is(input,select) { font-size:1rem; color:var(--adm-ink); }
+.backups-view .admin-field :is(input,select) { width:100%; min-width:0; min-height:44px; }
+.backups-view .admin-btn { font-size:1rem; min-height:48px; padding:8px 15px; border-radius:9px; box-shadow:none; }
+.backups-view .admin-btn--quiet { color:var(--adm-ink); background:var(--adm-paper); border:1px solid var(--adm-muted); }
+.backups-view .admin-btn--sky { background:#a84109; color:white; border-color:#e57e31; }
+.backups-view .admin-btn--leaf { background:#24693c; color:white; }
+.backups-view .admin-btn:enabled:hover { outline:2px solid var(--nav-edge); outline-offset:1px; }
+.backups-view :is(button,input,select,summary):focus-visible { outline:3px solid var(--nav-edge); outline-offset:3px; }
+.backups-view button:enabled:active { transform:translateY(1px); }
+.backups-toggle { appearance:none; position:relative; width:52px; height:30px; border:1px solid var(--adm-muted); border-radius:24px; cursor:pointer; }
+.backups-toggle::after { content:""; position:absolute; left:3px; top:3px; width:22px; height:22px; border-radius:50%; background:var(--adm-muted); }
+.backups-view input.backups-toggle:checked { background:#247347; }
+.backups-toggle:checked::after { transform:translateX(21px); background:white; }
+.backups-form details,.backups-task-card { border-top:1px solid var(--adm-line); padding-top:8px; }
+.backups-view summary { cursor:pointer; font-weight:800; padding:10px 0; }
+.backups-view summary svg,.backups-section h2 svg { vertical-align:middle; margin-right:6px; }
+.backups-switch { display:flex; align-items:center; gap:8px; min-height:44px; }
+.backups-view input[type=checkbox]:not(.backups-toggle) { accent-color:#287447; width:18px; height:18px; }
+.backups-footer,.backups-section { display:grid; gap:12px; }
+.backups-code { white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; background:var(--adm-paper-deep); border-radius:6px; }
+.backups-history-list { list-style:none; margin:0; padding:0; }
+.backups-history-row { padding:12px 0; border-top:1px solid var(--adm-line); overflow-wrap:anywhere; }
+.backups-meta { display:grid; gap:4px; }
+.backups-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.backups-empty { display:grid; justify-items:center; gap:12px; color:var(--adm-muted); padding:22px 0; text-align:center; }
+@media(max-width:1000px) { .backups-layout {grid-template-columns:1fr;} }
+@media(max-width:560px) { .backups-fields>.admin-field {grid-template-columns:1fr;gap:4px;} .backups-strip small {margin-left:0;} }

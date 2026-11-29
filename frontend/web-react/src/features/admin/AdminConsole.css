@@ -1958,3 +1958,24 @@
     padding: 18px 16px;
   }
 }
+
+/* Mensaje de sincronización en el panel nocturno. */
+.console-workspace[data-theme=dark] [aria-labelledby="admin-sync-alerts-title"] .admin-alert-empty {
+  background: #222831;
+  color: #86edaf;
+}
+.console-workspace[data-theme=dark] [aria-labelledby="admin-sync-alerts-title"] .admin-alert-empty strong {
+  color: #86edaf;
+  font-size: 1rem;
+}
+.console-workspace[data-theme=dark] [aria-labelledby="admin-sync-alerts-title"] :is(.admin-alert-empty p, .admin-section-head .admin-muted) {
+  color: #e3eaf2;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.admin-svg-wrapper.uptime-explorer {max-width:680px;margin:12px auto;min-width:0;}
+.uptime-explorer .admin-chart-svg {display:block;width:100%;height:auto;}
+.uptime-explorer .uptime-reading {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px;margin:8px 0;padding:10px;border-radius:10px;background:var(--adm-paper-deep);color:var(--adm-ink);}
+.uptime-explorer label {display:flex;align-items:center;gap:10px;font-weight:700;color:var(--adm-ink);}
+.uptime-explorer input[type=range] {flex:1;min-width:0;accent-color:var(--adm-leaf);cursor:pointer;}

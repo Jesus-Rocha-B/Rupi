@@ -105,3 +105,67 @@
 .console-workspace .admin-topbar .admin-nav-btn {border-radius:24px}
 .console-workspace[data-theme=dark] .admin-topbar .admin-nav-btn.is-current {box-shadow:0 0 10px #ff87002b}
 @media(max-width:600px){.console-workspace .admin-topbar .admin-nav{flex:1 1 140px;gap:4px}.console-workspace .admin-topbar .admin-nav-btn{min-height:38px;font-size:14px;padding:6px 10px}.console-workspace .admin-topbar{gap:6px}}
+
+/* Acciones y etiquetas del listado de cuentas. */
+.console-workspace .admin-accounts-list .console-summary .admin-btn,
+.console-workspace .admin-accounts-list .admin-section-head .admin-btn--primary {
+  min-height: 44px;
+  padding: 9px 17px;
+  border-radius: 11px;
+  font-size: 1rem;
+  line-height: 1.25;
+  box-shadow: none;
+}
+.console-workspace .admin-accounts-list .console-summary .admin-btn {
+  background: var(--adm-paper);
+  border: 1.5px solid var(--nav-edge);
+  color: var(--nav-accent);
+}
+.console-workspace .admin-accounts-list .console-summary .admin-btn:hover {
+  background: var(--nav-tint);
+}
+.console-workspace .admin-accounts-list .admin-section-head .admin-btn--primary {
+  background: #ff963d;
+  border: 1.5px solid #c5641d;
+  color: #27160b;
+}
+.console-workspace .admin-accounts-list .admin-section-head .admin-btn--primary:hover {
+  background: #ffb568;
+}
+.console-workspace .admin-accounts-list .admin-btn:focus-visible {
+  outline: 3px solid var(--nav-edge);
+  outline-offset: 3px;
+}
+.admin-accounts-list .admin-account-row .admin-chip {
+  padding: 5px 10px;
+  border-width: 1px;
+  border-radius: 9px;
+  font-size: 0.91rem;
+  line-height: 1.25;
+}
+.console-workspace[data-theme=dark] .admin-accounts-list .admin-chip {
+  background: var(--adm-paper);
+  color: #f4f1eb;
+}
+.admin-accounts-list .admin-chip:is(.admin-chip--ok,.admin-chip--warn,.admin-chip--off)::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--state-dot, #269854);
+}
+.admin-accounts-list .admin-chip--warn { --state-dot: #d79420; }
+.admin-accounts-list .admin-chip--off { --state-dot: #90979e; }
+
+.rupi-theme-picker {position:sticky; bottom:12px; margin-top:auto; display:flex; align-items:center; justify-content:center; gap:5px; color:var(--adm-ink);}
+.rupi-theme-picker img {width:30px;height:30px;border-radius:50%;border:1px solid #d59638;}
+.rupi-theme-options {position:relative;display:grid;grid-template-columns:1fr 1fr;flex:1;padding:2px;border:1px solid var(--adm-muted);border-radius:40px;background:var(--adm-paper);}
+.rupi-theme-options::before {content:"";position:absolute;top:2px;bottom:2px;left:2px;width:calc(50% - 2px);border-radius:30px;background:#ffe398;transform:translateX(100%);transition:transform .18s ease;}
+[data-theme=dark] .rupi-theme-options::before {background:#6a390d;transform:translateX(0);}
+.rupi-theme-options button {position:relative;display:flex;align-items:center;justify-content:center;gap:3px;min-height:48px;border:1px solid transparent;border-radius:30px;background:transparent;color:inherit;cursor:pointer;font:800 14px var(--body-font);white-space:nowrap;padding:0 3px;}
+.rupi-theme-options button:hover {border-color:var(--nav-edge);}
+.rupi-theme-options button:focus-visible {outline:2px solid var(--nav-edge);outline-offset:2px;}
+.rupi-theme-options button:active {transform:translateY(1px);}
+[data-theme=dark] .rupi-theme-options button[aria-pressed=true] {color:#fff1d3;}
+@media(max-width:760px){.rupi-theme-picker{order:3;align-self:center;width:220px;}}
+@media(prefers-reduced-motion:reduce){.rupi-theme-options::before{transition:none;}}

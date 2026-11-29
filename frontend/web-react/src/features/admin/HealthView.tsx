@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  AlertTriangle,
-  Check,
+  ChevronRight, AlertTriangle, Bot, KeyRound, Database, Terminal, Megaphone, Stethoscope,
   CheckCircle2,
   CircleOff,
   Mail,
@@ -19,7 +18,6 @@ import {
   fetchIncidents,
   fetchPlatformHealth,
   formatDateTime,
-  resolveIncident,
   restartService,
   testAlertChannels,
   triggerMonitoringCycle,
@@ -28,8 +26,9 @@ import {
   type ServiceHealth,
   type ServiceState,
 } from '../../services/adminApi'
+import './HealthView.css'
 import { SESSION_LOST } from './accountStatus'
-import { healthHeadline, ms, serviceFacts, uptime } from './healthText'
+import { ms, serviceFacts, uptime } from './healthText'
 
 interface Props {
   onSessionLost: (message: string) => void
@@ -61,8 +60,6 @@ export function HealthView({ onSessionLost }: Props) {
   const [restartingKey, setRestartingKey] = useState<string | null>(null)
   const [actionFeedback, setActionFeedback] = useState<{ tipo: 'ok' | 'error'; mensaje: string } | null>(null)
   const [cycleLoading, setCycleLoading] = useState(false)
-  const [incidentFilter, setIncidentFilter] = useState<'TODOS' | 'ABIERTOS'>('TODOS')
-  const [resolvingId, setResolvingId] = useState<string | null>(null)
 
   // Se revisa al abrir, cada 30 s mientras la pestaña está visible y al pulsar «Revisar ahora».
   useEffect(() => {
@@ -95,7 +92,6 @@ export function HealthView({ onSessionLost }: Props) {
   }, [tick, onSessionLost])
 
   const api = health?.servicios.find(item => item.clave === 'api')
-  const headline = health ? healthHeadline(health) : null
 
   // 1. Probar canales de alerta (Correo y SMS/Webhook)
   const handleTestAlerts = async () => {
@@ -170,32 +166,13 @@ export function HealthView({ onSessionLost }: Props) {
     }
   }
 
-  // 4. Resolver incidente manualmente
-  const handleResolve = async (incidentId: string) => {
-    setResolvingId(incidentId)
-    try {
-      await resolveIncident(incidentId, 'Resuelto manualmente por el administrador desde la consola.')
-      setTick(v => v + 1)
-      setActionFeedback({
-        tipo: 'ok',
-        mensaje: 'Incidente marcado como resuelto.',
-      })
-    } catch (err) {
-      setActionFeedback({
-        tipo: 'error',
-        mensaje: err instanceof Error ? err.message : 'Error al resolver el incidente.',
-      })
-    } finally {
-      setResolvingId(null)
-    }
-  }
-
   const canales = incidentsData?.canalesAlerta
-  const incidentesLista = incidentsData?.incidentes ?? []
-  const incidentesFiltrados = incidentFilter === 'ABIERTOS'
-    ? incidentesLista.filter(i => i.estado === 'ABIERTO' || i.estado === 'EN_ATENCION')
-    : incidentesLista
 
+  function serviceCard(key: ServiceHealth['clave']) {
+    const service = health?.servicios.find(item => item.clave === key)
+    return service && <ServiceCard key={key} service={service}
+      restarting={restartingKey === key} onRestart={() => handleRestart(key)} />
+  }
   return (
     <div className="admin-health">
       <section className="admin-card" aria-labelledby="admin-health-title">
@@ -234,17 +211,42 @@ export function HealthView({ onSessionLost }: Props) {
           </p>
         )}
 
+        <div className="health-dashboard">
+          {health && <div className="health-service-column"><section className="health-services">
+            <h2><Stethoscope size={20}/> Estado de servicios</h2>
+            <ul>{(['ia', 'api'] as const).map(serviceCard)}</ul>
+          </section>
+            <section className="health-alert-panel" aria-labelledby="admin-alerts-title">
+              <header>
+                <h2 id="admin-alerts-title"><AlertTriangle size={18}/> Alertas automáticas del sistema</h2>
+                <span>{health.alertas?.length ?? 0} {health.alertas?.length === 1 ? 'alerta' : 'alertas'}</span>
+              </header>
+              <p className="admin-muted">Detección de saturación, demoras de red y fallos de los servicios.</p>
+              {health.alertas?.length ? <ul>
+                {health.alertas.map(alerta => <li key={alerta.id} data-critical={alerta.nivel === 'CRITICA'}>
+                  <details>
+                    <summary>
+                      <AlertTriangle size={18} aria-hidden="true"/>
+                      <span><strong>{alerta.titulo}</strong><small>{alerta.impacto || alerta.mensaje}</small></span>
+                      <em>{alerta.nivel === 'CRITICA' ? 'Crítica' : 'Advertencia'} · {alerta.servicio.toUpperCase()}</em>
+                      <ChevronRight size={16} aria-hidden="true"/>
+                    </summary>
+                    <div className="health-alert-detail">
+                      {alerta.impacto && <p>{alerta.mensaje}</p>}
+                      {alerta.sugerencia && <p><strong>Acción sugerida:</strong> {alerta.sugerencia}</p>}
+                      {!alerta.impacto && !alerta.sugerencia && <p>Servicio afectado: {alerta.servicio}</p>}
+                    </div>
+                  </details>
+                </li>)}
+              </ul> : <p className="health-alert-clear"><CheckCircle2 size={18}/> Servicios dentro de los umbrales normales.</p>}
+            </section>
+          </div>}
+          <div className="health-infrastructure">
+            {health && <ul>{(['base', 'consola'] as const).map(serviceCard)}</ul>}
         {/* Panel de Canales de Alerta Temprana y Monitoreo Continuo (HU-47) */}
         {canales && (
           <div className="admin-infra-banner">
-            <div>
-              <h2 style={{ fontSize: '1.1rem', margin: 0, color: 'var(--adm-forest)' }}>
-                Monitoreo continuo y canales de alerta temprana (HU-47)
-              </h2>
-              <p className="admin-muted" style={{ margin: '4px 0 0', fontSize: '0.9rem' }}>
-                Vigilancia automática sobre la base de datos MySQL, el tutor de inteligencia artificial y la API central con medidas correctivas inmediatas.
-              </p>
-            </div>
+            <h2><Megaphone size={20}/> Canales de alerta y monitoreo</h2>
 
             <div className="admin-channel-grid">
               <div className="admin-channel-card">
@@ -308,187 +310,10 @@ export function HealthView({ onSessionLost }: Props) {
           </div>
         )}
 
-        {health && headline && (
-          <div className={`admin-health-banner admin-health-banner--${health.estado.toLowerCase()}`} role="status" aria-live="polite">
-            {health.estado === 'OK' ? <CheckCircle2 size={28} aria-hidden="true" /> : <AlertTriangle size={28} aria-hidden="true" />}
-            <div>
-              <strong>{headline.title}</strong>
-              <p>{headline.body}</p>
-            </div>
-          </div>
-        )}
+          </div></div>
 
-        {health && (
-          <ul className="admin-service-grid">
-            {health.servicios.map(service => (
-              <ServiceCard
-                key={service.clave}
-                service={service}
-                restarting={restartingKey === service.clave}
-                onRestart={() => handleRestart(service.clave)}
-              />
-            ))}
-          </ul>
-        )}
       </section>
 
-      {/* Registro de Incidentes de Infraestructura (HU-47) */}
-      <section className="admin-card" aria-labelledby="admin-incidents-title">
-        <div className="admin-section-head">
-          <div>
-            <h2 id="admin-incidents-title">Incidentes de infraestructura y medidas de emergencia</h2>
-            <p className="admin-muted">
-              Registro histórico de caídas, tiempos de indisponibilidad y resoluciones automáticas o manuales.
-            </p>
-          </div>
-          <div className="admin-actions">
-            <button
-              type="button"
-              className={`admin-btn ${incidentFilter === 'TODOS' ? 'admin-btn--sky' : 'admin-btn--quiet'}`}
-              onClick={() => setIncidentFilter('TODOS')}
-            >
-              Todos ({incidentsData?.total ?? 0})
-            </button>
-            <button
-              type="button"
-              className={`admin-btn ${incidentFilter === 'ABIERTOS' ? 'admin-btn--primary' : 'admin-btn--quiet'}`}
-              onClick={() => setIncidentFilter('ABIERTOS')}
-            >
-              Abiertos ({incidentsData?.abiertos ?? 0})
-            </button>
-          </div>
-        </div>
-
-        {incidentesFiltrados.length === 0 ? (
-          <div className="admin-alert-empty" role="status">
-            <CheckCircle2 size={24} aria-hidden="true" />
-            <div>
-              <strong>No hay incidentes {incidentFilter === 'ABIERTOS' ? 'abiertos en este momento' : 'registrados'}</strong>
-              <p>Los servicios críticos no registran interrupciones pendientes de atención.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="admin-incident-table-wrap">
-            <table className="admin-matrix">
-              <thead>
-                <tr>
-                  <th scope="col">Servicio</th>
-                  <th scope="col">Severidad</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Resumen</th>
-                  <th scope="col">Iniciado</th>
-                  <th scope="col">Duración</th>
-                  <th scope="col">Acción</th>
-                </tr>
-              </thead>
-              <tbody>
-                {incidentesFiltrados.map(inc => (
-                  <tr key={inc.id}>
-                    <td>
-                      <span className="admin-service-code">{inc.servicio.toUpperCase()}</span>
-                    </td>
-                    <td>
-                      <span className={`admin-incident-badge admin-incident-badge--${inc.severidad.toLowerCase()}`}>
-                        {inc.severidad}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`admin-incident-status admin-incident-status--${inc.estado.toLowerCase()}`}>
-                        <span className={`admin-status-dot ${inc.estado === 'ABIERTO' ? 'admin-status-dot--pulse' : ''}`} />
-                        {inc.estado}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ maxWidth: '380px' }}>
-                        <strong style={{ color: 'var(--adm-forest)', fontSize: '0.9rem' }}>{inc.resumen}</strong>
-                        {inc.detalleError && (
-                          <p className="admin-muted" style={{ fontSize: '0.82rem', margin: '2px 0 0' }}>
-                            {inc.detalleError}
-                          </p>
-                        )}
-                      </div>
-                    </td>
-                    <td>{formatDateTime(inc.iniciadoEn)}</td>
-                    <td>{inc.duracionTexto || (inc.estado === 'ABIERTO' ? 'En curso' : '—')}</td>
-                    <td>
-                      {inc.estado === 'ABIERTO' || inc.estado === 'EN_ATENCION' ? (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--leaf admin-btn--resolve"
-                          onClick={() => handleResolve(inc.id)}
-                          disabled={resolvingId === inc.id}
-                        >
-                          <Check size={14} aria-hidden="true" />
-                          {resolvingId === inc.id ? 'Marcando…' : 'Resolver'}
-                        </button>
-                      ) : (
-                        <span className="admin-muted" style={{ fontSize: '0.85rem' }}>Resuelto</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* Alertas Automáticas (Umbrales de Rendimiento) */}
-      {health && (
-        <section className="admin-card" aria-labelledby="admin-alerts-title">
-          <div className="admin-section-head">
-            <div>
-              <h2 id="admin-alerts-title">Alertas automáticas del sistema</h2>
-              <p className="admin-muted">
-                Detección temprana de saturación de CPU/RAM, demoras de red y fallos inminentes para proteger las clases escolares.
-              </p>
-            </div>
-            <span
-              className={`admin-badge admin-badge--${
-                health.alertas && health.alertas.length > 0
-                  ? health.alertas.some(a => a.nivel === 'CRITICA')
-                    ? 'error'
-                    : 'warn'
-                  : 'success'
-              }`}
-            >
-              {!health.alertas || health.alertas.length === 0
-                ? 'Sin alertas'
-                : `${health.alertas.length} alerta(s)`}
-            </span>
-          </div>
-
-          {!health.alertas || health.alertas.length === 0 ? (
-            <div className="admin-alert-empty" role="status">
-              <CheckCircle2 size={24} aria-hidden="true" />
-              <div>
-                <strong>Todos los servicios operan dentro de los umbrales normales</strong>
-                <p>El uso de CPU, memoria RAM y tiempos de respuesta se mantienen estables para las clases escolares.</p>
-              </div>
-            </div>
-          ) : (
-            <ul className="admin-alert-list" role="list">
-              {health.alertas.map(alerta => (
-                <li key={alerta.id} className={`admin-alert-item admin-alert-item--${alerta.nivel.toLowerCase()}`}>
-                  <div className="admin-alert-head">
-                    <span className="admin-alert-title">{alerta.titulo}</span>
-                    <span className={`admin-alert-badge admin-alert-badge--${alerta.nivel.toLowerCase()}`}>
-                      {alerta.nivel} · {alerta.servicio}
-                    </span>
-                  </div>
-                  <p className="admin-alert-desc">{alerta.mensaje}</p>
-                  {(alerta.impacto || alerta.sugerencia) && (
-                    <div className="admin-alert-extra">
-                      {alerta.impacto && <p><strong>Impacto:</strong> {alerta.impacto}</p>}
-                      {alerta.sugerencia && <p><strong>Acción sugerida:</strong> {alerta.sugerencia}</p>}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
 
       {api?.peticiones && (
         <section className="admin-card" aria-labelledby="admin-timing-title">
@@ -563,6 +388,7 @@ function ServiceCard({
   onRestart: () => void
 }) {
   const Icon = STATE_ICON[service.estado]
+  const ServiceIcon = { ia: Bot, api: KeyRound, base: Database, consola: Terminal }[service.clave]
   const facts = serviceFacts(service)
   const puedeReiniciarse = ['base', 'ia', 'api'].includes(service.clave)
   const esCaido = service.estado === 'CAIDO'
@@ -570,7 +396,7 @@ function ServiceCard({
   return (
     <li className={`admin-service admin-service--${service.estado.toLowerCase()}`}>
       <div className="admin-service-head">
-        <h3>{service.nombre}</h3>
+        <h3><ServiceIcon size={22}/> {service.nombre}</h3>
         <span className="admin-service-state">
           <Icon size={18} aria-hidden="true" />
           {STATE_TEXT[service.estado]}
@@ -591,6 +417,9 @@ function ServiceCard({
         <p className="admin-muted">Encendida hace {uptime(service.detalle.segundosActiva)}</p>
       )}
 
+      {service.clave === 'api' && service.estado === 'SIN_CONFIGURAR' && (
+        <details><summary>Configurar token</summary><p>Define RUPI_MONITOR_TOKEN con el mismo valor en el entorno de Spring Boot y Django. Reinicia ambos servicios para aplicar la configuración.</p></details>
+      )}
       {puedeReiniciarse && (
         <button
           type="button"
