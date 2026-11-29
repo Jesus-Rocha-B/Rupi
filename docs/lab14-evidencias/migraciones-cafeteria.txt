@@ -1,0 +1,4 @@
+catalogo
+ [X] 0001_initial
+pedidos
+ [X] 0001_initial

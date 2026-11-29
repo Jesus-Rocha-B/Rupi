@@ -1,0 +1,26 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+Found 6 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: corsheaders, rest_framework
+  Apply all migrations: catalogo, pedidos
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying catalogo.0001_initial... OK
+test_cantidad_invalida_y_precio (pedidos.tests.PedidoTests.test_cantidad_invalida_y_precio) ... ok
+test_precio_servidor_pago_e_idempotencia (pedidos.tests.PedidoTests.test_precio_servidor_pago_e_idempotencia) ... ok
+test_protect (pedidos.tests.PedidoTests.test_protect) ... ok
+test_rollback_si_falla_detalle (pedidos.tests.PedidoTests.test_rollback_si_falla_detalle) ... ok
+test_stock_compartido_entre_lineas (pedidos.tests.PedidoTests.test_stock_compartido_entre_lineas) ... ok
+test_stock_insuficiente_sin_cambios (pedidos.tests.PedidoTests.test_stock_insuficiente_sin_cambios) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.042s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+  Applying pedidos.0001_initial... OK
+System check identified no issues (0 silenced).

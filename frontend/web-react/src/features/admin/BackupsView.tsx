@@ -6,7 +6,7 @@ import {
   Copy,
   Database,
   HardDrive,
-  Play,
+  Archive,
   RefreshCw,
   Save,
   ShieldAlert,
@@ -218,21 +218,17 @@ export function BackupsView({ admin, onSessionLost }: Props) {
       setCopiedKey(key)
       setTimeout(() => setCopiedKey(current => (current === key ? null : current)), 2000)
     } catch {
-      // Silencio si el navegador bloquea el portapapeles
+      setError('El navegador bloqueó la copia. Abre «Ver comando» para copiarlo manualmente.')
     }
   }
 
   const ultimo = data?.estadisticas.ultimoRespaldo ?? null
 
   return (
-    <section className="admin-card backups-view" aria-labelledby="backups-title">
+    <section className="backups-view" aria-labelledby="backups-title">
       <div className="admin-section-head">
         <div>
           <h1 id="backups-title">Respaldos automáticos</h1>
-          <p className="admin-muted">
-            Programa copias automáticas de la base principal durante la madrugada para evitar las horas punta escolares,
-            guárdalas en almacenamiento externo seguro y recibe alertas si el respaldo nocturno falla.
-          </p>
         </div>
         <div className="admin-actions">
           <button
@@ -256,7 +252,7 @@ export function BackupsView({ admin, onSessionLost }: Props) {
               disabled={busy || runningNow}
               onClick={handleRunNow}
             >
-              <Play size={18} aria-hidden="true" />
+              <Database size={18} aria-hidden="true" />
               {runningNow ? 'Respaldando…' : 'Respaldar ahora'}
             </button>
           )}
@@ -268,40 +264,26 @@ export function BackupsView({ admin, onSessionLost }: Props) {
       {!data && !error && <p className="admin-loading">Cargando programación de respaldos…</p>}
 
       {data && draft && <>
-        <dl className="admin-session-totals" aria-label="Resumen de respaldos automáticos">
-          <div>
-            <dt>Próximo respaldo nocturno</dt>
-            <dd>{data.politica.habilitado ? formatDateTime(data.politica.proximoRespaldoEn ?? null) : 'Pausado'}</dd>
-          </div>
-          <div>
-            <dt>Éxito últimos 30 días</dt>
-            <dd>{data.estadisticas.tasaExitoPercent}% ({data.estadisticas.exitosos30d}/{data.estadisticas.total30d})</dd>
-          </div>
-          <div>
-            <dt>Último estado</dt>
-            <dd>{ultimo ? STATUS_LABELS[ultimo.estado] : 'Sin registros'}</dd>
-          </div>
-        </dl>
-
+        <div className="backups-strip">
+          <Clock size={38} aria-hidden="true" />
+          <div>Próximo respaldo<strong>{data.politica.habilitado ? formatDateTime(data.politica.proximoRespaldoEn ?? null) : 'Pausado'}</strong></div>
+          <span className="backups-status" data-active={data.politica.habilitado}>Programación {data.politica.habilitado ? 'activa' : 'pausada'}</span>
+          <small>Hora de Perú · America/Lima</small>
+        </div>
+        <div className="backups-layout">
         <form className="backups-form" onSubmit={handleSave} noValidate>
-          <fieldset className="backups-group">
-            <legend><Clock size={20} aria-hidden="true" />Horario en madrugada (sin tráfico escolar)</legend>
-            <p className="admin-muted">
-              Ventana permitida: de <strong>00:00</strong> a <strong>05:59</strong> (hora de Perú, America/Lima) para no
-              competir con clases ni sincronizaciones en colegios.
-            </p>
-            <label className="backups-switch">
-              <input
-                type="checkbox"
-                checked={draft.habilitado}
-                disabled={!writable || busy}
-                onChange={e => { setDraft({ ...draft, habilitado: e.target.checked }); setMessage(null) }}
-              />
-              <span>{draft.habilitado ? 'Activo: ejecutar respaldos automáticos nocturnos' : 'Pausado: solo respaldo manual'}</span>
-            </label>
-            <div className="backups-grid">
+          <header><h2>Programación</h2>
+            <input type="checkbox" role="switch" aria-label="Activar programación de respaldos" className="backups-toggle"
+              checked={draft.habilitado} disabled={!writable || busy}
+              onChange={e => { setDraft({ ...draft, habilitado: e.target.checked }); setMessage(null) }} />
+          </header>
+          <p className="admin-muted">
+            Ventana permitida: de <strong>00:00</strong> a <strong>05:59</strong> (hora de Perú, America/Lima) para no
+            competir con clases ni sincronizaciones en colegios.
+          </p>
+          <div className="backups-fields">
               <label className="admin-field">
-                <span>Hora programada (madrugada)</span>
+                <span>Hora (00:00–05:59)</span>
                 <input
                   type="time"
                   min="00:00"
@@ -310,7 +292,6 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                   disabled={!writable || busy}
                   onChange={e => { setDraft({ ...draft, horaProgramada: e.target.value }); setMessage(null) }}
                 />
-                <small>Rango exclusivo de madrugada: 00:00 a 05:59.</small>
               </label>
               <AdminSelect
                 label="Frecuencia"
@@ -332,7 +313,7 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 />
               )}
               <label className="admin-field">
-                <span>Retención histórica (días)</span>
+                <span>Retención (días)</span>
                 <input
                   type="number"
                   min={data.limites.retencionDias.min}
@@ -343,11 +324,9 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 />
                 <small>Entre {data.limites.retencionDias.min} y {data.limites.retencionDias.max} días.</small>
               </label>
-            </div>
-          </fieldset>
-
-          <fieldset className="backups-group">
-            <legend><HardDrive size={20} aria-hidden="true" />Almacenamiento externo y seguridad</legend>
+          </div>
+          <details>
+            <summary><HardDrive size={18} aria-hidden="true" />Almacenamiento externo y seguridad</summary>
             <p className="admin-muted">
               Las copias comprimidas y verificadas con SHA-256 se envían fuera de la base de datos para resistir fallas de disco.
             </p>
@@ -386,13 +365,9 @@ export function BackupsView({ admin, onSessionLost }: Props) {
               />
               <span>Cifrar copias con AES-256 cuando el servidor tenga `RUPI_BACKUP_ENCRYPTION_KEY`</span>
             </label>
-          </fieldset>
-
-          <fieldset className="backups-group">
-            <legend><Bell size={20} aria-hidden="true" />Alertas ante fallos nocturnos</legend>
-            <p className="admin-muted">
-              Si un respaldo nocturno falla o no logra enviarse al almacenamiento externo, Django abre un incidente y notifica al administrador.
-            </p>
+          </details>
+          <details open>
+            <summary><Bell size={18} />Correo de alertas</summary>
             <label className="backups-switch">
               <input
                 type="checkbox"
@@ -400,11 +375,11 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 disabled={!writable || busy}
                 onChange={e => { setDraft({ ...draft, alertarSiFalla: e.target.checked }); setMessage(null) }}
               />
-              <span>Enviar alerta inmediata si el respaldo nocturno falla</span>
+              <span>Avisar si falla el respaldo</span>
             </label>
             <div className="backups-grid">
               <label className="admin-field">
-                <span>Correo de alertas</span>
+                <span>Correo de destino</span>
                 <input
                   type="email"
                   value={draft.emailAlerta}
@@ -415,13 +390,7 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 <small>Si queda vacío, usa el correo institucional ({data.canalesAlerta.emailResponsable}).</small>
               </label>
             </div>
-          </fieldset>
-
-          <p className="backups-summary" aria-live="polite">
-            <strong>Resumen de tarea:</strong> {data.tareaServidor.programacionResumen}. Destino:{' '}
-            {STORAGE_LABELS[draft.almacenamientoExternoTipo]} ({draft.almacenamientoExternoRuta || 'sin ruta'}).{' '}
-            {draft.alertarSiFalla ? 'Con alerta automática por correo/SMS si falla.' : 'Sin alertas automáticas.'}
-          </p>
+          </details>
 
           {formProblem && <p className="admin-feedback admin-feedback--error" role="alert">{formProblem}</p>}
 
@@ -455,11 +424,9 @@ export function BackupsView({ admin, onSessionLost }: Props) {
           </div>
         </form>
 
+        <div className="backups-side">
         <section className="backups-section" aria-labelledby="backups-server-title">
-          <h2 id="backups-server-title"><Terminal size={18} aria-hidden="true" /> Tarea programada del servidor</h2>
-          <p className="admin-muted">
-            Instala esta tarea en el servidor para que Django ejecute el volcado automáticamente cada madrugada.
-          </p>
+          <h2 id="backups-server-title"><Terminal size={18} aria-hidden="true" /> Tarea del servidor</h2>
           <div className="backups-tasks-grid">
             <article className="backups-task-card">
               <header>
@@ -473,11 +440,11 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                   {copiedKey === 'win' ? 'Copiado' : 'Copiar'}
                 </button>
               </header>
-              <pre className="backups-code">{data.tareaServidor.windowsInstalador}</pre>
+              <details><summary>Ver comando</summary><pre className="backups-code">{data.tareaServidor.windowsInstalador}</pre></details>
             </article>
             <article className="backups-task-card">
               <header>
-                <span>Linux · Cron (`TZ=America/Lima`)</span>
+                <span>Linux · Cron</span>
                 <button
                   type="button"
                   className="admin-btn admin-btn--quiet backups-copy-btn"
@@ -487,15 +454,16 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                   {copiedKey === 'cron' ? 'Copiado' : 'Copiar'}
                 </button>
               </header>
-              <pre className="backups-code">{data.tareaServidor.cronLinea}</pre>
+              <details><summary>Ver comando</summary><pre className="backups-code">{data.tareaServidor.cronLinea}</pre></details>
             </article>
           </div>
         </section>
 
         <section className="backups-section" aria-labelledby="backups-history-title">
           <h2 id="backups-history-title"><Database size={18} aria-hidden="true" /> Historial de respaldos</h2>
+          {data.estadisticas.total30d > 0 && <p className="admin-muted">Éxito en 30 días: {data.estadisticas.tasaExitoPercent}% ({data.estadisticas.exitosos30d}/{data.estadisticas.total30d}) · Último estado: {ultimo ? STATUS_LABELS[ultimo.estado] : 'Sin registros'}</p>}
           {data.historial.length === 0 ? (
-            <p className="admin-empty-line">Todavía no se han ejecutado respaldos. Usa «Respaldar ahora» para generar la primera copia.</p>
+            <p className="backups-empty"><Archive size={44} aria-hidden="true" />Aún no hay copias registradas.</p>
           ) : (
             <ul className="backups-history-list">
               {data.historial.map(item => {
@@ -526,6 +494,8 @@ export function BackupsView({ admin, onSessionLost }: Props) {
             </ul>
           )}
         </section>
+        </div>
+        </div>
       </>}
     </section>
   )

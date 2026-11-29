@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     'identidad',
     'operaciones',
     'curriculo',
+    'materiales',
 ]
 
 MIDDLEWARE = [
@@ -51,7 +52,8 @@ DATABASES = {
         # Usuario propio de Django (grants-django-admin.sql); toma RUPI_ADMIN_DB_* o el RUPI_DB_* local
         'USER': os.environ.get('RUPI_ADMIN_DB_USERNAME', os.environ.get('RUPI_DB_USERNAME', 'rupi')),
         'PASSWORD': os.environ.get('RUPI_ADMIN_DB_PASSWORD', os.environ.get('RUPI_DB_PASSWORD', 'rochabobadilla')),
-        'CONN_MAX_AGE': 60,
+        # El servidor de desarrollo usa hilos por petición: liberar la conexión al terminar.
+        'CONN_MAX_AGE': int(os.environ.get('RUPI_ADMIN_DB_CONN_MAX_AGE', '0')),
         'OPTIONS': {'charset': 'utf8mb4'},
     }
 }
