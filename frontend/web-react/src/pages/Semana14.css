@@ -1,0 +1,18 @@
+.s14-panel { max-width: 1040px; margin: 0 auto; padding: 24px; color: var(--adm-ink, #173e30); }
+.s14-panel h1 { font-size: 2rem; }
+.s14-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin: 16px 0; }
+.s14-panel label { display: grid; gap: 8px; font-weight: 700; }
+.s14-panel input, .s14-panel select, .s14-panel textarea { font: inherit; padding: 12px; border: 2px solid #a5b7aa; border-radius: 8px; background: #fff; color: #173e30; max-width: 100%; }
+.s14-panel button { min-height: 48px; cursor: pointer; }
+.s14-panel button:active { transform: translateY(2px); }
+.s14-panel :focus-visible { outline: 3px solid #246a91; outline-offset: 3px; }
+.s14-list { padding: 0; list-style: none; border-top: 2px solid #a5b7aa; }
+.s14-list > li { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 0; border-bottom: 1px solid #a5b7aa; }
+.s14-list p { margin: 6px 0; }
+.s14-form fieldset { display: grid; gap: 16px; border: 0; padding: 0; }
+.s14-detail { line-height: 1.7; }
+.s14-error { color: #8b1b15; background: #fff0e9; padding: 14px; border: 1px solid #b74b35; }
+.s14-practice { min-height: 100vh; background: #faf8f5; color: #173e30; }
+.s14-practice button { font: inherit; padding: 10px 16px; background: #31724b; color: white; border: 2px solid #173e30; border-radius: 8px; box-shadow: 0 3px 0 #173e30; }
+.s14-practice button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 600px) { .s14-panel { padding: 16px; } .s14-list > li { align-items: start; flex-direction: column; } }

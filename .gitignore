@@ -47,3 +47,7 @@ database/dump_*.sql
 *.sln
 *.sw?
 .venv/
+
+# Laboratorios locales
+*.sqlite3
+.local/

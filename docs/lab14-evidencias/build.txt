@@ -1,0 +1,24 @@
+> @rupi/web-react@0.0.0 build
+> tsc -b && vite build
+
+vite v8.3.1 building client environment for production...
+transforming...
+✓ 2108 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       0.53 kB │ gzip:   0.32 kB
+dist/assets/nunito-latin-700-normal-Dort48En.woff2   16.22 kB
+dist/assets/nunito-latin-800-normal-Dz8SOQK_.woff2   16.52 kB
+dist/assets/nunito-latin-900-normal-BVB1fGs6.woff2   16.67 kB
+dist/assets/nunito-latin-700-normal-OcDqTBcA.woff    19.98 kB
+dist/assets/nunito-latin-800-normal-D-J0wlBY.woff    20.36 kB
+dist/assets/nunito-latin-900-normal-CVn49sIn.woff    20.46 kB
+dist/assets/index-BKxbadWe.css                      465.98 kB │ gzip:  81.60 kB
+dist/assets/index-Cw6KXft6.js                       914.95 kB │ gzip: 253.24 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 703ms

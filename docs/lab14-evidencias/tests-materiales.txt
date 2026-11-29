@@ -1,0 +1,25 @@
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+Found 6 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: rest_framework
+  Apply all migrations: materiales
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+test_crud_busqueda_y_detalle (materiales.tests.MaterialTests.test_crud_busqueda_y_detalle) ... ok
+test_permisos_sesion_y_origen (materiales.tests.MaterialTests.test_permisos_sesion_y_origen) ... ok
+test_publicado_no_modificable_ni_eliminable (materiales.tests.MaterialTests.test_publicado_no_modificable_ni_eliminable) ... ok
+test_rechaza_detalle_duplicado_y_vacio (materiales.tests.MaterialTests.test_rechaza_detalle_duplicado_y_vacio) ... ok
+test_rollback_cabecera_si_falla_detalle (materiales.tests.MaterialTests.test_rollback_cabecera_si_falla_detalle) ... ok
+test_validacion_y_protect (materiales.tests.MaterialTests.test_validacion_y_protect) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.047s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+
+  Applying materiales.0001_initial... OK
+System check identified no issues (0 silenced).

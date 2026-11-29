@@ -1,3 +1,4 @@
+import { CafeteriaLab14Page } from './pages/CafeteriaLab14Page'
 import '@fontsource/nunito/latin-700.css'
 import '@fontsource/nunito/latin-800.css'
 import '@fontsource/nunito/latin-900.css'
@@ -13,7 +14,7 @@ const isAdminConsole = window.location.pathname === '/admin' || window.location.
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>{isAdminConsole ? <AdminPage /> : <LearningPage />}</ErrorBoundary>
+    <ErrorBoundary>{import.meta.env.DEV && window.location.pathname === '/practica/lab14' ? <CafeteriaLab14Page /> : isAdminConsole ? <AdminPage /> : <LearningPage />}</ErrorBoundary>
   </StrictMode>,
 )
 

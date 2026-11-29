@@ -86,3 +86,7 @@ npm run lint
 npm run build
 npm run dev
 ```
+
+## Laboratorio 14
+
+[Componentes, materiales educativos, práctica de pedidos y guía de exposición](docs/LABORATORIO-14-RUPI.md). Incluye rutas, migraciones, comandos y descripción del servicio externo de Rupi.

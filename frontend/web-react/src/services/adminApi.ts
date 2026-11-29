@@ -917,3 +917,15 @@ export const saveBackupPolicy = (policy: Omit<BackupPolicy, 'ultimaEjecucionEn' 
   request<BackupsState>('respaldos/politica', { method: 'PUT', body: JSON.stringify(policy) })
 export const runBackupNow = () => post<BackupRecord>('respaldos/ejecutar')
 export const testBackupAlert = () => post<TestAlertResponse>('respaldos/probar-alerta')
+
+
+// S14: cabecera/detalle de materiales educativos. Reutiliza sesión y transporte seguro.
+export type CategoriaMaterial = { id: string; nombre: string }
+export type MaterialInput = { categoria: string; titulo: string; descripcion: string; estado: 'BORRADOR' | 'PUBLICADO'; actividades: { id?: string; orden: number; consigna: string }[] }
+export type MaterialEducativo = MaterialInput & { id: string; categoria_nombre: string; creado_en: string; actualizado_en: string }
+export const listMaterials = (search: string, signal?: AbortSignal) => request<MaterialEducativo[]>(`curriculo/materiales?search=${encodeURIComponent(search)}`, { signal })
+export const getMaterial = (id: string) => request<MaterialEducativo>(`curriculo/materiales/${encodeURIComponent(id)}`)
+export const saveMaterial = (id: string | null, data: MaterialInput) => request<MaterialEducativo>(`curriculo/materiales${id ? '/' + encodeURIComponent(id) : ''}`, { method: id ? 'PATCH' : 'POST', body: JSON.stringify(data) })
+export const deleteMaterial = (id: string) => request<void>(`curriculo/materiales/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const listMaterialCategories = (signal?: AbortSignal) => request<CategoriaMaterial[]>('curriculo/categorias-material', { signal })
+export const createMaterialCategory = (nombre: string) => post<CategoriaMaterial>('curriculo/categorias-material', { nombre })

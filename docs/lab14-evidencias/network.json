@@ -1,0 +1,57 @@
+[
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:8014/api/productos/?search=",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:8014/api/pedidos/",
+    "status": 201
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:8014/api/pedidos/3/pago-simulado/",
+    "status": 201
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:5174/api/admin/v1/sesion",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:5174/api/admin/v1/seguridad/2fa",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/materiales?search=",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/categorias-material",
+    "status": 200
+  },
+  {
+    "method": "GET",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/materiales/500b414f-aa4c-404c-9f0b-a09e716c6615",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/materiales",
+    "status": 201
+  },
+  {
+    "method": "PATCH",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/materiales/4f9df76b-7b3e-40f4-84d5-632a065055fe",
+    "status": 200
+  },
+  {
+    "method": "DELETE",
+    "url": "http://127.0.0.1:5174/api/admin/v1/curriculo/materiales/4f9df76b-7b3e-40f4-84d5-632a065055fe",
+    "status": 204
+  }
+]
