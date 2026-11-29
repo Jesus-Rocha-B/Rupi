@@ -238,11 +238,17 @@ function ComparativaTable({ comparaciones }: { comparaciones: SyncDeviceComparis
         <tbody>
           {comparaciones.map(item => {
             const hasIssue = item.estado === 'DISCREPANCIA'
+            const avatarIndex = Array.from(item.usuario).reduce((hash, c) => hash * 31 + c.charCodeAt(0) | 0, 0) >>> 0 & 3
             return (
               <tr key={item.usuarioId} className={hasIssue ? 'is-warn' : undefined}>
                 <th scope="row">
-                  <strong>{item.nombreCompleto}</strong>
-                  <div className="admin-muted">@{item.usuario}</div>
+                  <div className="sync-person-cell">
+                    <img className="console-avatar" src={`/explorador-${avatarIndex}.png`} alt="" />
+                    <div>
+                      <strong>{item.nombreCompleto}</strong>
+                      <div className="admin-muted">@{item.usuario}</div>
+                    </div>
+                  </div>
                 </th>
                 <td>
                   <div className="admin-sync-metric">

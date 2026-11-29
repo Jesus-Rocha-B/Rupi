@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   Bell,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Database,
@@ -222,10 +224,8 @@ export function BackupsView({ admin, onSessionLost }: Props) {
     }
   }
 
-  const ultimo = data?.estadisticas.ultimoRespaldo ?? null
-
   return (
-    <section className="backups-view" aria-labelledby="backups-title">
+    <section className="admin-card backups-view" aria-labelledby="backups-title">
       <div className="admin-section-head">
         <div>
           <h1 id="backups-title">Respaldos automáticos</h1>
@@ -314,19 +314,50 @@ export function BackupsView({ admin, onSessionLost }: Props) {
               )}
               <label className="admin-field">
                 <span>Retención (días)</span>
-                <input
-                  type="number"
-                  min={data.limites.retencionDias.min}
-                  max={data.limites.retencionDias.max}
-                  value={draft.retencionDias}
-                  disabled={!writable || busy}
-                  onChange={e => { setDraft({ ...draft, retencionDias: e.target.value }); setMessage(null) }}
-                />
-                <small>Entre {data.limites.retencionDias.min} y {data.limites.retencionDias.max} días.</small>
+                <div className="backups-retention-ctrl">
+                  <span className={`access-stepper${!writable || busy ? ' is-disabled' : ''}`}>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={data.limites.retencionDias.min}
+                      max={data.limites.retencionDias.max}
+                      value={draft.retencionDias}
+                      disabled={!writable || busy}
+                      onChange={e => { setDraft({ ...draft, retencionDias: e.target.value }); setMessage(null) }}
+                    />
+                    <span className="access-stepper-btns">
+                      <button
+                        type="button"
+                        className="access-stepper-btn"
+                        aria-label="Aumentar días de retención"
+                        disabled={!writable || busy || Number(draft.retencionDias) >= data.limites.retencionDias.max}
+                        onClick={() => {
+                          const next = Math.min(data.limites.retencionDias.max, (Number(draft.retencionDias) || data.limites.retencionDias.min) + 1)
+                          setDraft({ ...draft, retencionDias: String(next) }); setMessage(null)
+                        }}
+                      >
+                        <ChevronUp size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="access-stepper-btn"
+                        aria-label="Disminuir días de retención"
+                        disabled={!writable || busy || Number(draft.retencionDias) <= data.limites.retencionDias.min}
+                        onClick={() => {
+                          const next = Math.max(data.limites.retencionDias.min, (Number(draft.retencionDias) || data.limites.retencionDias.min) - 1)
+                          setDraft({ ...draft, retencionDias: String(next) }); setMessage(null)
+                        }}
+                      >
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </button>
+                    </span>
+                  </span>
+                  <small>Entre {data.limites.retencionDias.min} y {data.limites.retencionDias.max} días.</small>
+                </div>
               </label>
           </div>
           <details>
-            <summary><HardDrive size={18} aria-hidden="true" />Almacenamiento externo y seguridad</summary>
+            <summary><HardDrive size={17} aria-hidden="true" /><span>Almacenamiento externo y seguridad</span><ChevronDown size={16} className="backups-chevron" aria-hidden="true" /></summary>
             <p className="admin-muted">
               Las copias comprimidas y verificadas con SHA-256 se envían fuera de la base de datos para resistir fallas de disco.
             </p>
@@ -353,7 +384,9 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                   placeholder="backups-externos/rupi"
                   onChange={e => { setDraft({ ...draft, almacenamientoExternoRuta: e.target.value }); setMessage(null) }}
                 />
-                <small>Carpeta externa montada, URI `s3://bucket/prefijo` o `usuario@host:/ruta`.</small>
+                <small>
+                  Carpeta externa montada, URI <code>s3://bucket/prefijo</code> o <code>usuario@host:/ruta</code>.
+                </small>
               </label>
             </div>
             <label className="backups-switch">
@@ -363,11 +396,13 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 disabled={!writable || busy}
                 onChange={e => { setDraft({ ...draft, cifradoActivo: e.target.checked }); setMessage(null) }}
               />
-              <span>Cifrar copias con AES-256 cuando el servidor tenga `RUPI_BACKUP_ENCRYPTION_KEY`</span>
+              <span>
+                Cifrar copias con AES-256 cuando el servidor tenga <code>RUPI_BACKUP_ENCRYPTION_KEY</code>
+              </span>
             </label>
           </details>
           <details open>
-            <summary><Bell size={18} />Correo de alertas</summary>
+            <summary><Bell size={17} aria-hidden="true" /><span>Correo de alertas</span><ChevronDown size={16} className="backups-chevron" aria-hidden="true" /></summary>
             <label className="backups-switch">
               <input
                 type="checkbox"
@@ -428,40 +463,52 @@ export function BackupsView({ admin, onSessionLost }: Props) {
         <section className="backups-section" aria-labelledby="backups-server-title">
           <h2 id="backups-server-title"><Terminal size={18} aria-hidden="true" /> Tarea del servidor</h2>
           <div className="backups-tasks-grid">
-            <article className="backups-task-card">
-              <header>
-                <span>Windows · Programador de Tareas</span>
+            <article className="backups-terminal">
+              <header className="backups-terminal-bar">
+                <span className="backups-terminal-dots" aria-hidden="true">
+                  <i /><i /><i />
+                </span>
+                <span className="backups-terminal-title">PowerShell</span>
                 <button
                   type="button"
                   className="admin-btn admin-btn--quiet backups-copy-btn"
                   onClick={() => copyCommand('win', data.tareaServidor.windowsInstalador)}
                 >
-                  <Copy size={16} aria-hidden="true" />
+                  <Copy size={14} aria-hidden="true" />
                   {copiedKey === 'win' ? 'Copiado' : 'Copiar'}
                 </button>
               </header>
-              <details><summary>Ver comando</summary><pre className="backups-code">{data.tareaServidor.windowsInstalador}</pre></details>
+              <pre className="backups-code"><code>{renderCommandTokens(data.tareaServidor.windowsInstalador)}</code></pre>
             </article>
-            <article className="backups-task-card">
-              <header>
-                <span>Linux · Cron</span>
+            <article className="backups-terminal">
+              <header className="backups-terminal-bar">
+                <span className="backups-terminal-dots" aria-hidden="true">
+                  <i /><i /><i />
+                </span>
+                <span className="backups-terminal-title">Linux Bash</span>
                 <button
                   type="button"
                   className="admin-btn admin-btn--quiet backups-copy-btn"
                   onClick={() => copyCommand('cron', data.tareaServidor.cronLinea)}
                 >
-                  <Copy size={16} aria-hidden="true" />
+                  <Copy size={14} aria-hidden="true" />
                   {copiedKey === 'cron' ? 'Copiado' : 'Copiar'}
                 </button>
               </header>
-              <details><summary>Ver comando</summary><pre className="backups-code">{data.tareaServidor.cronLinea}</pre></details>
+              <pre className="backups-code"><code>{renderCommandTokens(data.tareaServidor.cronLinea)}</code></pre>
             </article>
           </div>
         </section>
 
         <section className="backups-section" aria-labelledby="backups-history-title">
-          <h2 id="backups-history-title"><Database size={18} aria-hidden="true" /> Historial de respaldos</h2>
-          {data.estadisticas.total30d > 0 && <p className="admin-muted">Éxito en 30 días: {data.estadisticas.tasaExitoPercent}% ({data.estadisticas.exitosos30d}/{data.estadisticas.total30d}) · Último estado: {ultimo ? STATUS_LABELS[ultimo.estado] : 'Sin registros'}</p>}
+          <div className="backups-history-head">
+            <h2 id="backups-history-title"><Database size={18} aria-hidden="true" /> Historial de respaldos</h2>
+            {data.estadisticas.total30d > 0 && (
+              <span className="backups-history-stat">
+                Éxito 30d: <strong>{data.estadisticas.tasaExitoPercent}%</strong> ({data.estadisticas.exitosos30d}/{data.estadisticas.total30d})
+              </span>
+            )}
+          </div>
           {data.historial.length === 0 ? (
             <p className="backups-empty"><Archive size={44} aria-hidden="true" />Aún no hay copias registradas.</p>
           ) : (
@@ -470,24 +517,41 @@ export function BackupsView({ admin, onSessionLost }: Props) {
                 const ok = item.estado === 'VERIFICADO' || item.estado === 'CORRECTO'
                 return (
                   <li key={item.id} className={`backups-history-row ${item.estado === 'FALLIDO' ? 'is-failed' : ''}`}>
-                    <div className="backups-meta">
-                      <strong>
-                        {item.origen === 'PROGRAMADO' ? 'Respaldo nocturno programado' : 'Respaldo manual'} · {formatDateTime(item.iniciadoEn)}
-                      </strong>
-                      <small>
-                        Destino: {item.ubicacionReferencia || item.almacenamientoExterno || 'Pendiente'} · Tamaño: {formatBytes(item.tamanoBytes)}
-                        {item.duracionSegundos != null ? ` · Duración: ${item.duracionSegundos} s` : ''}
-                      </small>
-                      {item.checksumSha256 && <small>SHA-256: {item.checksumSha256.slice(0, 16)}…</small>}
-                      {item.detalleError && <small>Error: {item.detalleError}</small>}
+                    <div className="backups-history-top">
+                      <div>
+                        <strong>{item.origen === 'PROGRAMADO' ? 'Respaldo nocturno' : 'Respaldo manual'}</strong>
+                        <small>{formatDateTime(item.iniciadoEn)}</small>
+                      </div>
+                      <div className="backups-badges">
+                        <span className={`admin-chip ${ok ? 'admin-chip--ok' : item.estado === 'FALLIDO' ? 'admin-chip--danger' : 'admin-chip--warn'}`}>
+                          {ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}
+                          {STATUS_LABELS[item.estado]}
+                        </span>
+                        {item.alertaEnviada && <span className="admin-chip admin-chip--warn">Alerta enviada</span>}
+                      </div>
                     </div>
-                    <div className="backups-badges">
-                      <span className={`admin-chip ${ok ? 'admin-chip--ok' : item.estado === 'FALLIDO' ? 'admin-chip--danger' : 'admin-chip--warn'}`}>
-                        {ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}
-                        {STATUS_LABELS[item.estado]}
-                      </span>
-                      {item.alertaEnviada && <span className="admin-chip admin-chip--warn">Alerta enviada</span>}
-                    </div>
+                    <dl className="backups-meta-grid">
+                      <div>
+                        <dt>Destino</dt>
+                        <dd><code title={item.ubicacionReferencia || item.almacenamientoExterno || ''}>{item.ubicacionReferencia || item.almacenamientoExterno || 'Pendiente'}</code></dd>
+                      </div>
+                      <div>
+                        <dt>Tamaño</dt>
+                        <dd>{formatBytes(item.tamanoBytes)}{item.duracionSegundos != null ? ` · ${item.duracionSegundos} s` : ''}</dd>
+                      </div>
+                      {item.checksumSha256 && (
+                        <div>
+                          <dt>SHA-256</dt>
+                          <dd><code>{item.checksumSha256.slice(0, 16)}…</code></dd>
+                        </div>
+                      )}
+                      {item.detalleError && (
+                        <div className="is-error">
+                          <dt>Error</dt>
+                          <dd>{item.detalleError}</dd>
+                        </div>
+                      )}
+                    </dl>
                   </li>
                 )
               })}
@@ -499,4 +563,22 @@ export function BackupsView({ admin, onSessionLost }: Props) {
       </>}
     </section>
   )
+}
+
+function renderCommandTokens(command: string) {
+  const parts = command.split(/(\s+|"[^"]*"|'[^']*')/g)
+  let seenCmd = false
+  return parts.map((part, idx) => {
+    if (!part) return null
+    if (/^\s+$/.test(part)) return part
+    let cls = 'tok-plain'
+    if (/^["']/.test(part) || /[\\/]/.test(part)) cls = 'tok-str'
+    else if (/^-{1,2}[A-Za-z0-9_-]+$/.test(part)) cls = 'tok-flag'
+    else if (/^\d+$/.test(part) || /^\*$/.test(part)) cls = 'tok-num'
+    else if (!seenCmd) {
+      cls = 'tok-cmd'
+      seenCmd = true
+    }
+    return <span key={idx} className={cls}>{part}</span>
+  })
 }
