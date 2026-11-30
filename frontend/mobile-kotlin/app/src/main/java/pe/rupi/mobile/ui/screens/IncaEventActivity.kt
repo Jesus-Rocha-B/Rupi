@@ -19,56 +19,97 @@ import android.widget.*
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 
-private data class Question(val prompt: String, val options: List<String>, val answer: Int, val recap: String)
+internal data class QuizOption(val label: String, val illustration: Int)
+private data class Question(val prompt: String, val options: List<QuizOption>, val answer: Int, val recap: String)
 private val questions = listOf(
     Question(
         "Según la leyenda, ¿qué señal indicó a Manco Cápac y Mama Ocllo dónde fundar el Cusco?",
-        listOf("El bastón de oro se hundió", "Encontraron un puente de cuerda", "Una llama se detuvo a beber"), 0,
+        listOf(
+            QuizOption("El bastón de oro se hundió", R.drawable.inca_answer_1_0),
+            QuizOption("Encontraron un puente de cuerda", R.drawable.inca_answer_1_1),
+            QuizOption("Una llama se detuvo a beber", R.drawable.inca_answer_1_2)
+        ), 0,
         "0:39 · Inti les dio un bastón. Cuando se hundió en un valle fértil, allí fundaron su ciudad."
     ),
     Question(
         "Después de defender el Cusco de los chancas, ¿qué nombre tomó el joven vencedor?",
-        listOf("Atahualpa", "Pachacútec", "Huáscar"), 1,
+        listOf(
+            QuizOption("Atahualpa", R.drawable.inca_answer_2_0),
+            QuizOption("Pachacútec", R.drawable.inca_answer_2_1),
+            QuizOption("Huáscar", R.drawable.inca_answer_2_2)
+        ), 1,
         "1:29 · El defensor del Cusco tomó el nombre de Pachacútec, «el que transforma el mundo»."
     ),
     Question(
         "¿Qué lugar en lo alto de una montaña se construyó como residencia de descanso?",
-        listOf("Cajamarca", "El lago Titicaca", "Machu Picchu"), 2,
+        listOf(
+            QuizOption("Cajamarca", R.drawable.inca_answer_3_0),
+            QuizOption("El lago Titicaca", R.drawable.inca_answer_3_1),
+            QuizOption("Machu Picchu", R.drawable.inca_answer_3_2)
+        ), 2,
         "2:04 · El video muestra Machu Picchu con sus terrazas, templos y fuentes."
     ),
     Question(
         "¿Qué idea expresa el nombre Tahuantinsuyo?",
-        listOf("Cuatro regiones unidas", "Cuatro tipos de cultivo", "Cuatro templos del Sol"), 0,
+        listOf(
+            QuizOption("Cuatro regiones unidas", R.drawable.inca_answer_4_0),
+            QuizOption("Cuatro tipos de cultivo", R.drawable.inca_answer_4_1),
+            QuizOption("Cuatro templos del Sol", R.drawable.inca_answer_4_2)
+        ), 0,
         "2:40 · Las cuatro regiones formaban un solo imperio."
     ),
     Question(
         "Si tenías que enviar un mensaje por el Qhapaq Ñan, ¿cómo viajaba?",
-        listOf("Lo enviaban río abajo", "Los chasquis corrían por relevos", "Una sola llama llevaba todos los mensajes"), 1,
+        listOf(
+            QuizOption("Lo enviaban río abajo", R.drawable.inca_answer_5_0),
+            QuizOption("Los chasquis corrían por relevos", R.drawable.inca_answer_5_1),
+            QuizOption("Una sola llama llevaba todos los mensajes", R.drawable.inca_answer_5_2)
+        ), 1,
         "2:51 · El Qhapaq Ñan unía los pueblos. Un chasqui entregaba el mensaje al siguiente."
     ),
     Question(
         "¿Cómo podía un encargado registrar cuántas llamas tenía un pueblo?",
-        listOf("Dibujando cada llama en un muro", "Contando los puentes del camino", "Usando los nudos de un quipu"), 2,
+        listOf(
+            QuizOption("Dibujando cada llama en un muro", R.drawable.inca_answer_6_0),
+            QuizOption("Contando los puentes del camino", R.drawable.inca_answer_6_1),
+            QuizOption("Usando los nudos de un quipu", R.drawable.inca_answer_6_2)
+        ), 2,
         "3:15 · En el quipu, los nudos y su posición permitían registrar cantidades."
     ),
     Question(
         "Una familia ayuda a construir andenes cuando le toca su turno. ¿Qué sistema está practicando?",
-        listOf("La mita", "El relevo de chasquis", "El intercambio de quipus"), 0,
+        listOf(
+            QuizOption("La mita", R.drawable.inca_answer_7_0),
+            QuizOption("El relevo de chasquis", R.drawable.inca_answer_7_1),
+            QuizOption("El intercambio de quipus", R.drawable.inca_answer_7_2)
+        ), 0,
         "3:37 · En la mita se aportaba trabajo por turnos para obras de la comunidad."
     ),
     Question(
         "Si un año había mala cosecha, ¿dónde se encontraba la comida guardada?",
-        listOf("En los puentes", "En las colcas", "En los quipus"), 1,
+        listOf(
+            QuizOption("En los puentes", R.drawable.inca_answer_8_0),
+            QuizOption("En las colcas", R.drawable.inca_answer_8_1),
+            QuizOption("En los quipus", R.drawable.inca_answer_8_2)
+        ), 1,
         "3:49 · Las colcas eran almacenes donde se conservaban alimentos como el chuño."
     ),
     Question(
         "¿Por qué el imperio estaba debilitado cuando llegaron los españoles?",
-        listOf("Porque faltaban caminos", "Porque se abandonaron todos los cultivos", "Por la viruela y la guerra entre Huáscar y Atahualpa"), 2,
+        listOf(
+            QuizOption("Porque faltaban caminos", R.drawable.inca_answer_9_0),
+            QuizOption("Porque se abandonaron todos los cultivos", R.drawable.inca_answer_9_1),
+            QuizOption("Por la viruela y la guerra entre Huáscar y Atahualpa", R.drawable.inca_answer_9_2)
+        ), 2,
         "4:27 · La epidemia y la lucha por el trono debilitaron al imperio."
     ),
     Question(
         "¿Qué ejemplo del final del video muestra que la herencia inca sigue viva?",
-        listOf("Millones de personas hablan quechua", "Los chasquis reparten todo el correo", "El sapa inca gobierna desde el Cusco"), 0,
+        listOf(
+            QuizOption("Millones de personas hablan quechua", R.drawable.inca_answer_10_0),
+            QuizOption("Los chasquis reparten todo el correo", R.drawable.inca_answer_10_1),
+            QuizOption("El sapa inca gobierna desde el Cusco", R.drawable.inca_answer_10_2)
+        ), 0,
         "6:26 · El quechua se sigue hablando y Machu Picchu continúa recibiendo visitantes."
     )
 )
@@ -169,6 +210,11 @@ class IncaEventActivity : Activity() {
             syncMusic()
             return
         }
+        if (page == Page.QUIZ) {
+            quiz()
+            syncMusic()
+            return
+        }
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -181,6 +227,13 @@ class IncaEventActivity : Activity() {
         }
         scroll.addView(column)
         setContentView(scroll)
+        if (page == Page.VIDEO) {
+            scroll.setBackgroundColor(Color.WHITE)
+            column.setPadding(dp(12), dp(6), dp(12), dp(12))
+            column.addIncaVideoContent(::finish, ::showYoutubePlayer, ::openExternalVideo)
+            syncMusic()
+            return
+        }
         val back = TextView(this).apply {
             text = "‹   Misiones"; textSize = 17f; setTextColor(green)
             gravity = Gravity.CENTER_VERTICAL; isFocusable = true
@@ -195,22 +248,8 @@ class IncaEventActivity : Activity() {
         art(R.drawable.inca_divider, 36, "Sol inca")
         when (page) {
             Page.INTRO -> Unit // Rendered by showIncaLanding above.
-            Page.VIDEO -> {
-                line("Descubre el mundo de los incas", 22f, true)
-                line("La historia completa de los incas · Del Perú a ti", 18f)
-                showYoutubePlayer()
-                line("Mira el video con internet. Al terminar se abrirá el cuestionario.", 16f)
-                line("Si lo abres en YouTube, vuelve a Rupi al terminar para empezar el reto.", 16f)
-                button("Abrir en YouTube", cream) {
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=XqSdoecnqQw")))
-                        externalVideoOpened = true
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(this, "Abre el video con el reproductor de arriba.", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            Page.QUIZ -> quiz()
+            Page.VIDEO -> Unit // Rendered with its own player layout.
+            Page.QUIZ -> Unit
             Page.RESULT -> {
                 line("$score de 10 aciertos", 24f, true)
                 if (score >= 8) {
@@ -254,7 +293,16 @@ class IncaEventActivity : Activity() {
         video = null
     }
 
-    private fun showYoutubePlayer() {
+    private fun openExternalVideo() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=XqSdoecnqQw")))
+            externalVideoOpened = true
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Reproduce el video en el marco amarillo.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showYoutubePlayer(container: FrameLayout) {
         val view = WebView(this)
         video = view
         view.settings.apply {
@@ -272,7 +320,7 @@ class IncaEventActivity : Activity() {
                 return true
             }
         }
-        column.addView(view, -1, dp(240))
+        container.addView(view, -1, -1)
         val html = """
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <style>*{margin:0}html,body,#player{width:100%;height:100%;background:#182820}</style>
@@ -300,36 +348,46 @@ class IncaEventActivity : Activity() {
             finish()
         }
     }
+    private val timer = android.os.Handler(android.os.Looper.getMainLooper())
+    private val advance = Runnable { if (foreground && page == Page.QUIZ && graded) nextQuestion() }
+
+    private fun nextQuestion() {
+        if (page != Page.QUIZ || !graded) return
+        timer.removeCallbacks(advance)
+        if (index == questions.lastIndex) {
+            page = Page.RESULT
+            if (score >= 8) IncaSkin.mark(this, "won")
+        } else {
+            index++
+            choice = -1
+            graded = false
+        }
+        draw()
+    }
+
+    private fun scheduleAdvance() {
+        timer.removeCallbacks(advance)
+        if (foreground && page == Page.QUIZ && graded && choice == questions[index].answer) {
+            timer.postDelayed(advance, 1300L)
+        }
+    }
+
     private fun quiz() {
         val q = questions[index]
-        line("Pregunta ${index + 1} de 10", 19f, true)
-        column.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = questions.size; progress = index + 1
-            progressTintList = android.content.res.ColorStateList.valueOf(gold)
-        }, -1, dp(10))
-        line(q.prompt, 26f, true)
-        q.options.forEachIndexed { i, option ->
-            button(if (graded && i == q.answer) "✓   $option" else option,
-                when { graded && i == q.answer -> green; i == choice -> gold; else -> cream }
-            ) { if (!graded) { choice = i; draw() } }
-        }
-        if (graded) line(if (choice == q.answer) "¡Correcto!" else "La respuesta es ${q.options[q.answer]}.", 18f, true)
-        if (graded) line(q.recap, 16f)
-        val next = button(if (!graded) "Comprobar" else if (index == 9) "Ver resultado" else "Siguiente", orange) {
-            if (!graded) {
-                graded = true
-                if (choice == q.answer) score++
-            } else if (index == questions.lastIndex) {
-                page = Page.RESULT
-                if (score >= 8) IncaSkin.mark(this, "won")
-            } else {
-                index++; choice = -1; graded = false
-            }
-            draw()
-        }
-        next.isEnabled = graded || choice >= 0
-        next.alpha = if (next.isEnabled) 1f else .55f
-        button(if (muted) "Activar música" else "Silenciar música", cream) { muted = !muted; draw() }
+        showIncaQuestion(index + 1, questions.size, q.prompt, q.options, q.answer, q.recap,
+            choice, graded, muted,
+            onMute = { muted = !muted; syncMusic(); muted },
+            onSelect = { choice = it },
+            onCheck = {
+                if (graded) {
+                    if (choice != q.answer) nextQuestion()
+                } else if (choice in q.options.indices) {
+                    graded = true
+                    if (choice == q.answer) score++
+                    quiz()
+                    scheduleAdvance()
+                }
+            })
     }
     private var foreground = false
     private fun syncMusic() {
@@ -368,6 +426,7 @@ class IncaEventActivity : Activity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        scheduleAdvance()
         video?.onResume()
         // El reproductor externo solo informa del regreso a Rupi, no del minuto visto.
         if (externalVideoOpened && page == Page.VIDEO) {
@@ -378,6 +437,7 @@ class IncaEventActivity : Activity() {
     }
     override fun onPause() {
         foreground = false
+        timer.removeCallbacks(advance)
         syncMusic()
         video?.onPause()
         super.onPause()

@@ -18,8 +18,8 @@ internal fun Activity.showIncaLanding(
     fun dp(n: Int) = RupiUi.dp(ctx, n)
     fun label(value: String, size: Float, bold: Boolean = false) = TextView(ctx).apply {
         text = value
-        textSize = size
-        typeface = if (bold) RupiUi.fontExtraBold(ctx) else RupiUi.fontBody(ctx)
+        textSize = size + 2f
+        typeface = if (bold) RupiUi.fontExtraBold(ctx) else RupiUi.fontBold(ctx)
         setTextColor(if (bold) forest else secondary)
         includeFontPadding = false
     }
@@ -50,12 +50,25 @@ internal fun Activity.showIncaLanding(
     fun row(view: View, gap: Int = 0) {
         body.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap) })
     }
-    row(label("←   Misiones", 19f, true).apply {
-        gravity = Gravity.CENTER_VERTICAL
+    val mint = Color.rgb(153, 234, 128)
+    fun surface(fill: Int, border: Int) = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x22000000),
+        RupiUi.rounded(fill, dp(16).toFloat(), dp(2), border), null
+    )
+    body.addView(Button(ctx).apply {
+        text = "Misiones"
+        isAllCaps = false
+        textSize = 21f
+        typeface = RupiUi.fontExtraBold(ctx)
+        setTextColor(forest)
+        setPadding(dp(14), dp(4), dp(16), dp(4))
+        compoundDrawablePadding = dp(7)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(getDrawable(R.drawable.ic_arrow_left)?.mutate()?.apply { setTint(forest) }, null, null, null)
         minHeight = dp(48)
-        isFocusable = true
+        backgroundTintList = null
+        background = surface(mint, Color.rgb(86, 179, 82))
         setOnClickListener { finish() }
-    })
+    }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
     row(label("Reto diario", 15f), 5)
     row(label("El reto de los incas", 31f, true), 4)
     row(ImageView(ctx).apply {
@@ -68,24 +81,39 @@ internal fun Activity.showIncaLanding(
     }, 12)
     row(label("¿Cómo viajaba un mensaje por los Andes?", 20f, true), 10)
     row(label("Los chasquis corrían por turnos por el Qhapaq Ñan, la red de caminos que unía el Tahuantinsuyo.", 16f), 4)
-    fun step(number: String, title: String, action: (() -> Unit)?) {
-        val band = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
-        val badge = label(number, 17f, true).apply {
+    fun step(number: String, title: String, icon: Int, fill: Int, accent: Int, action: (() -> Unit)?) {
+        val band = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(60)
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = surface(fill, accent)
+            if (action != null) {
+                isFocusable = true
+                setOnClickListener { action() }
+            }
+        }
+        val badge = label(number, 18f, true).apply {
             gravity = Gravity.CENTER
-            background = RupiUi.rounded(Color.rgb(255, 196, 45), dp(24).toFloat())
+            background = RupiUi.rounded(accent, dp(20).toFloat())
         }
-        band.addView(badge, dp(32), dp(32))
-        band.addView(label(title, 18f, true), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
-        if (action != null) {
-            band.minimumHeight = dp(48)
-            band.isFocusable = true
-            band.setOnClickListener { action() }
-            if (number == "2") band.addView(label("›", 22f, true))
-        }
-        row(band, 6)
+        band.addView(badge, dp(36), dp(36))
+        val words = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(label(title, 19f, true))
+        if (action == null) words.addView(label("Después del video", 14f))
+        band.addView(words, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(10)
+            marginEnd = dp(6)
+        })
+        band.addView(ImageView(ctx).apply {
+            setImageResource(icon)
+            setColorFilter(forest)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, dp(28), dp(28))
+        row(band, 7)
     }
-    step("1", "Mira el video", onVideo)
-    step("2", "Responde 10 preguntas", if (watched) onQuiz else null)
+    step("1", "Mira el video", R.drawable.ic_play, Color.rgb(255, 225, 190), Color.rgb(255, 162, 65), onVideo)
+    step("2", "Responde 10 preguntas", if (watched) R.drawable.ic_book else R.drawable.ic_lock,
+        Color.rgb(255, 244, 179), Color.rgb(251, 198, 58), if (watched) onQuiz else null)
     // En pantallas amplias reparte el espacio; con letra grande el contenido se desplaza.
     body.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))
     val prize = LinearLayout(ctx).apply {
@@ -110,12 +138,12 @@ internal fun Activity.showIncaLanding(
     page.addView(Button(ctx).apply {
         text = "▶   Ver video"
         isAllCaps = false
-        textSize = 20f
+        textSize = 22f
         minHeight = dp(54)
         typeface = RupiUi.fontExtraBold(ctx)
-        setTextColor(Color.WHITE)
+        setTextColor(forest)
         backgroundTintList = null
-        background = RupiUi.tactile(ctx, RupiUi.Kind.LEAF)
+        background = surface(mint, Color.rgb(86, 179, 82))
         setOnClickListener { onVideo() }
     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 }
