@@ -485,6 +485,7 @@ class MainActivity : ComponentActivity() {
      scaffold = scaffold,
      onLogin = { serverText, username, secret ->
       authVm.login(serverText, username, secret) {
+       pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
        topicsVm.invalidateCache()
        topicsVm.loadRoutes(force = true)
        navigationVm.resetTo(NavDestination.Topics)

@@ -703,6 +703,9 @@ fun mountTopicsScreen(
 			}
 			missionPanel(R.drawable.mission_welcome, "Misiones de hoy. Completa retos y gana puntos para tu aventura.")
 			missionPanel(R.drawable.mission_progress, "Misión del día: gana 20 XP. 14 de 20 XP completados hoy.")
+			missionPanel(R.drawable.inca_banner, "El reto de los incas. Entrar al evento") {
+                context.startActivity(android.content.Intent(context, IncaEventActivity::class.java))
+            }
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
 			missionPanel(R.drawable.mission_goal, "Ver meta de hoy. Dos de tres paradas completadas.", onOpenDailyGoal)
 		}
@@ -788,6 +791,21 @@ fun mountTopicsScreen(
 				addView(view, LinearLayout.LayoutParams(-1, -2))
 			}
 			panel(R.drawable.profile_identity, "Mateo Quispe. Estudiante de tercero de primaria. I.E. 38001 Mariscal Sucre.")
+            addView(object : ImageView(context) {
+                init {
+                    setImageResource(R.drawable.inca_skin)
+                    contentDescription = "Skin equipada: Rupi Inca"
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    updateSkin()
+                }
+                private fun updateSkin() {
+                    visibility = if (IncaSkin.has(context, "equipped")) View.VISIBLE else View.GONE
+                }
+                override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                    super.onWindowFocusChanged(hasWindowFocus)
+                    if (hasWindowFocus) updateSkin()
+                }
+            }, LinearLayout.LayoutParams(-1, dp(150)))
 			panel(R.drawable.profile_progress, "Mi progreso: 3 días de racha, 120 XP acumulados y 5 medallas.")
 			panel(R.drawable.profile_account, "Mi cuenta")
 			panel(R.drawable.profile_reminders, "Avisos y recordatorios de estudio", onOpenNotifications)
