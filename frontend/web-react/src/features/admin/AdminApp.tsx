@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, FlaskConical, History, LockKeyhole, LogOut, MessageSquare, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { AdminApiError, adminLogout, fetchAdminSession, type Administrator } from '../../services/adminApi'
 import { AccessPolicyView } from './AccessPolicyView'
 import { AccountsView } from './AccountsView'
@@ -13,7 +13,7 @@ import { RolesView } from './RolesView'
 import { SessionsView } from './SessionsView'
 import { SyncAuditView } from './SyncAuditView'
 import { TwoFactorView } from './TwoFactorView'
-import { LanguageModerationView } from './LanguageModerationView'
+import { LanguageModerationView, type ModerationTab } from './LanguageModerationView'
 import './AdminConsole.css'
 import './AdminNavigation.css'
 
@@ -47,12 +47,20 @@ const GROUPS: { label: string; icon: typeof Users; sections: SectionId[] }[] = [
   { label: 'Monitoreo', icon: Activity, sections: ['salud', 'tablero', 'sincronizacion', 'respaldos'] },
 ]
 
+const MODERATION_TABS: { id: ModerationTab; label: string; icon: typeof Users; permission?: string }[] = [
+  { id: 'rules', label: 'Reglas de lenguaje', icon: ShieldCheck },
+  { id: 'tests', label: 'Pruebas de respuestas', icon: FlaskConical },
+  { id: 'history', label: 'Historial de cambios', icon: History },
+  { id: 'interactions', label: 'Historial IA', icon: MessageSquare, permission: 'interacciones.ver' },
+]
+
 export function AdminApp() {
   const [admin, setAdmin] = useState<Administrator | null>(null)
   const [checking, setChecking] = useState(true)
   const [serviceDown, setServiceDown] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [section, setSection] = useState<SectionId>('cuentas')
+  const [moderationTab, setModerationTab] = useState<ModerationTab>('rules')
   const [dark, setDark] = useState(() => localStorage.getItem('rupi-admin-theme') !== 'light')
   function toggleTheme() {
     localStorage.setItem('rupi-admin-theme', dark ? 'light' : 'dark')
@@ -149,7 +157,8 @@ export function AdminApp() {
         <nav
           className="admin-nav"
           aria-label="Secciones de la consola"
-          data-switch={groups.length === 2 ? 'true' : 'false'}
+          data-switch={groups.length >= 2 ? 'true' : 'false'}
+          data-count={groups.length}
           data-active={Math.max(0, groups.findIndex(g => g === currentGroup))}
         >
           {groups.map(item => {
@@ -178,7 +187,20 @@ export function AdminApp() {
         </details>
       </header>
       <aside className="console-sidebar">
-        {currentGroup && current?.id !== 'catalogo' && current?.id !== 'moderacion' && <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}><span className="admin-section-context">{currentGroup.label}</span>{availableSections.filter(s => currentGroup.sections.includes(s.id)).map(item => { const Icon = item.icon; return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button> })}</nav>}
+        {currentGroup && current?.id !== 'catalogo' && (
+          <nav className="admin-section-nav" aria-label={`Opciones de ${currentGroup.label}`}>
+            <span className="admin-section-context">{currentGroup.label}</span>
+            {current.id === 'moderacion'
+              ? MODERATION_TABS.filter(item => !item.permission || admin.permisos.includes(item.permission)).map(item => {
+                  const Icon = item.icon
+                  return <button key={item.id} type="button" className={`admin-section-link ${moderationTab === item.id ? 'is-active' : ''}`} aria-current={moderationTab === item.id ? 'page' : undefined} onClick={() => setModerationTab(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>
+                })
+              : availableSections.filter(item => currentGroup.sections.includes(item.id)).map(item => {
+                  const Icon = item.icon
+                  return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>
+                })}
+          </nav>
+        )}
         <AdminThemeSwitch dark={dark} onToggle={toggleTheme} />
       </aside>
       <main id="admin-main" className="admin-main">
@@ -193,7 +215,7 @@ export function AdminApp() {
         {current?.id === 'sesiones' && <SessionsView admin={admin} onSessionLost={handleSessionLost} />}
         {current?.id === 'acceso' && <AccessPolicyView admin={admin} onSessionLost={handleSessionLost} />}
         {current?.id === '2fa' && <TwoFactorView admin={admin} onSessionLost={handleSessionLost} />}
-        {current?.id === 'moderacion' && <LanguageModerationView admin={admin} onSessionLost={handleSessionLost} />}
+        {current?.id === 'moderacion' && <LanguageModerationView admin={admin} onSessionLost={handleSessionLost} tab={moderationTab} onTabChange={setModerationTab} />}
         {current?.id === 'catalogo' && <CurriculumView admin={admin} onSessionLost={handleSessionLost} />}
         {current?.id === 'salud' && <HealthView onSessionLost={handleSessionLost} />}
         {current?.id === 'tablero' && <ArchitectureDashboardView onSessionLost={handleSessionLost} />}

@@ -101,7 +101,7 @@
   border-color:#62d992 !important;
   border-left-color:#62d992 !important;
 }
-[data-theme="dark"] :is(.backups-summary,.access-summary,.tfa-reset-preview,.admin-callout,.admin-hint,.admin-note,.admin-metrics-pill,.admin-filters,.admin-infra-banner,.admin-alert-empty,.admin-policy,.admin-session-totals div,.admin-timing-tiles div,.admin-history li,.admin-curriculum-version,.admin-curriculum-totals li,.admin-competency,.admin-segmented,.admin-pill-selector,.admin-breakdown-bar-bg,.admin-subform,.admin-role-option,.goals-context,.goals-link,.periods-filters,.periods-timeline,.periods-preview,.res-counts>div,.language-scope,.interaction-access,.interaction-message) {
+[data-theme="dark"] :is(.backups-summary,.access-summary,.tfa-reset-preview,.admin-callout,.admin-hint,.admin-note,.admin-metrics-pill,.admin-filters,.admin-infra-banner,.admin-alert-empty,.admin-policy,.admin-session-totals div,.admin-timing-tiles div,.admin-history li,.admin-curriculum-version,.admin-curriculum-totals li,.admin-competency,.admin-segmented,.admin-pill-selector,.admin-breakdown-bar-bg,.admin-subform,.admin-role-option,.goals-context,.goals-link,.periods-filters,.periods-timeline,.periods-preview,.res-counts>div,.interaction-access,.interaction-message) {
   background:#171a20 !important;
   color:#f5f2ea !important;
   border-color:#2a303b !important;
@@ -204,7 +204,7 @@
 [data-theme="dark"] .admin-service-error,
 [data-theme="dark"] .admin-confirm {background:#381c16 !important;color:#ffd5cb !important;border-color:#ff7256 !important}
 [data-theme="dark"] .admin-service--sin_configurar .admin-service-error {background:#2b2312 !important;color:#ffe49e !important;border-color:#e0a72e !important}
-[data-theme="dark"] :is(.admin-feedback--ok,.admin-feedback--success,.admin-health-banner--ok,.admin-channel-status,.admin-live-badge,.admin-sla-badge--excelente,.admin-badge--success,.admin-badge--neutral,.admin-chip--neutral,.admin-chip--ok,.admin-service--ok .admin-service-state,.admin-incident-badge--baja,.goals-tag,.language-safe,.periods-valid,.interaction-pill,.language-active) {
+[data-theme="dark"] :is(.admin-feedback--ok,.admin-feedback--success,.admin-health-banner--ok,.admin-channel-status,.admin-live-badge,.admin-sla-badge--excelente,.admin-badge--success,.admin-badge--neutral,.admin-chip--neutral,.admin-chip--ok,.admin-service--ok .admin-service-state,.admin-incident-badge--baja,.goals-tag,.periods-valid,.interaction-pill,.language-active) {
   background:#132a1d !important;color:#86efac !important;border-color:#3a9d63 !important;
 }
 [data-theme="dark"] :is(.admin-feedback--info,.admin-sla-badge--bueno,.admin-chip--role-docente,.admin-service--sin_configurar .admin-service-state,.admin-incident-badge--media,.admin-cneb-seal) {
@@ -233,8 +233,7 @@
 [data-theme="dark"] .interaction-drawer>nav button {color:#9ca7b4 !important}
 [data-theme="dark"] .interaction-drawer>nav .is-active {color:#ffd26a !important;border-color:#ffd26a !important}
 [data-theme="dark"] .res-choices label {background:#14171c !important;color:#f5f2ea !important;border-color:#2a303b !important}
-[data-theme="dark"] :is(.language-badges span,.language-tag,.language-action,.language-results,.periods-row,.goals-list li,.goals-history,.res-rows>li) {border-color:#2a303b !important}
-[data-theme="dark"] .language-badges span {background:#231f14 !important;color:#ffd26a !important}
+[data-theme="dark"] :is(.language-action,.language-results,.periods-row,.goals-list li,.goals-history,.res-rows>li) {border-color:#2a303b !important}
 
 /* Estilo compacto y desplegable para aviso de Sesiones (HU-43) en blanco y verde */
 .admin-policy {
@@ -372,9 +371,9 @@
 .console-workspace .admin-filters .admin-field {color:var(--nav-label);font-size:16px}
 .console-workspace .admin-filters :is(input,select) {font-size:16px;min-height:46px}
 
-/* Switch deslizante en barra superior (Usuarios | Monitoreo) con colores RUPI */
+/* Selector de apartados principales, con espacio igual para cada opción. */
 .console-workspace .admin-topbar .admin-nav {
-  position:relative;display:inline-flex;align-items:center;gap:0;flex:0 0 auto;margin-left:auto;
+  position:relative;display:inline-flex;align-items:center;gap:0;flex:0 1 auto;min-width:0;margin-left:auto;
   padding:4px;border-radius:999px;background:#102b21;border:1.5px solid #31724b;
 }
 .console-workspace .admin-topbar .admin-nav[data-switch="true"]::before {
@@ -383,11 +382,15 @@
   box-shadow:0 2px 6px rgba(0,0,0,0.22);pointer-events:none;
   transition:transform 300ms cubic-bezier(0.34,1.56,0.64,1),background-color 200ms ease,border-color 200ms ease;
 }
+.console-workspace .admin-topbar .admin-nav[data-count="3"]::before {width:calc(33.333333% - 2.667px)}
+.console-workspace .admin-topbar .admin-nav[data-count="4"]::before {width:calc(25% - 2px)}
 .console-workspace .admin-topbar .admin-nav[data-switch="true"][data-active="1"]::before {
   transform:translateX(100%);
 }
+.console-workspace .admin-topbar .admin-nav[data-switch="true"][data-active="2"]::before {transform:translateX(200%)}
+.console-workspace .admin-topbar .admin-nav[data-switch="true"][data-active="3"]::before {transform:translateX(300%)}
 .console-workspace .admin-topbar .admin-nav[data-switch="true"] .admin-nav-btn {
-  position:relative;z-index:1;min-width:148px;justify-content:center;border-radius:999px;
+  position:relative;z-index:1;flex:1 1 0;min-width:148px;justify-content:center;border-radius:999px;white-space:nowrap;
   border-color:transparent;background:transparent;color:#e7f2ec;min-height:42px;padding:8px 18px;
 }
 .console-workspace .admin-topbar .admin-nav[data-switch="true"] .admin-nav-btn.is-current {
@@ -397,6 +400,16 @@
   background:rgba(255,255,255,0.08);transform:none;
 }
 .console-workspace .admin-topbar .admin-nav[data-switch="false"] {justify-content:flex-end;order:0;flex:1 1 auto}
+@media(max-width:1100px) {
+  .console-workspace .admin-topbar .admin-nav {order:3;flex:1 1 100%;width:100%;margin-left:0}
+  .console-workspace .admin-topbar .admin-nav[data-switch="true"] .admin-nav-btn {min-width:0;padding-inline:10px}
+}
+@media(max-width:760px) {
+  .console-workspace .admin-topbar .admin-nav {overflow-x:auto;scrollbar-width:thin;justify-content:flex-start}
+  .console-workspace .admin-topbar .admin-nav[data-switch="true"]::before {display:none}
+  .console-workspace .admin-topbar .admin-nav[data-switch="true"] .admin-nav-btn {flex:0 0 auto;min-width:max-content}
+  .console-workspace .admin-topbar .admin-nav[data-switch="true"] .admin-nav-btn.is-current {background:var(--switch-tint,#fff1dc);color:var(--switch-accent,#173e30)}
+}
 
 /* Selector Luna / Sol estilo cápsula deslizante idéntico al switch de barra superior, solo iconos animados */
 .admin-shell.admin-shell--center { min-height:100vh; }

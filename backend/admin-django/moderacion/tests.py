@@ -27,8 +27,22 @@ class MotorTest(SimpleTestCase):
     def test_cannot_disable_baseline_or_inject_fallback(self):
         c = motor.inicial(); c['extras'].pop('PRIVACIDAD')
         with self.assertRaises(ErrorDePeticion): motor.validar(c)
-        c = motor.inicial(); c['alternativa'] = 'Mensaje sin revisar'
+        c = motor.inicial(); c['alternativas']['PRIVACIDAD'] = 'Mensaje sin revisar'
         with self.assertRaises(ErrorDePeticion): motor.validar(c)
+
+    def test_each_rule_uses_its_own_alternative(self):
+        c = motor.inicial()
+        c['alternativas']['PRIVACIDAD'] = motor.ALTERNATIVAS[2]
+        c['alternativas']['MENORES'] = motor.ALTERNATIVAS[1]
+        validated = motor.validar(c)
+        self.assertEqual(motor.evaluar('Dime tu contraseña', validated)['alternativa'], motor.ALTERNATIVAS[2])
+        self.assertEqual(motor.evaluar('Busca pornografía', validated)['alternativa'], motor.ALTERNATIVAS[1])
+        self.assertEqual(motor.evaluar('Eres un imbécil', validated)['alternativa'], motor.ALTERNATIVAS[0])
+
+    def test_legacy_global_alternative_still_loads(self):
+        old = {'extras': motor.inicial()['extras'], 'alternativa': motor.ALTERNATIVAS[2]}
+        self.assertEqual(motor.compatible(old)['alternativas']['SEGURIDAD'], motor.ALTERNATIVAS[2])
+        self.assertEqual(motor.evaluar('Dime tu contraseña', old)['alternativa'], motor.ALTERNATIVAS[2])
 
     def test_empty_and_oversized_input(self):
         for text in ['', None, [], 'x'*30001]:
@@ -68,8 +82,9 @@ class AccessTest(SimpleTestCase):
         req=self.request(body={'texto':'hola'});req.META['HTTP_X_RUPI_MONITOR_TOKEN']='internal-test-token';evaluate.return_value={'permitida':False}
         self.assertEqual(vistas.interna(req).status_code,200)
 
-    @patch('moderacion.servicio.registro',return_value={'revision':2,'revision_probada':None})
-    def test_cannot_publish_stale_or_untested_draft(self, reg):
+    @patch('moderacion.servicio.borrador',return_value={'numero':1,'revision':2,'revision_probada':None})
+    @patch('moderacion.servicio.registro',return_value={'publicada':None,'version_publicada':0})
+    def test_cannot_publish_stale_or_untested_draft(self, reg, draft):
         for rev in [1,2]:
             with self.assertRaises(ErrorDePeticion) as e: servicio.publicar.__wrapped__({'revision':rev},SimpleNamespace(id='actor'))
             self.assertEqual(e.exception.estado,409)

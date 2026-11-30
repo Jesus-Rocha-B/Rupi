@@ -38,12 +38,24 @@ def normalizar(texto):
 
 
 def inicial():
-    return {'extras': {r['codigo']: [] for r in REGLAS}, 'alternativa': ALTERNATIVAS[0]}
+    return {'extras': {r['codigo']: [] for r in REGLAS},
+            'alternativas': {r['codigo']: ALTERNATIVAS[0] for r in REGLAS}}
+
+
+def alternativas_por_regla(datos):
+    if 'alternativas' in datos:
+        return datos['alternativas']
+    # Las configuraciones anteriores tenían un solo mensaje para las cuatro reglas.
+    return {r['codigo']: datos.get('alternativa', ALTERNATIVAS[0]) for r in REGLAS}
+
+
+def compatible(datos):
+    return {'extras': datos['extras'], 'alternativas': alternativas_por_regla(datos)}
 
 
 def validar(datos):
-    if not isinstance(datos, dict) or set(datos) != {'extras', 'alternativa'}:
-        raise ErrorDePeticion('La configuración debe contener frases adicionales y mensaje alternativo.')
+    if not isinstance(datos, dict) or set(datos) not in ({'extras', 'alternativa'}, {'extras', 'alternativas'}):
+        raise ErrorDePeticion('La configuración debe contener frases adicionales y mensajes alternativos.')
     extras = datos['extras']
     if not isinstance(extras, dict) or set(extras) != set(PATRONES):
         raise ErrorDePeticion('Conserva las cuatro reglas obligatorias de protección.')
@@ -54,11 +66,12 @@ def validar(datos):
             raise ErrorDePeticion('Cada frase debe tener entre 3 y 80 caracteres.')
         if any(not normalizar(t).replace(' ', '').isalnum() for t in terms):
             raise ErrorDePeticion('Usa frases con letras, números y espacios; no expresiones regulares.')
-    if datos['alternativa'] not in ALTERNATIVAS:
-        raise ErrorDePeticion('Selecciona uno de los mensajes alternativos revisados.')
-    config = {'extras': {k: sorted(set(normalizar(t) for t in v)) for k, v in extras.items()}, 'alternativa': datos['alternativa']}
-    if not evaluar(config['alternativa'], config)['permitida']:
-        raise ErrorDePeticion('Las frases añadidas bloquean el mensaje alternativo. Elige otro mensaje o revisa las frases.')
+    alternatives = alternativas_por_regla(datos)
+    if not isinstance(alternatives, dict) or set(alternatives) != set(PATRONES) or any(value not in ALTERNATIVAS for value in alternatives.values()):
+        raise ErrorDePeticion('Selecciona un mensaje alternativo revisado para cada regla.')
+    config = {'extras': {k: sorted(set(normalizar(t) for t in v)) for k, v in extras.items()}, 'alternativas': alternatives}
+    if any(not evaluar(value, config)['permitida'] for value in alternatives.values()):
+        raise ErrorDePeticion('Las frases añadidas bloquean un mensaje alternativo. Elige otro mensaje o revisa las frases.')
     return config
 
 
@@ -80,11 +93,15 @@ def evaluar(texto, config):
         raise ErrorDePeticion('Escribe una respuesta de entre 1 y 30000 caracteres.')
     normalized = normalizar(contenido(texto))
     matches = []
+    first_code = None
     for rule in REGLAS:
         code = rule['codigo']
         patterns = PATRONES[code] + [r'(?<!\w)' + re.escape(t) + r'(?!\w)' for t in config['extras'][code]]
-        if any(re.search(p, normalized) for p in patterns): matches.append(rule['nombre'])
-    return {'permitida': not matches, 'reglas': matches, 'alternativa': config['alternativa'] if matches else None,
+        if any(re.search(p, normalized) for p in patterns):
+            matches.append(rule['nombre'])
+            if first_code is None: first_code = code
+    alternatives = alternativas_por_regla(config)
+    return {'permitida': not matches, 'reglas': matches, 'alternativa': alternatives[first_code] if first_code else None,
             'metodo': 'PATRONES', 'aviso': 'Sin coincidencias no significa seguridad garantizada. Mantén la revisión docente.'}
 
 

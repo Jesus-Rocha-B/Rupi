@@ -20,19 +20,19 @@ export interface Administrator {
   permisos: string[]
 }
 
-export interface LanguageConfig { extras: Record<string, string[]>; alternativa: string }
+export interface LanguageConfig { extras: Record<string, string[]>; alternativas: Record<string, string> }
 export interface LanguageState {
-  configuracion: LanguageConfig; revision: number; versionPublicada: number; probada: boolean
+  configuracion: LanguageConfig; revision: number; numero: number; borradores: { numero: number; revision: number }[]; versionPublicada: number; probada: boolean
   reglas: { codigo: string; nombre: string; descripcion: string }[]
   alternativas: string[]; casos: { nombre: string; texto: string }[]
   historial: { version: number; fecha: string; autor: string }[]
 }
 export interface LanguageDecision { permitida: boolean; reglas: string[]; alternativa: string | null; metodo: string; aviso: string }
-export const fetchLanguageRules = (signal?: AbortSignal) => request<LanguageState>('moderacion/reglas', { signal })
-export const saveLanguageRules = (revision: number, configuracion: LanguageConfig) => request<LanguageState>('moderacion/reglas', { method: 'PUT', body: JSON.stringify({ revision, configuracion }) })
-export const evaluateLanguage = (revision: number, texto: string) => post<LanguageDecision>('moderacion/evaluar', { revision, texto })
-export const testLanguageRules = (revision: number) => post<{ estado: LanguageState; resultados: { caso: string; correcto: boolean }[] }>('moderacion/probar', { revision })
-export const publishLanguageRules = (revision: number) => post<LanguageState>('moderacion/publicar', { revision })
+export const fetchLanguageRules = (numero = 1, signal?: AbortSignal) => request<LanguageState>(`moderacion/reglas?numero=${numero}`, { signal })
+export const saveLanguageRules = (numero: number | null, revision: number, configuracion: LanguageConfig) => request<LanguageState>('moderacion/reglas', { method: 'PUT', body: JSON.stringify(numero === null ? { nuevo: true, configuracion } : { numero, revision, configuracion }) })
+export const evaluateLanguage = (numero: number, revision: number, texto: string) => post<LanguageDecision>('moderacion/evaluar', { numero, revision, texto })
+export const testLanguageRules = (numero: number, revision: number) => post<{ estado: LanguageState; resultados: { caso: string; correcto: boolean }[] }>('moderacion/probar', { numero, revision })
+export const publishLanguageRules = (numero: number, revision: number) => post<LanguageState>('moderacion/publicar', { numero, revision })
 
 export interface AccountSummary {
   id: string

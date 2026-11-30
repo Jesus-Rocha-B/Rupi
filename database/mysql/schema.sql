@@ -1211,6 +1211,18 @@ CREATE TABLE IF NOT EXISTS ia_revision_lenguaje (
  FOREIGN KEY (configuracion_id) REFERENCES ia_configuracion_lenguaje(id),
  FOREIGN KEY (autor_id) REFERENCES identidad_cuenta_usuario(id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS ia_borrador_lenguaje (
+ configuracion_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ numero INT UNSIGNED NOT NULL,
+ configuracion JSON NOT NULL,
+ revision INT UNSIGNED NOT NULL DEFAULT 1,
+ revision_probada INT UNSIGNED NULL,
+ actualizado_en DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ PRIMARY KEY (configuracion_id, numero),
+ FOREIGN KEY (configuracion_id) REFERENCES ia_configuracion_lenguaje(id)
+) ENGINE=InnoDB;
+INSERT IGNORE INTO ia_borrador_lenguaje (configuracion_id,numero,configuracion,revision,revision_probada,actualizado_en)
+ SELECT id,1,borrador,revision,revision_probada,actualizado_en FROM ia_configuracion_lenguaje;
 INSERT IGNORE INTO identidad_permiso (id,codigo,descripcion) VALUES
  ('a0530000-0000-4000-8000-000000000101','moderacion.ver','Consultar reglas y probar respuestas de IA'),
  ('a0530000-0000-4000-8000-000000000102','moderacion.gestionar','Configurar y publicar reglas de lenguaje');

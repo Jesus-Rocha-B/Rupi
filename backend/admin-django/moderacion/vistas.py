@@ -9,7 +9,10 @@ from . import motor, servicio, interacciones
 @api({'GET', 'PUT'})
 @requiere_permiso('moderacion.ver')
 def reglas(request):
-    if request.method == 'GET': return json_ok(servicio.consultar())
+    if request.method == 'GET':
+        try: numero = int(request.GET.get('numero', '1'))
+        except ValueError: return json_error('Selecciona un borrador válido.', 400)
+        return json_ok(servicio.consultar(numero))
     if not request.administrador.puede('moderacion.gestionar'): return json_error('Tu rol solo puede consultar las reglas.', 403)
     return json_ok(servicio.guardar(leer_json(request), request.administrador))
 
@@ -18,8 +21,8 @@ def reglas(request):
 @requiere_permiso('moderacion.ver')
 def evaluar(request):
     data = leer_json(request)
-    r = servicio.registro(); servicio.comprobar_revision(r, data)
-    return json_ok(motor.evaluar(data.get('texto'), servicio.decode(r['borrador'])))
+    r = servicio.borrador(data.get('numero', 1)); servicio.comprobar_revision(r, data)
+    return json_ok(motor.evaluar(data.get('texto'), servicio.decode(r['configuracion'])))
 
 
 @api({'POST'})
