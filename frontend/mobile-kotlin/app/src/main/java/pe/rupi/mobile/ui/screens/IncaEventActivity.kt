@@ -4,7 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.media.MediaPlayer
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -13,18 +19,58 @@ import android.widget.*
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 
-private data class Question(val prompt: String, val options: List<String>, val answer: Int)
+private data class Question(val prompt: String, val options: List<String>, val answer: Int, val recap: String)
 private val questions = listOf(
-    Question("¿En qué cordillera vivieron los incas?", listOf("Los Alpes", "Los Andes", "El Himalaya"), 1),
-    Question("¿Cuántos suyos tenía el Tahuantinsuyo?", listOf("Dos", "Seis", "Cuatro"), 2),
-    Question("¿Cuál fue la capital del Tahuantinsuyo?", listOf("Cusco", "Chan Chan", "Caral"), 0),
-    Question("¿Qué era el Qhapaq Ñan?", listOf("Un templo", "Una red de caminos", "Un cultivo"), 1),
-    Question("¿Quién corría para llevar mensajes?", listOf("El agricultor", "El tejedor", "El chasqui"), 2),
-    Question("¿Para qué servían los andenes?", listOf("Para cultivar en laderas", "Para guardar mensajes", "Para transportar agua en vasijas"), 0),
-    Question("¿Cómo llegaba el agua a los cultivos?", listOf("En quipus", "Por canales de riego", "Por puentes"), 1),
-    Question("¿Qué animal ayudaba a transportar cargas?", listOf("El cóndor", "El puma", "La llama"), 2),
-    Question("¿Qué usarías para registrar cantidades con nudos?", listOf("Un quipu", "Una terraza", "Un canal"), 0),
-    Question("¿A qué llamaban Inti los incas?", listOf("A la Luna", "Al Sol", "Al mar"), 1)
+    Question(
+        "Según la leyenda, ¿qué señal indicó a Manco Cápac y Mama Ocllo dónde fundar el Cusco?",
+        listOf("El bastón de oro se hundió", "Encontraron un puente de cuerda", "Una llama se detuvo a beber"), 0,
+        "0:39 · Inti les dio un bastón. Cuando se hundió en un valle fértil, allí fundaron su ciudad."
+    ),
+    Question(
+        "Después de defender el Cusco de los chancas, ¿qué nombre tomó el joven vencedor?",
+        listOf("Atahualpa", "Pachacútec", "Huáscar"), 1,
+        "1:29 · El defensor del Cusco tomó el nombre de Pachacútec, «el que transforma el mundo»."
+    ),
+    Question(
+        "¿Qué lugar en lo alto de una montaña se construyó como residencia de descanso?",
+        listOf("Cajamarca", "El lago Titicaca", "Machu Picchu"), 2,
+        "2:04 · El video muestra Machu Picchu con sus terrazas, templos y fuentes."
+    ),
+    Question(
+        "¿Qué idea expresa el nombre Tahuantinsuyo?",
+        listOf("Cuatro regiones unidas", "Cuatro tipos de cultivo", "Cuatro templos del Sol"), 0,
+        "2:40 · Las cuatro regiones formaban un solo imperio."
+    ),
+    Question(
+        "Si tenías que enviar un mensaje por el Qhapaq Ñan, ¿cómo viajaba?",
+        listOf("Lo enviaban río abajo", "Los chasquis corrían por relevos", "Una sola llama llevaba todos los mensajes"), 1,
+        "2:51 · El Qhapaq Ñan unía los pueblos. Un chasqui entregaba el mensaje al siguiente."
+    ),
+    Question(
+        "¿Cómo podía un encargado registrar cuántas llamas tenía un pueblo?",
+        listOf("Dibujando cada llama en un muro", "Contando los puentes del camino", "Usando los nudos de un quipu"), 2,
+        "3:15 · En el quipu, los nudos y su posición permitían registrar cantidades."
+    ),
+    Question(
+        "Una familia ayuda a construir andenes cuando le toca su turno. ¿Qué sistema está practicando?",
+        listOf("La mita", "El relevo de chasquis", "El intercambio de quipus"), 0,
+        "3:37 · En la mita se aportaba trabajo por turnos para obras de la comunidad."
+    ),
+    Question(
+        "Si un año había mala cosecha, ¿dónde se encontraba la comida guardada?",
+        listOf("En los puentes", "En las colcas", "En los quipus"), 1,
+        "3:49 · Las colcas eran almacenes donde se conservaban alimentos como el chuño."
+    ),
+    Question(
+        "¿Por qué el imperio estaba debilitado cuando llegaron los españoles?",
+        listOf("Porque faltaban caminos", "Porque se abandonaron todos los cultivos", "Por la viruela y la guerra entre Huáscar y Atahualpa"), 2,
+        "4:27 · La epidemia y la lucha por el trono debilitaron al imperio."
+    ),
+    Question(
+        "¿Qué ejemplo del final del video muestra que la herencia inca sigue viva?",
+        listOf("Millones de personas hablan quechua", "Los chasquis reparten todo el correo", "El sapa inca gobierna desde el Cusco"), 0,
+        "6:26 · El quechua se sigue hablando y Machu Picchu continúa recibiendo visitantes."
+    )
 )
 
 internal object IncaSkin {
@@ -48,9 +94,12 @@ class IncaEventActivity : Activity() {
     private var graded = false
     private var muted = false
     private var watched = false
-    private var position = 0
-    private var player: MediaPlayer? = null
-    private var video: VideoView? = null
+    private var externalVideoOpened = false
+    private var pool: SoundPool? = null
+    private var sample = 0
+    private var stream = 0
+    private var loaded = false
+    private var video: WebView? = null
     private lateinit var column: LinearLayout
     private val ink = Color.rgb(21, 61, 35)
     private val cream = Color.rgb(255, 249, 232)
@@ -67,8 +116,8 @@ class IncaEventActivity : Activity() {
         choice = state?.getInt("choice") ?: -1
         graded = state?.getBoolean("graded") ?: false
         muted = state?.getBoolean("muted") ?: false
-        position = state?.getInt("position") ?: 0
-        watched = state?.getBoolean("watched") ?: IncaSkin.has(this, "watched")
+        externalVideoOpened = state?.getBoolean("externalVideoOpened") ?: false
+        watched = state?.getBoolean("watched") ?: IncaSkin.has(this, "watched-XqSdoecnqQw")
         draw()
     }
 
@@ -110,8 +159,7 @@ class IncaEventActivity : Activity() {
     }
 
     private fun draw() {
-        video?.stopPlayback()
-        video = null
+        disposeVideo()
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -148,23 +196,20 @@ class IncaEventActivity : Activity() {
             }
             Page.VIDEO -> {
                 line("Descubre el mundo de los incas", 22f, true)
-                val view = VideoView(this)
-                video = view
-                column.addView(view, -1, dp(230))
-                view.setMediaController(MediaController(this).apply { setAnchorView(view) })
-                view.setOnPreparedListener { if (!isFinishing) { view.seekTo(position); if (hasWindowFocus()) view.start() } }
-                view.setOnCompletionListener {
-                    watched = true
-                    IncaSkin.mark(this, "watched")
-                    position = 0
-                    startQuiz()
+                line("La historia completa de los incas · Del Perú a ti", 18f)
+                showYoutubePlayer()
+                line("Mira el video con internet. Al terminar se abrirá el cuestionario.", 16f)
+                button("Abrir en YouTube", cream) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=XqSdoecnqQw")))
+                        externalVideoOpened = true
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, "Abre el video con el reproductor de arriba.", Toast.LENGTH_LONG).show()
+                    }
                 }
-                view.setOnErrorListener { _, _, _ ->
-                    Toast.makeText(this, "Vuelve a abrir el video para reproducirlo.", Toast.LENGTH_LONG).show()
-                    page = Page.INTRO; draw(); true
-                }
-                view.setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.inca_journey}"))
-                line("Después del video empieza el reto de 10 preguntas.", 18f)
+                val continueButton = button("Ya vi el video · Empezar reto", green) { finishVideo() }
+                continueButton.visibility = if (externalVideoOpened) View.VISIBLE else View.GONE
+                externalContinue = continueButton
             }
             Page.QUIZ -> quiz()
             Page.RESULT -> {
@@ -186,7 +231,66 @@ class IncaEventActivity : Activity() {
         }
         syncMusic()
     }
-    private fun openVideo() { page = Page.VIDEO; position = 0; draw() }
+    private var externalContinue: Button? = null
+
+    private fun openVideo() {
+        page = Page.VIDEO
+        externalVideoOpened = false
+        draw()
+    }
+
+    private fun finishVideo() {
+        if (page != Page.VIDEO) return
+        watched = true
+        IncaSkin.mark(this, "watched-XqSdoecnqQw")
+        startQuiz()
+    }
+
+    private fun disposeVideo() {
+        externalContinue = null
+        video?.let { view ->
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+            view.stopLoading()
+            view.destroy()
+        }
+        video = null
+    }
+
+    private fun showYoutubePlayer() {
+        val view = WebView(this)
+        video = view
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        view.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(web: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                if (request.url.toString() == "https://pe.rupi.mobile/ended") {
+                    web.post { if (video === web) finishVideo() }
+                }
+                return true
+            }
+        }
+        column.addView(view, -1, dp(240))
+        val html = """
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>*{margin:0}html,body,#player{width:100%;height:100%;background:#182820}</style>
+            <div id="player"></div><script src="https://www.youtube.com/iframe_api"></script>
+            <script>
+            function onYouTubeIframeAPIReady(){
+              new YT.Player('player',{videoId:'XqSdoecnqQw',
+                playerVars:{playsinline:1,hl:'es',origin:'https://pe.rupi.mobile'},
+                events:{onStateChange:function(e){
+                  if(e.data===YT.PlayerState.ENDED)location.href='/ended';
+                }}});
+            }
+            </script>
+        """.trimIndent()
+        view.loadDataWithBaseURL("https://pe.rupi.mobile/", html, "text/html", "UTF-8", null)
+    }
     private fun startQuiz() {
         page = Page.QUIZ; index = 0; score = 0; choice = -1; graded = false; draw()
     }
@@ -211,6 +315,7 @@ class IncaEventActivity : Activity() {
             ) { if (!graded) { choice = i; draw() } }
         }
         if (graded) line(if (choice == q.answer) "¡Correcto!" else "La respuesta es ${q.options[q.answer]}.", 18f, true)
+        if (graded) line(q.recap, 16f)
         val next = button(if (!graded) "Comprobar" else if (index == 9) "Ver resultado" else "Siguiente", orange) {
             if (!graded) {
                 graded = true
@@ -229,25 +334,56 @@ class IncaEventActivity : Activity() {
     }
     private var foreground = false
     private fun syncMusic() {
-        if (page != Page.QUIZ || muted || !foreground) {
-            player?.release(); player = null
-        } else if (player == null) {
-            player = MediaPlayer.create(this, R.raw.inca_melody)?.apply {
-                isLooping = true; setVolume(.30f, .30f); start()
+        if (page != Page.QUIZ) {
+            releaseMusic()
+            return
+        }
+        if (!foreground || muted) {
+            if (stream != 0) pool?.pause(stream)
+            return
+        }
+        if (pool == null) {
+            val sound = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            ).build()
+            pool = sound
+            sound.setOnLoadCompleteListener { source, _, status ->
+                if (source === pool && status == 0) {
+                    loaded = true
+                    syncMusic()
+                }
             }
+            sample = sound.load(this, R.raw.inca_melody, 1)
+        } else if (loaded) {
+            if (stream == 0) stream = pool!!.play(sample, .35f, .35f, 1, -1, 1f)
+            else pool?.resume(stream)
         }
     }
-    override fun onResume() { super.onResume(); foreground = true; syncMusic(); video?.start() }
+    private fun releaseMusic() {
+        pool?.release()
+        pool = null
+        loaded = false
+        stream = 0
+    }
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+        video?.onResume()
+        if (externalVideoOpened) externalContinue?.visibility = View.VISIBLE
+        syncMusic()
+    }
     override fun onPause() {
-        foreground = false; syncMusic()
-        video?.let { position = it.currentPosition; it.pause() }
+        foreground = false
+        syncMusic()
+        video?.onPause()
         super.onPause()
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putString("page", page.name); out.putInt("index", index); out.putInt("score", score)
         out.putInt("choice", choice); out.putBoolean("graded", graded); out.putBoolean("watched", watched)
-        out.putBoolean("muted", muted); out.putInt("position", video?.currentPosition ?: position)
+        out.putBoolean("muted", muted); out.putBoolean("externalVideoOpened", externalVideoOpened)
     }
-    override fun onDestroy() { video?.stopPlayback(); player?.release(); super.onDestroy() }
+    override fun onDestroy() { disposeVideo(); releaseMusic(); super.onDestroy() }
 }
