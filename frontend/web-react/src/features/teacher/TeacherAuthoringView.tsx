@@ -200,6 +200,16 @@ function sanitizeActivityType(raw?: string): string {
   return 'LECCION'
 }
 
+function activityTypeLabel(raw?: string): string {
+  switch (sanitizeActivityType(raw)) {
+    case 'CUESTIONARIO': return 'Cuestionario'
+    case 'TARJETAS_MEMORIA': return 'Tarjetas de memoria'
+    case 'INFOGRAFIA': return 'Infografía'
+    case 'RETO': return 'Reto'
+    default: return 'Lección'
+  }
+}
+
 function toDatetimeLocal(iso: string | null | undefined): string {
 
   if (!iso) return ''
@@ -289,6 +299,8 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
   // Estados de reorganización y Drag & Drop (HU-06)
 
   const [orderedNodes, setOrderedNodes] = useState<TeacherNode[]>([])
+
+  const [visibleStopCount, setVisibleStopCount] = useState(3)
 
   const [isReorderDirty, setIsReorderDirty] = useState(false)
 
@@ -503,6 +515,8 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
     setSelectedRouteId(routeId)
 
     setSelectedNode(null)
+
+    setVisibleStopCount(3)
 
     setBanner(null)
 
@@ -1290,6 +1304,8 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
         setSelectedNode(detail.nodes[detail.nodes.length - 1])
 
+        setVisibleStopCount(detail.nodes.length)
+
       }
 
       loadRoutes()
@@ -1425,6 +1441,8 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
     const renumbered = updated.map((item, idx) => ({ ...item, sequence: idx + 1 }))
 
     setOrderedNodes(renumbered)
+
+    setVisibleStopCount((current) => Math.max(current, toIndex + 1))
 
     setIsReorderDirty(true)
 
@@ -1997,13 +2015,9 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
               onUpdated={() => handleOpenRouteDetail(activeRouteDetail.routeId)}
             />
 
-            {/* SECCIÓN PRINCIPAL: CALENDARIO COMPACTO (IZQUIERDA) Y ACCIONES VINCULADAS (DERECHA) */}
-
-            <div className="roadmap-hero-panel">
-
-              {/* Columna Izquierda: Calendario del aula en formato compacto */}
-
-              <div className="roadmap-calendar-col">
+            <div className="roadmap-editor-layout">
+              <div className="roadmap-editor-left">
+                <div className="roadmap-calendar-col">
 
                 <RouteCalendar
 
@@ -2018,12 +2032,325 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
                 />
 
               </div>
+                <div className="editor-stops-panel">
+
+                <div className="stops-panel-header">
+                  <h3 className="stops-panel-title">
+                    <Compass size={18} aria-hidden="true" />
+                    <span>Secuencia de Paradas ({orderedNodes.length})</span>
+                  </h3>
+                  <button
+                    type="button"
+                    className="add-stop-panel-btn"
+                    onClick={() => setShowAddNodeModal(true)}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    <span>Agregar Parada</span>
+                  </button>
+                </div>
+
+                <div className="stops-panel-subheader">
+                  <p className="stops-panel-hint">
+                    Reorganiza el orden de aprendizaje arrastrando las paradas o usando las flechas de subida y bajada.
+                  </p>
+                  {orderedNodes.length > 1 && (
+                    <span className="stops-hint-badge">Arrastra ⋮⋮ para ordenar</span>
+                  )}
+                </div>
 
 
 
-              {/* Columna Derecha: Acciones principales al costado del calendario */}
 
-              <div className="roadmap-actions-col">
+                {/* Banner de confirmación de nuevo orden (Tarea 2) */}
+
+                {isReorderDirty && (
+
+                  <div className="reorder-action-banner" role="status" aria-live="polite">
+
+                    <div className="reorder-banner-info">
+
+                      <ArrowUpDown size={18} className="reorder-icon" aria-hidden="true" />
+
+                      <div>
+
+                        <strong className="reorder-alert-title">Nuevo orden sin guardar</strong>
+
+                        <span className="reorder-alert-desc">Se actualizó el orden visualmente. Confirma para guardar.</span>
+
+                      </div>
+
+                    </div>
+
+                    <div className="reorder-banner-actions">
+
+                      <button
+
+                        type="button"
+
+                        className="reorder-save-btn"
+
+                        onClick={handleSaveReorder}
+
+                        disabled={savingReorder}
+
+                        title="Confirmar y guardar nuevo orden en la base de datos"
+
+                      >
+
+                        <Check size={16} aria-hidden="true" />
+
+                        <span>{savingReorder ? 'Guardando…' : 'Guardar Orden'}</span>
+
+                      </button>
+
+                      <button
+
+                        type="button"
+
+                        className="reorder-cancel-btn"
+
+                        onClick={handleCancelReorder}
+
+                        disabled={savingReorder}
+
+                        title="Descartar cambios y volver al orden original"
+
+                      >
+
+                        <RotateCcw size={15} aria-hidden="true" />
+
+                        <span>Restablecer</span>
+
+                      </button>
+
+                    </div>
+
+                  </div>
+
+                )}
+
+
+
+                {orderedNodes.length === 0 ? (
+
+                  <div className="no-stops-card">
+                    <div className="no-stops-icon">
+                      <Compass size={32} aria-hidden="true" />
+                    </div>
+                    <p className="no-stops-title">Esta ruta aún no tiene paradas</p>
+                    <p className="no-stops-desc">
+                      Usa el botón <strong>"+ Agregar Parada"</strong> de arriba para comenzar a estructurar tu camino de aprendizaje.
+                    </p>
+                  </div>
+
+                ) : (
+
+                  <div id="teacher-stops-timeline" className="stops-timeline" role="list" aria-label="Lista de paradas reorganizables">
+
+                    {orderedNodes.slice(0, visibleStopCount).map((n, index) => {
+
+                      const isSelected = selectedNode?.id === n.id
+
+                      const isDragging = draggedIndex === index
+
+                      const isOver = dragOverIndex === index
+
+
+
+                      return (
+
+                        <div
+
+                          key={n.id}
+
+                          className={`stop-card-item ${isSelected ? 'is-selected' : ''} ${isDragging ? 'is-dragging' : ''} ${isOver ? 'drag-over' : ''}`}
+
+                          draggable={true}
+
+                          onDragStart={(e) => handleDragStart(index, e)}
+
+                          onDragOver={(e) => handleDragOver(index, e)}
+
+                          onDragLeave={() => handleDragLeave(index)}
+
+                          onDrop={(e) => handleDrop(index, e)}
+
+                          onDragEnd={handleDragEnd}
+
+                          onClick={() => setSelectedNode(n)}
+
+                          role="listitem"
+
+                          aria-grabbed={isDragging}
+
+                        >
+
+                          <div
+
+                            className="stop-drag-handle"
+
+                            title="Arrastra para mover en la secuencia"
+
+                            aria-label="Arrastrar parada"
+
+                          >
+
+                            <GripVertical size={16} aria-hidden="true" />
+
+                          </div>
+
+
+
+                          <div className="stop-badge-seq">{n.sequence}</div>
+
+
+
+                          <div className="stop-card-content">
+
+                            <h4 className="stop-title">{n.title}</h4>
+
+                            <div className="stop-meta">
+
+                              <span className="stop-type" title={n.activityType}>{activityTypeLabel(n.activityType)}</span>
+
+                              <span className="stop-time">
+
+                                <Clock size={12} aria-hidden="true" />
+
+                                {n.estimatedMinutes || 10} min
+
+                              </span>
+
+                              {n.resources.length > 0 ? (
+                                <span className="stop-meta-pill doc-source" title={`Fuentes base: ${n.resources.map((r) => r.title).join(", ")}`}>
+                                  <FileText size={11} aria-hidden="true" /> {n.resources.length === 1 ? "1 doc" : `${n.resources.length} docs`}
+                                </span>
+                              ) : (
+                                <span className="stop-attachments" title="Sin documentos adjuntos">
+                                  <FileText size={12} aria-hidden="true" /> 0 docs
+                                </span>
+                              )}
+
+                              {n.videoUrl && (
+
+                                <span className="stop-meta-pill video" title="Tiene video configurado">
+
+                                  <Video size={11} aria-hidden="true" /> Video
+
+                                </span>
+
+                              )}
+
+                              {(n.availableFrom || n.lockedFrom) && (
+
+                                <span className="stop-meta-pill date" title="Acceso con fechas programadas">
+
+                                  <Calendar size={11} aria-hidden="true" /> Fechas
+
+                                </span>
+
+                              )}
+
+                            </div>
+
+                          </div>
+
+
+
+                          <div className="stop-move-actions" onClick={(e) => e.stopPropagation()}>
+
+                            <button
+
+                              type="button"
+
+                              className="move-node-btn"
+
+                              onClick={() => moveNode(index, index - 1)}
+
+                              disabled={index === 0}
+
+                              title="Mover hacia arriba"
+
+                              aria-label={`Mover hacia arriba ${n.title}`}
+
+                            >
+
+                              <ChevronUp size={16} aria-hidden="true" />
+
+                            </button>
+
+                            <button
+
+                              type="button"
+
+                              className="move-node-btn"
+
+                              onClick={() => moveNode(index, index + 1)}
+
+                              disabled={index === orderedNodes.length - 1}
+
+                              title="Mover hacia abajo"
+
+                              aria-label={`Mover hacia abajo ${n.title}`}
+
+                            >
+
+                              <ChevronDown size={16} aria-hidden="true" />
+
+                            </button>
+
+                            <button
+
+                              type="button"
+
+                              className="delete-node-btn"
+
+                              onClick={() => setNodeToDelete(n)}
+
+                              title={`Eliminar parada "${n.title}"`}
+
+                              aria-label={`Eliminar parada ${n.title}`}
+
+                            >
+
+                              <Trash2 size={15} aria-hidden="true" />
+
+                            </button>
+
+                          </div>
+
+                        </div>
+
+                      )
+
+                    })}
+
+                  </div>
+
+                )}
+
+                {orderedNodes.length > 3 && (
+                  <button
+                    type="button"
+                    className="stops-reveal-btn"
+                    onClick={() => setVisibleStopCount((current) => current >= orderedNodes.length ? 3 : Math.min(current + 3, orderedNodes.length))}
+                    aria-expanded={visibleStopCount >= orderedNodes.length}
+                    aria-controls="teacher-stops-timeline"
+                  >
+                    {visibleStopCount >= orderedNodes.length ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}
+                    <span>{visibleStopCount >= orderedNodes.length
+                      ? 'Mostrar solo las primeras 3'
+                      : `Mostrar ${Math.min(3, orderedNodes.length - visibleStopCount)} ${Math.min(3, orderedNodes.length - visibleStopCount) === 1 ? 'parada' : 'paradas'} más`}</span>
+                    <small>{Math.min(visibleStopCount, orderedNodes.length)} de {orderedNodes.length}</small>
+                  </button>
+                )}
+
+
+
+              </div>
+              </div>
+              <div className="roadmap-editor-right">
+                <div className="roadmap-actions-col">
 
                 <div className="roadmap-identity-box">
 
@@ -2171,323 +2498,7 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
 
               </div>
-
-            </div>
-
-
-
-            {/* Cuerpo del editor: Paradas y Materiales */}
-
-            <div className="editor-columns">
-
-              {/* Columna Izquierda: Paradas del camino y Reorganización Drag & Drop (HU-06) */}
-
-              <div className="editor-stops-panel">
-
-                <div className="stops-panel-header">
-                  <h3 className="stops-panel-title">
-                    <Compass size={18} aria-hidden="true" />
-                    <span>Secuencia de Paradas ({orderedNodes.length})</span>
-                  </h3>
-                  <button
-                    type="button"
-                    className="add-stop-panel-btn"
-                    onClick={() => setShowAddNodeModal(true)}
-                  >
-                    <Plus size={16} aria-hidden="true" />
-                    <span>Agregar Parada</span>
-                  </button>
-                </div>
-
-                <div className="stops-panel-subheader">
-                  <p className="stops-panel-hint">
-                    Reorganiza el orden de aprendizaje arrastrando las paradas o usando las flechas de subida y bajada.
-                  </p>
-                  {orderedNodes.length > 1 && (
-                    <span className="stops-hint-badge">Arrastra ⋮⋮ para ordenar</span>
-                  )}
-                </div>
-
-
-
-
-                {/* Banner de confirmación de nuevo orden (Tarea 2) */}
-
-                {isReorderDirty && (
-
-                  <div className="reorder-action-banner" role="status" aria-live="polite">
-
-                    <div className="reorder-banner-info">
-
-                      <ArrowUpDown size={18} className="reorder-icon" aria-hidden="true" />
-
-                      <div>
-
-                        <strong className="reorder-alert-title">Nuevo orden sin guardar</strong>
-
-                        <span className="reorder-alert-desc">Se actualizó el orden visualmente. Confirma para guardar.</span>
-
-                      </div>
-
-                    </div>
-
-                    <div className="reorder-banner-actions">
-
-                      <button
-
-                        type="button"
-
-                        className="reorder-save-btn"
-
-                        onClick={handleSaveReorder}
-
-                        disabled={savingReorder}
-
-                        title="Confirmar y guardar nuevo orden en la base de datos"
-
-                      >
-
-                        <Check size={16} aria-hidden="true" />
-
-                        <span>{savingReorder ? 'Guardando…' : 'Guardar Orden'}</span>
-
-                      </button>
-
-                      <button
-
-                        type="button"
-
-                        className="reorder-cancel-btn"
-
-                        onClick={handleCancelReorder}
-
-                        disabled={savingReorder}
-
-                        title="Descartar cambios y volver al orden original"
-
-                      >
-
-                        <RotateCcw size={15} aria-hidden="true" />
-
-                        <span>Restablecer</span>
-
-                      </button>
-
-                    </div>
-
-                  </div>
-
-                )}
-
-
-
-                {orderedNodes.length === 0 ? (
-
-                  <div className="no-stops-card">
-                    <div className="no-stops-icon">
-                      <Compass size={32} aria-hidden="true" />
-                    </div>
-                    <p className="no-stops-title">Esta ruta aún no tiene paradas</p>
-                    <p className="no-stops-desc">
-                      Usa el botón <strong>"+ Agregar Parada"</strong> de arriba para comenzar a estructurar tu camino de aprendizaje.
-                    </p>
-                  </div>
-
-                ) : (
-
-                  <div className="stops-timeline" role="list" aria-label="Lista de paradas reorganizables">
-
-                    {orderedNodes.map((n, index) => {
-
-                      const isSelected = selectedNode?.id === n.id
-
-                      const isDragging = draggedIndex === index
-
-                      const isOver = dragOverIndex === index
-
-
-
-                      return (
-
-                        <div
-
-                          key={n.id}
-
-                          className={`stop-card-item ${isSelected ? 'is-selected' : ''} ${isDragging ? 'is-dragging' : ''} ${isOver ? 'drag-over' : ''}`}
-
-                          draggable={true}
-
-                          onDragStart={(e) => handleDragStart(index, e)}
-
-                          onDragOver={(e) => handleDragOver(index, e)}
-
-                          onDragLeave={() => handleDragLeave(index)}
-
-                          onDrop={(e) => handleDrop(index, e)}
-
-                          onDragEnd={handleDragEnd}
-
-                          onClick={() => setSelectedNode(n)}
-
-                          role="listitem"
-
-                          aria-grabbed={isDragging}
-
-                        >
-
-                          <div
-
-                            className="stop-drag-handle"
-
-                            title="Arrastra para mover en la secuencia"
-
-                            aria-label="Arrastrar parada"
-
-                          >
-
-                            <GripVertical size={16} aria-hidden="true" />
-
-                          </div>
-
-
-
-                          <div className="stop-badge-seq">{n.sequence}</div>
-
-
-
-                          <div className="stop-card-content">
-
-                            <h4 className="stop-title">{n.title}</h4>
-
-                            <div className="stop-meta">
-
-                              <span className="stop-type">{n.activityType}</span>
-
-                              <span className="stop-time">
-
-                                <Clock size={12} aria-hidden="true" />
-
-                                {n.estimatedMinutes || 10} min
-
-                              </span>
-
-                              {n.resources.length > 0 ? (
-                                <span className="stop-meta-pill doc-source" title={`Fuentes base: ${n.resources.map((r) => r.title).join(", ")}`}>
-                                  <FileText size={11} aria-hidden="true" /> {n.resources.length === 1 ? "1 doc" : `${n.resources.length} docs`}
-                                </span>
-                              ) : (
-                                <span className="stop-attachments" title="Sin documentos adjuntos">
-                                  <FileText size={12} aria-hidden="true" /> 0 docs
-                                </span>
-                              )}
-
-                              {n.videoUrl && (
-
-                                <span className="stop-meta-pill video" title="Tiene video configurado">
-
-                                  <Video size={11} aria-hidden="true" /> Video
-
-                                </span>
-
-                              )}
-
-                              {(n.availableFrom || n.lockedFrom) && (
-
-                                <span className="stop-meta-pill date" title="Acceso con fechas programadas">
-
-                                  <Calendar size={11} aria-hidden="true" /> Fechas
-
-                                </span>
-
-                              )}
-
-                            </div>
-
-                          </div>
-
-
-
-                          <div className="stop-move-actions" onClick={(e) => e.stopPropagation()}>
-
-                            <button
-
-                              type="button"
-
-                              className="move-node-btn"
-
-                              onClick={() => moveNode(index, index - 1)}
-
-                              disabled={index === 0}
-
-                              title="Mover hacia arriba"
-
-                              aria-label={`Mover hacia arriba ${n.title}`}
-
-                            >
-
-                              <ChevronUp size={16} aria-hidden="true" />
-
-                            </button>
-
-                            <button
-
-                              type="button"
-
-                              className="move-node-btn"
-
-                              onClick={() => moveNode(index, index + 1)}
-
-                              disabled={index === orderedNodes.length - 1}
-
-                              title="Mover hacia abajo"
-
-                              aria-label={`Mover hacia abajo ${n.title}`}
-
-                            >
-
-                              <ChevronDown size={16} aria-hidden="true" />
-
-                            </button>
-
-                            <button
-
-                              type="button"
-
-                              className="delete-node-btn"
-
-                              onClick={() => setNodeToDelete(n)}
-
-                              title={`Eliminar parada "${n.title}"`}
-
-                              aria-label={`Eliminar parada ${n.title}`}
-
-                            >
-
-                              <Trash2 size={15} aria-hidden="true" />
-
-                            </button>
-
-                          </div>
-
-                        </div>
-
-                      )
-
-                    })}
-
-                  </div>
-
-                )}
-
-
-
-              </div>
-
-
-
-              {/* Columna Derecha: Taller de Edición Integral de la Parada Seleccionada */}
-
-              <div className="editor-stop-workspace">
+                <div className="editor-stop-workspace">
 
                 {selectedNode ? (
 
@@ -3661,7 +3672,7 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
                 )}
 
               </div>
-
+              </div>
             </div>
 
           </section>

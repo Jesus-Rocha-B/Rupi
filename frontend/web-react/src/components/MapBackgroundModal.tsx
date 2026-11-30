@@ -86,8 +86,8 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
               </h2>
               <p className="bg-modal-subtitle">
                 {routeTitle
-                  ? `Personaliza el fondo para "${routeTitle}" o para todo tu mapa escolar.`
-                  : 'Elige el escenario peruano donde recorrerás tus paradas de aprendizaje.'}
+                  ? <>Elige un paisaje para <strong>{routeTitle}</strong>. Verás el cambio al seleccionarlo.</>
+                  : 'Elige un paisaje para acompañar tu mapa de aprendizaje.'}
               </p>
             </div>
           </div>
@@ -103,21 +103,19 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
         </header>
 
         {/* Barra de Filtros por Región Geográfica */}
-        <div className="bg-modal-filters" role="tablist" aria-label="Filtrar paisajes por región geográfica">
+        <div className="bg-modal-filters" role="group" aria-label="Filtrar paisajes por región geográfica">
           <button
             type="button"
-            role="tab"
-            aria-selected={selectedFilter === 'todos'}
+            aria-pressed={selectedFilter === 'todos'}
             className={`bg-filter-pill ${selectedFilter === 'todos' ? 'active' : ''}`}
             onClick={() => setSelectedFilter('todos')}
           >
             <Sparkles size={15} aria-hidden="true" />
-            <span>Todos los Paisajes ({PERUVIAN_BACKGROUNDS.length})</span>
+            <span>Todos ({PERUVIAN_BACKGROUNDS.length})</span>
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={selectedFilter === 'sierra'}
+            aria-pressed={selectedFilter === 'sierra'}
             className={`bg-filter-pill ${selectedFilter === 'sierra' ? 'active' : ''}`}
             onClick={() => setSelectedFilter('sierra')}
           >
@@ -126,8 +124,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={selectedFilter === 'costa'}
+            aria-pressed={selectedFilter === 'costa'}
             className={`bg-filter-pill ${selectedFilter === 'costa' ? 'active' : ''}`}
             onClick={() => setSelectedFilter('costa')}
           >
@@ -136,8 +133,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={selectedFilter === 'selva'}
+            aria-pressed={selectedFilter === 'selva'}
             className={`bg-filter-pill ${selectedFilter === 'selva' ? 'active' : ''}`}
             onClick={() => setSelectedFilter('selva')}
           >
@@ -162,7 +158,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
                   className="bg-card-preview"
                   style={{
                     backgroundColor: bg.bgColor,
-                    backgroundImage: `${bg.gradient}, url('${bg.imageUrl}')`,
+                    backgroundImage: `url('${bg.imageUrl}')`,
                   }}
                 >
                   <span className="bg-card-region-badge">
@@ -170,9 +166,9 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
                     <span>{bg.region}</span>
                   </span>
                   {isSelected && (
-                    <span className="bg-card-active-badge" title="Paisaje actualmente aplicado">
+                    <span className="bg-card-active-badge" title="Paisaje seleccionado">
                       <Check size={14} aria-hidden="true" />
-                      <span>Activo</span>
+                      <span>Seleccionado</span>
                     </span>
                   )}
                 </div>
@@ -196,7 +192,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
         <footer className="bg-modal-footer">
           <div className="bg-modal-footer-info">
             <span className="bg-footer-tip">
-              💡 <strong>Tip para el aula:</strong> Los fondos han sido diseñados con contraste suave para que el sendero y las paradas se lean con total claridad.
+              El paisaje seleccionado se aplica al momento. Puedes cambiarlo cuando quieras.
             </span>
           </div>
           <button
@@ -205,7 +201,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
             onClick={onClose}
           >
             <Check size={18} aria-hidden="true" />
-            <span>Aplicar Paisaje y Salir</span>
+            <span>Listo</span>
           </button>
         </footer>
       </div>
