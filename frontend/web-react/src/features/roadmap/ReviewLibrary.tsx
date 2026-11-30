@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArrowLeft, BookOpen, Calculator, FlaskConical, Search, X } from 'lucide-react'
 import { fetchStudentRoutes, fetchRouteDetail, type Student, type RouteDetail, type QuestionDto, type AnswerFeedbackResponse } from '../../services/learningRoutesApi'
 import { quizRequest } from '../../services/quizzesApi'
 import { LessonReview } from './LessonReview'
@@ -12,9 +13,19 @@ export function ReviewLibrary({ student }: { student: Student }) {
   return <ReviewLibraryContent key={`${student.id}:${student.gradeNumber}`} student={student} />
 }
 
+const SUBJECT_STYLE: Record<string, { className: string; icon: typeof Calculator }> = {
+  MATEMATICA: { className: 'area-mat', icon: Calculator },
+  COMUNICACION: { className: 'area-com', icon: BookOpen },
+  CYT: { className: 'area-cyt', icon: FlaskConical },
+}
+
+const normalizeSearch = (value: string) =>
+  value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
 function ReviewLibraryContent({ student }: { student: Student }) {
   const [topics, setTopics] = useState<Topic[]>([])
   const [subject, setSubject] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
   const [selected, setSelected] = useState<Topic | null>(null)
   const [review, setReview] = useState<{ questions: QuestionDto[]; feedback: Record<string, AnswerFeedbackResponse> } | null>(null)
   const [loading, setLoading] = useState(true)
@@ -55,32 +66,170 @@ function ReviewLibraryContent({ student }: { student: Student }) {
   }, [selected, retry, student.id, grade])
   function selectTopic(topic: Topic | null) { setReview(null); setError(''); setSelected(topic) }
   const subjects = REVIEW_SUBJECTS
-  const visible = topics.filter(t => !subject || t.route.area.code === subject)
+  const queryNorm = normalizeSearch(searchQuery)
+  const visible = topics.filter((t) => {
+    if (subject && t.route.area.code !== subject) return false
+    if (!queryNorm) return true
+    const haystack = normalizeSearch(`${t.node.title} ${t.route.title} ${t.route.area.name}`)
+    return haystack.includes(queryNorm)
+  })
   const bank = review?.questions ?? []
-  const quizQuestion = bank.length ? [bank[(round * 2) % bank.length]] : []
-  const correctionQuestion = bank.length > 1 ? [bank[(round * 2 + 1) % bank.length]] : []
-  return <section className="review-library" aria-labelledby="review-library-title">
-    <header className="review-library-heading">
-      <div className="review-explorers" aria-hidden="true"><ExplorerBackpack /><RupiCharacter accessories={{ sombrero: 'SOMBRERO_EXPLORADOR' }} /></div>
-      <div className="review-hero-content"><h1 id="review-library-title">¡Repasar y jugar!</h1><p className="review-grade">{grade ? `${grade}.º de primaria` : 'Tu grado aún no está asignado'} • Aprende a tu ritmo</p>
-        {!selected && !loading && !error && visible[0] && <div className="review-resume"><div><strong>¡Sigue repasando…</strong><p>{visible[0].node.title} · {visible[0].route.area.name}</p></div><button className="review-action" onClick={() => selectTopic(visible[0])}>¡Repasar! <span aria-hidden="true">→</span></button></div>}
-      </div>
-    </header>
-    {selected && <nav aria-label="Ubicación del repaso" className="review-breadcrumb">Repasar y jugar → {grade ? `${grade}.º de primaria` : 'Mi grado'} → {selected.route.area.name} → {selected.node.title}</nav>}
-    {error && <div role="alert"><p>{error}</p><button onClick={() => { setError(''); setReview(null); setLoading(true); setRetry(n => n + 1) }}>Volver a intentar</button></div>}
-    {selected ? <><button onClick={() => selectTopic(null)}>← Volver a mis temas</button><h2>{selected.node.title}</h2><p>{selected.route.title}</p>
-      {!review && !error && <p role="status">Preparando tu repaso…</p>}
-      {review && <><p>Otros temas de {selected.route.area.name} para tu grado. Son ejercicios de repaso, no las preguntas de tu lección.</p><LessonReview key={`${selected.route.versionRouteId}:${selected.node.id}:${round}`} mode="practice" routeId={selected.route.versionRouteId} nodeId={selected.node.id} questions={quizQuestion} correctionQuestions={correctionQuestion} feedback={review.feedback} />{bank.length > 2 && <button type="button" onClick={() => {
-        setRound(previous => { const next = previous + 1; try { sessionStorage.setItem(`rupi-review-round:${student.id}:${grade}:${selected.route.area.code}`, String(next + 1)) } catch { /* Optional round persistence. */ } return next })
-      }}>Probar otros ejercicios →</button>}</>}
-    </> : <>
+  const quizQuestion = bank.length <= 2
+    ? bank
+    : Array.from({ length: Math.min(3, bank.length) }, (_, i) => bank[(round + i) % bank.length])
+  const correctionQuestion = bank.length <= 2
+    ? bank
+    : Array.from({ length: Math.min(3, bank.length) }, (_, i) => bank[(round + 1 + i) % bank.length])
+  const selectedMeta = selected ? (SUBJECT_STYLE[selected.route.area.code] ?? { className: 'area-mat', icon: BookOpen }) : null
+  const SelectedIcon = selectedMeta?.icon ?? BookOpen
+
+  return (
+    <div className={`review-library-page ${selected ? 'is-detail' : ''}`}>
+      {selected && (
+        <button
+          type="button"
+          className="review-back-btn"
+          onClick={() => selectTopic(null)}
+          aria-label="Volver a mis temas"
+          title="Volver a mis temas"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
+      )}
+      <section className="review-library" aria-labelledby={selected ? 'review-detail-title' : 'review-library-title'}>
+        <header className="review-library-heading">
+          <div className="review-explorers" aria-hidden="true"><ExplorerBackpack /><RupiCharacter accessories={{ sombrero: 'SOMBRERO_EXPLORADOR' }} /></div>
+          <div className="review-hero-content">
+            {!selected ? (
+              <>
+                <h1 id="review-library-title">¡Repasar y jugar!</h1>
+                {!loading && !error && visible[0] && (
+                  <div className="review-resume">
+                    <div>
+                      <strong>¡Sigue repasando…</strong>
+                      <p>{visible[0].node.title} · {visible[0].route.area.name}</p>
+                    </div>
+                    <button className="review-action" onClick={() => selectTopic(visible[0])}>
+                      ¡Repasar! <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className={`review-detail-hero ${selectedMeta?.className ?? 'area-mat'}`}>
+                <small className="topic-subject-pill">
+                  <SelectedIcon size={14} aria-hidden="true" />
+                  <span>{selected.route.area.name}</span>
+                </small>
+                <h2 id="review-detail-title">{selected.node.title}</h2>
+                <p className="review-detail-route">{selected.route.title}</p>
+                <p className="review-detail-note">
+                  Otros temas de {selected.route.area.name} para tu grado. Son ejercicios de repaso, no las preguntas de tu lección.
+                </p>
+              </div>
+            )}
+          </div>
+        </header>
+        {error && <div role="alert" className="review-error-box"><p>{error}</p><button onClick={() => { setError(''); setReview(null); setLoading(true); setRetry(n => n + 1) }}>Volver a intentar</button></div>}
+        {selected ? (
+          <div className="review-detail-view">
+            {!review && !error && <p className="review-loading-pill" role="status">Preparando tu repaso…</p>}
+            {review && (
+              <>
+                <LessonReview
+                  key={`${selected.route.versionRouteId}:${selected.node.id}:${round}`}
+                  mode="practice"
+                  routeId={selected.route.versionRouteId}
+                  nodeId={selected.node.id}
+                  questions={quizQuestion}
+                  correctionQuestions={correctionQuestion}
+                  feedback={review.feedback}
+                />
+              </>
+            )}
+          </div>
+        ) : <>
       {loading && <p role="status">Buscando los temas que ya estudiaste…</p>}
       {!loading && !error && <>
-        <label className="review-subject">Materia<select value={subject} onChange={e => setSubject(e.target.value)}><option value="">Todas mis materias</option>{subjects.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
         <h2>Mis temas estudiados</h2>
-        {visible.length === 0 && <p>Al completar una parada de tu grado, su tema aparecerá aquí para que puedas repasarlo.</p>}
-        <div className="review-topic-grid">{visible.map((t, index) => <article key={`${t.route.versionRouteId}:${t.node.id}`}><small>{t.route.area.name}</small><h3>{t.node.title}</h3><p>{t.route.title}</p><button className={`review-action${index % 3 === 0 ? '' : ' review-action-green'}`} aria-label={`Abrir repaso: ${t.node.title}`} onClick={() => setSelected(t)}>{index % 3 === 0 ? '¡Abrir repaso!' : '¡Vamos!'} <span aria-hidden="true">→</span></button></article>)}</div>
+        <div className="review-controls-bar">
+          <label className="review-search-wrap">
+            <Search size={18} className="review-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="review-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar tema o ruta…"
+              aria-label="Buscar tema o ruta para repasar"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="review-search-clear"
+                onClick={() => setSearchQuery('')}
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </label>
+          <div className="review-area-chips" role="group" aria-label="Filtrar por materia">
+            {subjects.map((s) => {
+              const Icon = SUBJECT_STYLE[s.code]?.icon ?? BookOpen
+              const isActive = subject === s.code
+              return (
+                <button
+                  key={s.code}
+                  type="button"
+                  aria-pressed={isActive}
+                  className={`review-area-chip ${isActive ? 'active' : ''}`}
+                  onClick={() => setSubject(prev => prev === s.code ? '' : s.code)}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span>{s.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        {visible.length === 0 && (
+          <p>
+            {topics.length > 0
+              ? 'No encontramos temas con ese filtro. Prueba con otra palabra o materia.'
+              : 'Al completar una parada de tu grado, su tema aparecerá aquí para que puedas repasarlo.'}
+          </p>
+        )}
+        <div key={subject || 'ALL'} className="review-topic-grid">
+          {visible.map((t, index) => {
+            const areaMeta = SUBJECT_STYLE[t.route.area.code] ?? { className: 'area-mat', icon: BookOpen }
+            const AreaIcon = areaMeta.icon
+            return (
+              <article
+                key={`${t.route.versionRouteId}:${t.node.id}`}
+                className={areaMeta.className}
+                style={{ animationDelay: `${Math.min(index * 35, 210)}ms` }}
+              >
+                <small className="topic-subject-pill">
+                  <AreaIcon size={14} aria-hidden="true" />
+                  <span>{t.route.area.name}</span>
+                </small>
+                <h3 title={t.node.title}>{t.node.title}</h3>
+                <p title={t.route.title}>{t.route.title}</p>
+                <button
+                  className="review-action"
+                  aria-label={`Abrir repaso: ${t.node.title}`}
+                  onClick={() => setSelected(t)}
+                >
+                  ¡Repasar! <span aria-hidden="true">→</span>
+                </button>
+              </article>
+            )
+          })}
+        </div>
       </>}
     </>}
-  </section>
+      </section>
+    </div>
+  )
 }

@@ -1,6 +1,6 @@
 .lesson-review { max-width: 680px; margin: 20px auto; display: grid; gap: 14px; text-align: left; }
 .lesson-review .review-tile { border: 2px solid #173e30; border-radius: 22px; background: #fff7e5; box-shadow: 0 5px 0 #173e30; overflow: hidden; }
-.lesson-review .review-quiz { background: #e7f4df; }
+.lesson-review .review-quiz { background: #fff7e5; }
 .review-launch { display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 18px; }
 .review-art { display: grid; place-items: center; }
 .review-art .rupi-character { width: 82px; height: 88px; }
@@ -16,13 +16,12 @@
 .lesson-review button { min-height: 48px; border: 2px solid #173e30; border-radius: 13px; background: #fffdf7; color: #173e30; font: 800 14px var(--body-font); cursor: pointer; }
 .lesson-review .review-launch-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; background: #f95738; color: #ffffff; box-shadow: 0 4px 0 #c83c24; border: 2px solid transparent; border-radius: 16px; padding: 10px 18px; font-family: var(--display-font); font-size: 16px; font-weight: 900; transition: transform .08s ease, background .12s ease, box-shadow .12s ease; }
 .lesson-review .review-launch-button:hover { background: #e74a2e; transform: translateY(-2px); box-shadow: 0 6px 0 #c83c24; }
-.lesson-review .review-reinforce .review-launch-button { background: #31724b; color: #ffffff; border-color: #ffd26a; box-shadow: 0 4px 0 #1b4d30, 0 8px 18px rgba(49, 114, 75, .2); }
-.lesson-review .review-reinforce .review-launch-button:hover { background: #3b8759; box-shadow: 0 6px 0 #1b4d30; }
 .lesson-review .review-launch-button:active { transform: translateY(2px); box-shadow: 0 1px 0 #c83c24; }
-.lesson-review .review-reinforce .review-launch-button:active { box-shadow: 0 1px 0 #1b4d30; }
 .lesson-review button:active:not(:disabled) { transform: translateY(2px); }
 .lesson-review button:disabled { opacity: .55; cursor: default; }
 .review-content { padding: 0 18px 18px; }
+@keyframes reviewContentIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+.review-content:not([hidden]) { animation: reviewContentIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .lesson-review .review-content .assigned-tasks, .lesson-review .review-content .node-reinforcement { margin: 10px 0; padding: 12px; box-shadow: none; }
 .lesson-recall { font-size: 14px; }
 .correction-options { display: grid; gap: 8px; margin: 12px 0; }
@@ -30,12 +29,14 @@
 .lesson-review .correction-options button[aria-pressed="true"] { background: #deefd4; border-color: #31724b; }
 .lesson-review .correction-options button:disabled { opacity: 1; }
 .lesson-review .correction-options button:focus-visible { outline: 3px solid #246a91; outline-offset: 3px; }
-.correction-challenge blockquote { margin: 14px 0; padding: 12px; border-left: 4px solid #b94316; background: #fff5df; }
-.lesson-recall fieldset { border: 0; padding: 0; margin: 14px 0; }
+.correction-wrong-box { width: 100%; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 10px 14px; border-radius: 14px; background: #fff2ed; border: 1.5px solid #f4b7a7; }
+.correction-wrong-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 900; color: #b94316; }
+.correction-wrong-value { font-size: 14.5px; font-weight: 800; color: #7a2612; }
+.lesson-recall fieldset { border: 0; padding: 0; margin: 0; }
 .lesson-recall legend { font-weight: 900; margin-bottom: 12px; }
 .lesson-recall label { display: flex; align-items: center; gap: 10px; min-height: 48px; }
 .lesson-review .recall-face { display: flex; flex-direction: column; justify-content: center; gap: 12px; width: 100%; min-height: 145px; padding: 18px; background: #fffdf7; }
-.recall-navigation { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.recall-navigation { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
 @media (max-width: 520px) { .review-launch { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 12px; } .review-art .rupi-character { width: 58px; height: 65px; } .review-art > svg:not(.rupi-character) { width: 48px; height: 48px; } .lesson-review .review-copy h2 { font-size: 18px; } .review-launch-button { grid-column: 2; justify-self: start; } .review-content { padding: 0 12px 12px; } }
 /* Compact review resources: artwork and spacing reduced by 30%; touch targets stay 48px. */
 .lesson-review { max-width: 600px; margin: 14px auto; gap: 10px; }
@@ -43,4 +44,22 @@
 .review-art .rupi-character, .review-art > svg:not(.rupi-character) { width: 58px; height: 62px; }
 .review-content { padding: 0 13px 13px; }
 .lesson-review .review-copy h2 { font-size: 18px; margin-bottom: 5px; }
+.review-library .lesson-review { max-width: 100%; margin: 4px 0 0; gap: 14px; }
+.recall-split-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; align-items: start; padding-top: 12px; border-top: 1.5px dashed #d5cbb4; }
+.recall-question-col { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; background: #fffefa; border: 1.5px solid #dfd6c1; border-radius: 16px; padding: 14px 16px; }
+.recall-counter-pill { display: inline-flex; padding: 3px 10px; border-radius: 999px; background: #ffd26a; border: 1.5px solid #173e30; font-size: 12.5px; font-weight: 900; color: #173e30; }
+.recall-question-title { margin: 0; font: 900 17px/1.35 var(--display-font); color: #173e30; }
+.recall-note-muted { margin: 0; font-size: 13px; font-weight: 600; color: #5b6f5e; }
+.recall-options-col { display: flex; flex-direction: column; gap: 10px; }
+.recall-options-list { display: grid; gap: 8px; margin-bottom: 0; }
+.lesson-recall .recall-option-item { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 2px solid #173e30; border-radius: 13px; background: #fffdf7; font-weight: 800; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.lesson-recall .recall-option-item.is-selected { background: #eef6ea; border-color: #31724b; }
+.lesson-recall .recall-option-item.is-correct { background: #deefd4; border-color: #31724b; color: #173e30; }
+.lesson-recall .recall-option-item.is-wrong { background: #fff1ed; border-color: #f95738; color: #8c2f19; }
+.lesson-recall .recall-check-btn { padding: 8px 16px; background: #f95738; color: #fff; border-color: #c83c24; box-shadow: 0 3px 0 #c83c24; }
+.recall-feedback-box { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: #edf7ed; border: 1.5px solid #31724b; font-weight: 700; color: #173e30; width: 100%; box-sizing: border-box; }
+.recall-feedback-box.is-wrong { background: #fff1ed; border-color: #f95738; color: #8c2f19; }
+.recall-feedback-box p { margin: 0 0 4px; }
+.recall-feedback-box p:last-child { margin-bottom: 0; }
+@media (max-width: 760px) { .recall-split-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 @media(max-width:520px) { .review-launch { grid-template-columns: 41px minmax(0,1fr); padding: 9px; gap: 7px; } .review-art .rupi-character, .review-art > svg:not(.rupi-character) { width: 41px; height: 46px; } .review-content { padding: 0 9px 10px; } }
