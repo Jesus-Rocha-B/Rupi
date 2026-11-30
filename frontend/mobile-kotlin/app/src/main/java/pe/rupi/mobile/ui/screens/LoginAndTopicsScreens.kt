@@ -703,9 +703,12 @@ fun mountTopicsScreen(
 			}
 			missionPanel(R.drawable.mission_welcome, "Misiones de hoy. Completa retos y gana puntos para tu aventura.")
 			missionPanel(R.drawable.mission_progress, "Misión del día: gana 20 XP. 14 de 20 XP completados hoy.")
-			missionPanel(R.drawable.inca_banner, "El reto de los incas. Entrar al evento") {
+			val eventCard = android.view.LayoutInflater.from(context)
+                .inflate(R.layout.inca_event_banner, questsSection, false)
+            eventCard.setOnClickListener {
                 context.startActivity(android.content.Intent(context, IncaEventActivity::class.java))
             }
+            addView(eventCard)
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
 			missionPanel(R.drawable.mission_goal, "Ver meta de hoy. Dos de tres paradas completadas.", onOpenDailyGoal)
 		}

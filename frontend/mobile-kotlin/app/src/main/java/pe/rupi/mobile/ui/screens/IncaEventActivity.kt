@@ -160,6 +160,15 @@ class IncaEventActivity : Activity() {
 
     private fun draw() {
         disposeVideo()
+        if (page == Page.INTRO) {
+            showIncaLanding(watched, IncaSkin.has(this, "won"), IncaSkin.has(this, "equipped"),
+                onVideo = ::openVideo, onQuiz = ::startQuiz, onEquip = {
+                    IncaSkin.mark(this, "equipped")
+                    draw()
+                })
+            syncMusic()
+            return
+        }
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -185,20 +194,13 @@ class IncaEventActivity : Activity() {
         }, 29f, true)
         art(R.drawable.inca_divider, 36, "Sol inca")
         when (page) {
-            Page.INTRO -> {
-                line("Gran evento inca", 29f, true)
-                art(R.drawable.inca_cover, 205, "Ver video sobre los incas").setOnClickListener { openVideo() }
-                line("Descubre el mundo de los incas", 23f, true)
-                line("Mira el video y responde 10 preguntas. Con 8 aciertos ganas a Rupi Inca.", 19f)
-                button("▶   Ver video", orange) { openVideo() }
-                if (watched) button("Ir al cuestionario", green) { startQuiz() }
-                if (IncaSkin.has(this, "won")) equipButton()
-            }
+            Page.INTRO -> Unit // Rendered by showIncaLanding above.
             Page.VIDEO -> {
                 line("Descubre el mundo de los incas", 22f, true)
                 line("La historia completa de los incas · Del Perú a ti", 18f)
                 showYoutubePlayer()
                 line("Mira el video con internet. Al terminar se abrirá el cuestionario.", 16f)
+                line("Si lo abres en YouTube, vuelve a Rupi al terminar para empezar el reto.", 16f)
                 button("Abrir en YouTube", cream) {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=XqSdoecnqQw")))
@@ -207,9 +209,6 @@ class IncaEventActivity : Activity() {
                         Toast.makeText(this, "Abre el video con el reproductor de arriba.", Toast.LENGTH_LONG).show()
                     }
                 }
-                val continueButton = button("Ya vi el video · Empezar reto", green) { finishVideo() }
-                continueButton.visibility = if (externalVideoOpened) View.VISIBLE else View.GONE
-                externalContinue = continueButton
             }
             Page.QUIZ -> quiz()
             Page.RESULT -> {
@@ -231,7 +230,7 @@ class IncaEventActivity : Activity() {
         }
         syncMusic()
     }
-    private var externalContinue: Button? = null
+
 
     private fun openVideo() {
         page = Page.VIDEO
@@ -247,7 +246,6 @@ class IncaEventActivity : Activity() {
     }
 
     private fun disposeVideo() {
-        externalContinue = null
         video?.let { view ->
             (view.parent as? android.view.ViewGroup)?.removeView(view)
             view.stopLoading()
@@ -278,16 +276,17 @@ class IncaEventActivity : Activity() {
         val html = """
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <style>*{margin:0}html,body,#player{width:100%;height:100%;background:#182820}</style>
-            <div id="player"></div><script src="https://www.youtube.com/iframe_api"></script>
+            <div id="player"></div>
             <script>
             function onYouTubeIframeAPIReady(){
               new YT.Player('player',{videoId:'XqSdoecnqQw',
                 playerVars:{playsinline:1,hl:'es',origin:'https://pe.rupi.mobile'},
                 events:{onStateChange:function(e){
-                  if(e.data===YT.PlayerState.ENDED)location.href='/ended';
+                  if(e.data===YT.PlayerState.ENDED)location.replace('https://pe.rupi.mobile/ended');
                 }}});
             }
             </script>
+            <script src="https://www.youtube.com/iframe_api"></script>
         """.trimIndent()
         view.loadDataWithBaseURL("https://pe.rupi.mobile/", html, "text/html", "UTF-8", null)
     }
@@ -370,7 +369,11 @@ class IncaEventActivity : Activity() {
         super.onResume()
         foreground = true
         video?.onResume()
-        if (externalVideoOpened) externalContinue?.visibility = View.VISIBLE
+        // El reproductor externo solo informa del regreso a Rupi, no del minuto visto.
+        if (externalVideoOpened && page == Page.VIDEO) {
+            externalVideoOpened = false
+            startQuiz()
+        }
         syncMusic()
     }
     override fun onPause() {
