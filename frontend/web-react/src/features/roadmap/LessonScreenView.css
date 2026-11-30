@@ -909,6 +909,17 @@
   height: 100%;
 }
 
+.feedback-text-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.feedback-actions-col {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
 .feedback-text-col strong {
   display: block;
   font-size: 1.05rem;
@@ -950,7 +961,7 @@
 
 /* Barra inferior para culminar la parada */
 .lesson-finish-bar {
-  margin-top: 2rem;
+  margin-top: 1rem;
   display: flex;
   justify-content: center;
 }
@@ -1002,6 +1013,7 @@
 }
 
 .lesson-celebration-hero {
+  position: relative;
   background-color: #ffffff;
   border: 2.5px solid #173e30;
   border-radius: 28px;
@@ -1069,10 +1081,54 @@
 
 .celebration-actions {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.85rem;
   width: 100%;
-  max-width: 420px;
+  max-width: 520px;
+}
+
+.celebration-exit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 1.6rem;
+  background-color: #fffdf5;
+  color: #173e30;
+  border: 2px solid #31724b;
+  border-radius: 16px;
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #31724b;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+.celebration-exit-btn:hover {
+  background-color: #f3faee;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #31724b;
+}
+
+.celebration-exit-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #31724b;
+}
+
+.celebration-top-listen-btn {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+@media (max-width: 600px) {
+  .celebration-top-listen-btn {
+    position: static;
+    align-self: flex-end;
+    margin-bottom: 0.5rem;
+  }
 }
 
 .celebration-continue-btn {

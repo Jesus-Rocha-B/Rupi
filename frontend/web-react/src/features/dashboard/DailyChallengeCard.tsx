@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { BookOpen, Clock, Puzzle, Star, Trophy } from 'lucide-react'
+import { ArrowLeft, BookOpen, Clock, Puzzle, Star, Trophy } from 'lucide-react'
 import {
   completeDailyChallenge,
   fetchDailyChallenge,
@@ -8,13 +8,13 @@ import {
 } from '../../services/dailyChallengeApi'
 import { submitQuestionAnswer, type AnswerFeedbackResponse, type QuestionDto } from '../../services/learningRoutesApi'
 import { ListenButton } from '../../components/ListenButton'
-import { questionSpeech } from '../../utils/speech'
 import { SKILL_LABEL, canFinish, challengeSpeech } from './dailyChallenge'
 import './DailyChallengeCard.css'
 
 interface Props {
   refreshTrigger?: number
   onCompleted?: () => void
+  onBack?: () => void
 }
 
 function ChallengeQuestion({
@@ -48,49 +48,52 @@ function ChallengeQuestion({
 
   return (
     <article className="challenge-question">
-      <div className="challenge-question-head">
-        <h4>{question.statement}</h4>
-        <ListenButton compact subject="la pregunta y sus alternativas" text={questionSpeech(question.statement, question.options.map(o => o.text))} />
-      </div>
-      <fieldset disabled={sending || !!feedback}>
-        <legend className="sr-only">Alternativas</legend>
-        {question.options.map(option => (
-          <label key={option.id} className={`challenge-option ${feedback?.correctOptionId === option.id ? 'is-correct' : ''}`}>
-            <input
-              type="radio"
-              name={`reto-${question.id}`}
-              value={option.id}
-              checked={selected === option.id}
-              onChange={() => setSelected(option.id)}
-            />
-            <span>{option.text}</span>
-          </label>
-        ))}
-      </fieldset>
-      {!feedback && (
-        <button type="button" className="challenge-btn" disabled={!selected || sending} onClick={() => void check()}>
-          {sending ? 'Revisando…' : 'Comprobar mi respuesta'}
-        </button>
-      )}
-      {error && <p role="alert" className="challenge-error">{error}</p>}
-      {feedback && (
-        <div role="status" className={`challenge-feedback ${feedback.isCorrect ? 'is-correct' : 'is-retry'}`}>
-          <div className="challenge-question-head">
-            <strong>{feedback.isCorrect ? '¡Muy bien!' : `La respuesta era: ${correctText ?? 'revisa la explicación'}`}</strong>
-            <ListenButton compact subject="la explicación" text={feedback.explanation || question.explanation} />
-          </div>
-          <p>{feedback.explanation || question.explanation}</p>
+      <div className="challenge-split-grid">
+        <div className="challenge-question-col">
+          <h4>{question.statement}</h4>
+          {error && <p role="alert" className="challenge-error">{error}</p>}
+          {feedback && (
+            <div role="status" className={`challenge-feedback ${feedback.isCorrect ? 'is-correct' : 'is-retry'}`}>
+              <strong>{feedback.isCorrect ? '¡Muy bien!' : `La respuesta era: ${correctText ?? 'revisa la explicación'}`}</strong>
+              <p>{feedback.explanation || question.explanation}</p>
+            </div>
+          )}
         </div>
-      )}
+        <div className="challenge-options-col">
+          <fieldset disabled={sending || !!feedback}>
+            <legend className="sr-only">Alternativas</legend>
+            {question.options.map(option => (
+              <label
+                key={option.id}
+                className={`challenge-option ${selected === option.id ? 'is-selected' : ''} ${feedback?.correctOptionId === option.id ? 'is-correct' : ''} ${feedback && selected === option.id && !feedback.isCorrect ? 'is-wrong' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name={`reto-${question.id}`}
+                  value={option.id}
+                  checked={selected === option.id}
+                  onChange={() => setSelected(option.id)}
+                />
+                <span>{option.text}</span>
+              </label>
+            ))}
+          </fieldset>
+          {!feedback && (
+            <button type="button" className="challenge-btn" disabled={!selected || sending} onClick={() => void check()}>
+              {sending ? 'Revisando…' : 'Comprobar mi respuesta'}
+            </button>
+          )}
+        </div>
+      </div>
     </article>
   )
 }
 
 /** Reto diario de razonamiento lógico o comprensión lectora con contexto peruano (HU-40). */
-export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onCompleted }) => {
+export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onCompleted, onBack }) => {
   const [challenge, setChallenge] = useState<DailyChallenge | null>(null)
   const [message, setMessage] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(Boolean(onBack))
   const [answers, setAnswers] = useState<Record<string, AnswerFeedbackResponse>>({})
   const [result, setResult] = useState<DailyChallengeResult | null>(null)
   const [finishing, setFinishing] = useState(false)
@@ -141,8 +144,8 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
     }
   }
 
-  return (
-    <section className={`challenge-card skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
+  const card = (
+    <section className={`challenge-card ${onBack ? 'is-page' : ''} skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
       <header className="challenge-head">
         <span className="challenge-icon" aria-hidden="true"><Icon size={22} /></span>
         <div className="challenge-head-text">
@@ -196,5 +199,22 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
         </div>
       )}
     </section>
+  )
+
+  if (!onBack) return card
+
+  return (
+    <div className="challenge-page-layout">
+      <button
+        type="button"
+        className="challenge-page-back-btn"
+        onClick={onBack}
+        aria-label="Volver al mapa"
+        title="Volver al mapa"
+      >
+        <ArrowLeft size={20} aria-hidden="true" />
+      </button>
+      {card}
+    </div>
   )
 }

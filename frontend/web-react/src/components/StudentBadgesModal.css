@@ -190,22 +190,31 @@
   display: flex;
   align-items: center;
   gap: 1.2rem;
-  position: relative;
-  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.hero-badge-card::after {
-  content: '★ LOGRO CUMBRE ★';
-  position: absolute;
-  top: 10px;
-  right: 12px;
+.hero-badge-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-badge-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hero-badge-cumbre {
   font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 0.06em;
   background-color: #173e30;
   color: #ffd26a;
-  padding: 0.2rem 0.55rem;
+  padding: 0.25rem 0.65rem;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .hero-badge-icon-box {

@@ -30,6 +30,7 @@ import {
 } from '../../services/learningRoutesApi'
 import { RupiCharacter } from '../../components/RupiCharacter'
 import { RoadmapCard } from '../../components/RoadmapCard'
+import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import './ExploreRoadmapsView.css'
 
 interface ExploreRoadmapsViewProps {
@@ -66,10 +67,11 @@ export function ExploreRoadmapsView({
   onSelectRoute,
 }: ExploreRoadmapsViewProps) {
   const [activeTab, setActiveTab] = useState<CategoryTab>('OFICIAL')
+  const [equippedAccessories] = useEquippedAccessories()
   const [searchQuery, setSearchQuery] = useState('')
   const [filterGrade, setFilterGrade] = useState<number | null>(null)
   const [filterArea, setFilterArea] = useState<string>('TODAS')
-  const [showFilters, setShowFilters] = useState(true)
+  const [showFilters, setShowFilters] = useState(false)
 
   const hasActiveFilters = filterGrade !== null || filterArea !== 'TODAS'
   const [results, setResults] = useState<RouteSearchResult[]>([])
@@ -223,10 +225,10 @@ export function ExploreRoadmapsView({
         <div className="explore-hero-companion">
           <div className="explore-companion-balloon">
             <Sparkles size={14} className="sparkle-mini" aria-hidden="true" />
-            <span>¡Hola, explorador! ¿Qué aprenderemos hoy? 🎒</span>
+            <span>¡Hola! ¿Qué aprenderemos hoy?</span>
           </div>
           <div className="explore-companion-actions">
-            <RupiCharacter mood="cheering" role="matematica" className="explore-companion-rupi" />
+            <RupiCharacter mood="cheering" role="matematica" accessories={equippedAccessories} className="explore-companion-rupi" />
           </div>
         </div>
       </header>

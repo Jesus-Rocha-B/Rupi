@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { quizRequest } from '../../services/quizzesApi'
 import '../reinforcement/AssignedTasks.css'
 import './Flashcards.css'
@@ -51,20 +52,48 @@ export function Flashcards({ routeId, nodeId, fallback }: { routeId: string; nod
   {deck?.cards.length === 0 && <p>Todavía no hay tarjetas revisadas para esta actividad. Puedes continuar tu lección.</p>}
   {card && deck && <>
    <p aria-live="polite">Tarjeta {index + 1} de {deck.cards.length} · {card.state === 'PRACTICAR' ? 'Necesito practicar' : card.state === 'RECUERDO' ? 'Lo recuerdo' : 'Por descubrir'}</p>
-   <button className={'memory-card' + (deck.revealed ? ' is-revealed' : '')} disabled={busy || !!error}
-    onTouchStart={e => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; suppressClick.current = false }}
-    onTouchMove={e => { if (touch.current) { const t = e.touches[0]; if (Math.abs(t.clientX - touch.current.x) > 10 || Math.abs(t.clientY - touch.current.y) > 10) suppressClick.current = true } }}
-    onTouchCancel={() => { touch.current = null; suppressClick.current = true }}
-    onTouchEnd={e => { if (!touch.current) return; const t = e.changedTouches[0]; const dx = t.clientX - touch.current.x, dy = t.clientY - touch.current.y; touch.current = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick.current = true; move(dx < 0 ? 1 : -1) } }}
-    onClick={e => { if (suppressClick.current && e.detail !== 0) { suppressClick.current = false; return } void action(deck.revealed ? 'NAVIGATE' : 'REVEAL') }}>
-    <span key={card.id + String(deck.revealed)} className="memory-face"><small>{deck.revealed ? 'Respuesta · Toca para ver la pregunta' : 'Pregunta · Toca para ver la respuesta'}</small>
-    <strong>{deck.revealed ? card.answer : card.question}</strong></span>
-   </button>
+   <div className="memory-deck-row">
+    <button
+     type="button"
+     className="memory-arrow-btn"
+     disabled={busy || !!error || index === 0}
+     onClick={() => move(-1)}
+     aria-label="Tarjeta anterior"
+     title="Tarjeta anterior"
+    >
+     <ChevronLeft size={20} aria-hidden="true" />
+    </button>
+    <div className="memory-deck-stage">
+     <span className="memory-deck-back is-left" aria-hidden="true" />
+     <span className="memory-deck-back is-right" aria-hidden="true" />
+     <button
+      key={card.id}
+      className={'memory-card ' + (index % 2 === 0 ? 'enter-left' : 'enter-right') + (deck.revealed ? ' is-revealed' : '')}
+      disabled={busy || !!error}
+      onTouchStart={e => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; suppressClick.current = false }}
+      onTouchMove={e => { if (touch.current) { const t = e.touches[0]; if (Math.abs(t.clientX - touch.current.x) > 10 || Math.abs(t.clientY - touch.current.y) > 10) suppressClick.current = true } }}
+      onTouchCancel={() => { touch.current = null; suppressClick.current = true }}
+      onTouchEnd={e => { if (!touch.current) return; const t = e.changedTouches[0]; const dx = t.clientX - touch.current.x, dy = t.clientY - touch.current.y; touch.current = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick.current = true; move(dx < 0 ? 1 : -1) } }}
+      onClick={e => { if (suppressClick.current && e.detail !== 0) { suppressClick.current = false; return } void action(deck.revealed ? 'NAVIGATE' : 'REVEAL') }}
+     >
+      <span key={card.id + String(deck.revealed)} className="memory-face"><small>{deck.revealed ? 'Respuesta · Toca para ver la pregunta' : 'Pregunta · Toca para ver la respuesta'}</small>
+      <strong>{deck.revealed ? card.answer : card.question}</strong></span>
+     </button>
+    </div>
+    <button
+     type="button"
+     className="memory-arrow-btn"
+     disabled={busy || !!error || index === deck.cards.length - 1}
+     onClick={() => move(1)}
+     aria-label="Siguiente tarjeta"
+     title="Siguiente tarjeta"
+    >
+     <ChevronRight size={20} aria-hidden="true" />
+    </button>
+   </div>
    <div className="memory-actions">
     <ListenButton subject={deck.revealed ? 'la respuesta de la tarjeta' : 'la pregunta de la tarjeta'} text={deck.revealed ? card.answer : card.question} />
-    <button disabled={busy || !!error || index === 0} onClick={() => move(-1)}>Anterior</button>
     <button disabled={busy || !!error} onClick={() => void action(deck.revealed ? 'NAVIGATE' : 'REVEAL')}>{deck.revealed ? 'Ver pregunta' : 'Ver respuesta'}</button>
-    <button disabled={busy || !!error || index === deck.cards.length - 1} onClick={() => move(1)}>Siguiente</button>
    </div>
    {deck.revealed && <div className="memory-actions" aria-label="Cómo te fue">
     <button disabled={busy || !!error} onClick={() => void action('REMEMBER')}>Lo recuerdo</button>

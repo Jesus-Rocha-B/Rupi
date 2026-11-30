@@ -57,9 +57,9 @@
 /* Mascota Rupi en cabecera de exploración */
 .explore-hero-companion {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.65rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .explore-companion-balloon {
@@ -83,13 +83,14 @@
 }
 
 .sparkle-mini {
-  color: #f95738;
+  color: #31724b;
 }
 
 .explore-companion-actions {
   display: flex;
   align-items: center;
   gap: 1rem;
+  transform: scaleX(-1);
 }
 
 .explore-companion-rupi {
@@ -200,7 +201,7 @@
 }
 
 .category-tab-btn.active.comunidad svg {
-  color: #f95738;
+  color: #31724b;
 }
 
 .tab-text-group {
@@ -249,9 +250,10 @@
 .search-icon {
   position: absolute;
   left: 18px;
-  color: #246a91;
+  color: #31724b;
   pointer-events: none;
   stroke-width: 2.5;
+  z-index: 2;
 }
 
 .explore-search-input {
@@ -271,12 +273,16 @@
   transition: transform 0.1s var(--ease-snappy), box-shadow 0.1s var(--ease-snappy), border-color 0.1s ease, background-color 0.1s ease;
 }
 
+.explore-search-input:hover {
+  border-color: #31724b;
+  background-color: #ffffff;
+}
+
 .explore-search-input:focus {
   outline: none;
-  border-color: #f95738;
+  border-color: #31724b;
   background-color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 #173e30;
+  box-shadow: 0 0 0 3px rgba(49, 114, 75, 0.16), 0 4px 0 #173e30;
 }
 
 .clear-search-btn {
@@ -403,7 +409,7 @@
 
 .chips-label svg {
   stroke-width: 2.5;
-  color: #f95738;
+  color: #31724b;
 }
 
 .grade-chip-btn {

@@ -181,7 +181,10 @@ export function StudentBadgesModal({
                 <Feather size={34} aria-hidden="true" />
               </div>
               <div className="hero-badge-info">
-                <h3>Gran Gallito de Oro</h3>
+                <div className="hero-badge-title-row">
+                  <h3>Gran Gallito de Oro</h3>
+                  <span className="hero-badge-cumbre">★ LOGRO CUMBRE ★</span>
+                </div>
                 <p>
                   ¡Completaste todas las paradas de tu ruta escolar! Volaste como el gallito de las rocas superando
                   cada desafío con perseverancia.

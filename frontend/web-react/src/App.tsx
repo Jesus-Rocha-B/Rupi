@@ -1,4 +1,5 @@
 import { ReviewLibrary } from './features/roadmap/ReviewLibrary'
+import { DailyChallengeCard } from './features/dashboard/DailyChallengeCard'
 import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
   House,
   KeyRound,
   LogOut,
+  Puzzle,
   RefreshCw,
   Sparkles,
   Star,
@@ -61,7 +63,7 @@ import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
 
-export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso'
+export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
 
 
 const guideMessages = [
@@ -826,6 +828,16 @@ function App() {
         )}
 
         {currentView === 'repaso' && <ReviewLibrary key={student.id} student={student} />}
+        {currentView === 'reto-diario' && (
+          <DailyChallengeCard
+            refreshTrigger={dailyGoalRefreshKey}
+            onBack={() => setCurrentView('camino')}
+            onCompleted={() => {
+              setDailyGoalRefreshKey(n => n + 1)
+              setReloadKey(value => value + 1)
+            }}
+          />
+        )}
 
         {/* Pantalla 3: Mi Camino (Mapa interactivo despejado y enfocado en la lección actual) */}
         {currentView === 'camino' && (
@@ -838,6 +850,20 @@ function App() {
                       <GraduationCap size={16} aria-hidden="true" />
                       <span>{selectedGrade || studentEnrolledGrade}.° de Primaria</span>
                     </span>
+                    {selectedRoute && (
+                      <div className="course-stats-chip" aria-label="Progreso de estrellas y experiencia">
+                        <span className="stat-pill stars" title="Estrellas ganadas en esta ruta">
+                          <Star size={15} fill="#ffd26a" stroke="#dca331" aria-hidden="true" />
+                          <strong>{selectedRoute.progress.completedNodes}</strong>
+                          <span className="stat-sep">/</span>
+                          <span>{selectedRoute.progress.totalNodes}</span>
+                        </span>
+                        <span className="stat-pill xp" title="Puntos de experiencia acumulados">
+                          <Sparkles size={14} aria-hidden="true" />
+                          <strong>{selectedRoute.progress.completedNodes * 50} XP</strong>
+                        </span>
+                      </div>
+                    )}
                     {selectedRoute && selectedRoute.grade.number !== studentEnrolledGrade && (
                       <span className="exploring-grade-pill" title="Explorando contenido de otro grado escolar">
                         <Compass size={13} aria-hidden="true" />
@@ -851,20 +877,6 @@ function App() {
                 </div>
 
                 <div className="course-heading-meta">
-                  {selectedRoute && (
-                    <div className="course-stats-chip" aria-label="Progreso de estrellas y experiencia">
-                      <span className="stat-pill stars" title="Estrellas ganadas en esta ruta">
-                        <Star size={15} fill="#ffd26a" stroke="#dca331" aria-hidden="true" />
-                        <strong>{selectedRoute.progress.completedNodes}</strong>
-                        <span className="stat-sep">/</span>
-                        <span>{selectedRoute.progress.totalNodes}</span>
-                      </span>
-                      <span className="stat-pill xp" title="Puntos de experiencia acumulados">
-                        <Sparkles size={14} aria-hidden="true" />
-                        <strong>{selectedRoute.progress.completedNodes * 50} XP</strong>
-                      </span>
-                    </div>
-                  )}
 
                   {(() => {
                     const isCommunity = Boolean(
@@ -880,14 +892,24 @@ function App() {
                     return (
                       <>
                         {isCommunity && student.role === 'ESTUDIANTE' && (
-                          <button
-                            type="button"
-                            className="course-switch-tab review-nav"
-                            onClick={() => setCurrentView('repaso')}
-                          >
-                            <Gamepad2 size={18} aria-hidden="true" />
-                            <span>Repasar y jugar</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="course-switch-tab review-nav"
+                              onClick={() => setCurrentView('reto-diario')}
+                            >
+                              <Puzzle size={18} aria-hidden="true" />
+                              <span>Reto diario</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="course-switch-tab review-nav"
+                              onClick={() => setCurrentView('repaso')}
+                            >
+                              <Gamepad2 size={18} aria-hidden="true" />
+                              <span>Repasar y jugar</span>
+                            </button>
+                          </>
                         )}
                         <button
                           type="button"
@@ -959,6 +981,7 @@ function App() {
                   <FlaskConical size={18} aria-hidden="true" />
                   <span>Ciencia y Tecnología</span>
                 </button>
+                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('reto-diario')}><Puzzle size={18} aria-hidden="true" /><span>Reto diario</span></button>}
                 {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('repaso')}><Gamepad2 size={18} aria-hidden="true" /><span>Repasar y jugar</span></button>}
               </nav>
             )}
@@ -1136,6 +1159,7 @@ function App() {
         {/* Pantalla 4: Lección Escolar Dedicada (Video explicativo previo + Retos y Preguntas didácticas) */}
         {currentView === 'leccion' && selectedNode && selectedRoute && (
           <LessonScreenView
+            key={selectedNode.id}
             node={selectedNode}
             route={selectedRoute}
             activity={activity}
@@ -1147,6 +1171,9 @@ function App() {
             }}
             onComplete={(result) => {
               handleActivityCompleted(result)
+            }}
+            onGoToNextNode={(nextNode) => {
+              void handleOpenNode(nextNode)
             }}
             onOpenBadges={() => handleOpenBadges()}
           />
