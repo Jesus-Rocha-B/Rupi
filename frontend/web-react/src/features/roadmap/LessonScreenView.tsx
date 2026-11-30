@@ -52,6 +52,7 @@ interface LessonScreenViewProps {
   error: string | null
   onBackToRoadmap: () => void
   onComplete: (result: ActivityCompleteResult) => void
+  onGoToNextNode?: (nextNode: RouteNode) => void
   onOpenBadges?: () => void
 }
 
@@ -65,6 +66,7 @@ export function LessonScreenView({
   error,
   onBackToRoadmap,
   onComplete,
+  onGoToNextNode,
 }: LessonScreenViewProps) {
   const [step, setStep] = useState<LessonStep>('video_preparacion')
   const [busy, setBusy] = useState(false)
@@ -160,9 +162,37 @@ export function LessonScreenView({
 
   // 3. PANTALLA DE CELEBRACIÓN / PARADA COMPLETADA
   if (completionResult) {
+    const unlockedId = completionResult.nextUnlockedNode?.id
+    const foundUnlocked = unlockedId ? route.nodes.find(n => n.id === unlockedId) : undefined
+    const nextSequential = !completionResult.isRouteCompleted
+      ? [...route.nodes].sort((a, b) => a.sequence - b.sequence).find(n => n.sequence > node.sequence)
+      : undefined
+    const rawNextNode = foundUnlocked ?? nextSequential
+    const nextStopNode = rawNextNode
+      ? { ...rawNextNode, state: rawNextNode.state === 'BLOQUEADO' ? ('DISPONIBLE' as const) : rawNextNode.state }
+      : null
+
     return (
       <div className="lesson-screen-container celebration-mode" role="main">
         <div className="lesson-celebration-hero" role="region" aria-label="Celebración de parada culminada">
+          <button
+            type="button"
+            className="celebration-speech-btn celebration-top-listen-btn"
+            onClick={() =>
+              speakText(
+                completionResult.isRouteCompleted
+                  ? `¡Misión Cumplida! Has completado todas las paradas de la ruta. Obtuviste la insignia de graduación ${completionResult.badgeEarned?.name || 'Gran Gallito de Oro'}, cien puntos de experiencia de bono y tu diploma escolar está listo.`
+                  : completionResult.badgeEarned
+                  ? `¡Felicitaciones! Has obtenido la insignia ${completionResult.badgeEarned.name}. ${completionResult.rupiMessage}`
+                  : completionResult.rupiMessage
+              )
+            }
+            aria-label="Escuchar felicitación de Rupi"
+          >
+            <Volume2 size={18} aria-hidden="true" />
+            <span>Escuchar a Rupi</span>
+          </button>
+
           <div className="celebration-mascot" aria-hidden="true">
             <RupiCharacter mood="cheering" accessories={equippedAccessories} className="celebration-rupi-svg" />
           </div>
@@ -219,31 +249,24 @@ export function LessonScreenView({
           <div className="celebration-actions">
             <button
               type="button"
-              className="celebration-continue-btn"
+              className="celebration-exit-btn"
               onClick={onBackToRoadmap}
-              autoFocus
+              autoFocus={!nextStopNode}
             >
-              <span>Continuar en mi camino</span>
-              <ArrowRight size={20} aria-hidden="true" />
+              <span>Salir</span>
             </button>
 
-            <button
-              type="button"
-              className="celebration-speech-btn"
-              onClick={() =>
-                speakText(
-                  completionResult.isRouteCompleted
-                    ? `¡Misión Cumplida! Has completado todas las paradas de la ruta. Obtuviste la insignia de graduación ${completionResult.badgeEarned?.name || 'Gran Gallito de Oro'}, cien puntos de experiencia de bono y tu diploma escolar está listo.`
-                    : completionResult.badgeEarned
-                    ? `¡Felicitaciones! Has obtenido la insignia ${completionResult.badgeEarned.name}. ${completionResult.rupiMessage}`
-                    : completionResult.rupiMessage
-                )
-              }
-              aria-label="Escuchar felicitación de Rupi"
-            >
-              <Volume2 size={18} aria-hidden="true" />
-              <span>Escuchar a Rupi</span>
-            </button>
+            {nextStopNode && onGoToNextNode && (
+              <button
+                type="button"
+                className="celebration-continue-btn"
+                onClick={() => onGoToNextNode(nextStopNode)}
+                autoFocus
+              >
+                <span>Siguiente parada</span>
+                <ArrowRight size={20} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -486,22 +509,6 @@ export function LessonScreenView({
       {/* ============================================================== */}
       {step === 'preguntas_practica' && (
         <section className="lesson-step-content questions-stage" aria-label="Etapa de preguntas interactivas">
-          {/* Barra de ayuda con botón para repasar el video */}
-          <div className="practice-helper-bar">
-            <button
-              type="button"
-              className="btn-review-video"
-              onClick={() => setStep('video_preparacion')}
-            >
-              <Video size={16} aria-hidden="true" />
-              <span>← Repasar video</span>
-            </button>
-
-            <span className="practice-progress-pill">
-              {hasQuestions ? `${answeredCount} de ${questions.length} respondidas` : 'Práctica final'}
-            </span>
-          </div>
-
           {errorMsg && (
             <div className="practice-error-banner" role="alert">
               <p>{errorMsg}</p>
@@ -597,7 +604,6 @@ export function LessonScreenView({
                           <strong>{feedback.isCorrect ? '¡Excelente trabajo!' : '¡Buen intento! Sigamos aprendiendo'}</strong>
                           <p>{feedback.feedbackMessage || feedback.explanation || (feedback.isCorrect ? '¡Has acertado la respuesta correcta!' : 'Revisa la explicación e inténtalo de nuevo.')}</p>
                           {feedback.explanation && feedback.feedbackMessage && <p>{feedback.explanation}</p>}
-                          <ListenButton subject="la explicación" text={[feedback.feedbackMessage, feedback.explanation].filter(Boolean).join('. ')} />
                           {!feedback.isCorrect && (
                             <button
                               type="button"
@@ -619,6 +625,9 @@ export function LessonScreenView({
                               <span>Volver a intentar</span>
                             </button>
                           )}
+                        </div>
+                        <div className="feedback-actions-col">
+                          <ListenButton subject="la explicación" text={[feedback.feedbackMessage, feedback.explanation].filter(Boolean).join('. ')} />
                         </div>
                       </div>
                     )}

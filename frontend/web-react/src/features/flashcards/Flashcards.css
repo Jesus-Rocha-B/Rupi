@@ -1,9 +1,20 @@
-.flashcards .memory-card { display:block; width:100%; min-height:240px; padding:1.5rem; background:#fff5d8; color:#173e30; border:2px solid #b98628; border-radius:18px; box-shadow:0 5px 0 #b98628; touch-action:pan-y; text-align:center; overflow-wrap:anywhere; }
-.flashcards .memory-card.is-revealed { background:#e9f3e7; border-color:#31724b; box-shadow:0 5px 0 #31724b; }
+.memory-deck-row { display:flex; align-items:center; justify-content:center; gap:14px; margin:14px 0; }
+.flashcards .memory-arrow-btn, .lesson-review .memory-arrow-btn { flex:none; width:44px; height:44px; min-width:44px; min-height:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:2px solid #173e30; border-radius:999px; background:#fffdf5; color:#173e30; box-shadow:0 3px 0 #173e30; cursor:pointer; }
+.flashcards .memory-arrow-btn:hover:not(:disabled), .lesson-review .memory-arrow-btn:hover:not(:disabled) { background:#f3faee; transform:translateY(-1px); }
+.memory-deck-stage { position:relative; flex:1; max-width:420px; padding:10px 18px; }
+.memory-deck-back { position:absolute; inset:10px 18px; border-radius:18px; border:2px solid #173e30; pointer-events:none; transition:transform .25s ease; }
+.memory-deck-back.is-left { background:#d8eef9; border-color:#246a91; transform:rotate(-7deg) translateX(-10px); z-index:0; }
+.memory-deck-back.is-right { background:#ffe4dc; border-color:#f95738; transform:rotate(6deg) translateX(10px); z-index:0; }
+.flashcards .memory-card, .lesson-review .recall-face { position:relative; z-index:1; display:block; width:100%; min-height:210px; padding:1.5rem; background:#fff5d8; color:#173e30; border:2px solid #b98628; border-radius:18px; box-shadow:0 5px 0 #b98628; touch-action:pan-y; text-align:center; overflow-wrap:anywhere; }
+.flashcards .memory-card.is-revealed, .lesson-review .recall-face.is-revealed { background:#e9f3e7; border-color:#31724b; box-shadow:0 5px 0 #31724b; }
+.memory-card.enter-left, .recall-face.enter-left { animation:deck-enter-left .28s cubic-bezier(0.22,1,0.36,1) both; }
+.memory-card.enter-right, .recall-face.enter-right { animation:deck-enter-right .28s cubic-bezier(0.22,1,0.36,1) both; }
 .memory-face { display:flex; flex-direction:column; gap:1.2rem; animation:memory-turn .22s ease-out; }
-.memory-face strong { font-size:clamp(1.15rem,3vw,1.6rem); white-space:pre-wrap; line-height:1.5; }
+.memory-face strong { font-size:clamp(1.15rem,3vw,1.5rem); white-space:pre-wrap; line-height:1.5; }
 .memory-face small { font-size:.9rem; }
 .memory-actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.2rem 0; }
 .memory-actions button { flex:1 1 120px; min-width:48px; }
 @keyframes memory-turn { from { transform:rotateY(70deg); opacity:.3; } to { transform:rotateY(0); opacity:1; } }
-@media (prefers-reduced-motion:reduce) { .memory-face { animation:none; } }
+@keyframes deck-enter-left { from { opacity:.35; transform:translateX(-28px) rotate(-6deg); } to { opacity:1; transform:translateX(0) rotate(0); } }
+@keyframes deck-enter-right { from { opacity:.35; transform:translateX(28px) rotate(6deg); } to { opacity:1; transform:translateX(0) rotate(0); } }
+@media (prefers-reduced-motion:reduce) { .memory-face, .memory-card.enter-left, .memory-card.enter-right, .recall-face.enter-left, .recall-face.enter-right { animation:none; } }

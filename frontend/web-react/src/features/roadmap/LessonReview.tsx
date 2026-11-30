@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { RupiCharacter } from '../../components/RupiCharacter'
 import { Flashcards } from '../flashcards/Flashcards'
 import { QuizPractice } from '../quiz/QuizPractice'
@@ -24,14 +24,34 @@ function LessonRecall({ questions, feedback, cards = false }: Pick<Props, 'quest
     {cards ? (
       <>
         <p className="recall-meta-line" aria-live="polite">Tarjeta {index + 1} de {usable.length} · Repaso de tu lección</p>
-        <button type="button" className="recall-face" onClick={() => setRevealed(v => !v)} aria-label={revealed ? 'Volver a la pregunta' : 'Voltear para ver la respuesta'}>
-          <small>{revealed ? 'Respuesta · Toca para volver' : 'Pregunta · Toca para voltear'}</small>
-          <strong>{revealed ? answer || result?.explanation || question.explanation : question.statement}</strong>
-          {revealed && answer && <span>{result?.explanation || question.explanation}</span>}
-        </button>
-        <div className="recall-navigation">
-          <button type="button" disabled={index === 0} onClick={() => move(-1)}>Anterior</button>
-          {index < usable.length - 1 ? <button type="button" onClick={() => move(1)}>Siguiente</button> : <button type="button" onClick={() => move(-index)}>Volver a repasar</button>}
+        <div className="memory-deck-row">
+          <button type="button" className="memory-arrow-btn" disabled={index === 0} onClick={() => move(-1)} aria-label="Tarjeta anterior" title="Tarjeta anterior">
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          <div className="memory-deck-stage">
+            <span className="memory-deck-back is-left" aria-hidden="true" />
+            <span className="memory-deck-back is-right" aria-hidden="true" />
+            <button
+              key={question.id}
+              type="button"
+              className={`recall-face ${index % 2 === 0 ? 'enter-left' : 'enter-right'} ${revealed ? 'is-revealed' : ''}`}
+              onClick={() => setRevealed(v => !v)}
+              aria-label={revealed ? 'Volver a la pregunta' : 'Voltear para ver la respuesta'}
+            >
+              <small>{revealed ? 'Respuesta · Toca para volver' : 'Pregunta · Toca para voltear'}</small>
+              <strong>{revealed ? answer || result?.explanation || question.explanation : question.statement}</strong>
+              {revealed && answer && <span>{result?.explanation || question.explanation}</span>}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="memory-arrow-btn"
+            onClick={() => move(index < usable.length - 1 ? 1 : -index)}
+            aria-label={index < usable.length - 1 ? 'Siguiente tarjeta' : 'Volver a empezar'}
+            title={index < usable.length - 1 ? 'Siguiente tarjeta' : 'Volver a empezar'}
+          >
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
         </div>
       </>
     ) : (

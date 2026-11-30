@@ -7,7 +7,6 @@ import {
   MapPin,
   School,
   Shirt,
-  Sparkles,
   Star,
   Trophy,
   Volume2,
@@ -22,7 +21,6 @@ import { StudentAvatar } from '../../components/StudentAvatar'
 import { RupiCharacter, type EquippedAccessories } from '../../components/RupiCharacter'
 import { DailyGoalRing } from '../../components/DailyGoalRing'
 import { ScoreComparison } from '../../components/ScoreComparison'
-import { DailyChallengeCard } from '../dashboard/DailyChallengeCard'
 import { StudyInbox } from './StudyInbox'
 import { RupiCustomizerModal } from '../../components/RupiCustomizerModal'
 import { ClassroomLeaderboardModal } from '../../components/ClassroomLeaderboardModal'
@@ -124,7 +122,6 @@ export function StudentProfileView({
   const [showCustomizer, setShowCustomizer] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [equippedFallback, setEquippedFallback] = useState<EquippedAccessories>({})
-  const [scoreRefresh, setScoreRefresh] = useState(0)
   const [, startTransition] = useTransition()
 
   // Sincronización inicial y ante cambios de refreshTrigger
@@ -185,11 +182,6 @@ export function StudentProfileView({
           setError(err instanceof Error ? err.message : 'No se pudo sincronizar el panel')
         })
       })
-  }
-
-  const handleChallengeCompleted = () => {
-    setScoreRefresh((n) => n + 1)
-    handleRefreshClick()
   }
 
   const metrics = data?.metrics ?? {
@@ -294,15 +286,6 @@ export function StudentProfileView({
               </button>
             </div>
 
-            <div className="dashboard-speech-bubble" role="note">
-              <Sparkles size={18} className="bubble-sparkle" aria-hidden="true" />
-              <p>
-                {metrics.totalCompletedLessons > 0
-                  ? `¡Gran trabajo, ${student.name}! Llevas ${metrics.totalCompletedLessons} lecciones superadas. Te faltan ${metrics.totalPendingLessons} para completar tus metas escolares.`
-                  : `¡Bienvenido a tu perfil y panel escolar, ${student.name}! Empieza tu primera lección para encender tu racha de estudio.`}
-              </p>
-            </div>
-
             <div className="dashboard-hero-actions">
               <button
                 type="button"
@@ -374,19 +357,7 @@ export function StudentProfileView({
         </div>
       )}
 
-      {/* 2. Indicador Gráfico de Progreso Diario y Meta de Hoy (HU-34) */}
-      <section className="dashboard-daily-goal-section" aria-label="Meta de aprendizaje del día">
-        <DailyGoalRing refreshTrigger={refreshTrigger} />
-        <ScoreComparison refreshTrigger={refreshTrigger + scoreRefresh} />
-      </section>
-
-      {/* Reto del día: razonamiento lógico o comprensión lectora (HU-40) */}
-      <DailyChallengeCard refreshTrigger={refreshTrigger} onCompleted={handleChallengeCompleted} />
-
-      {/* Avisos del docente y de la racha (HU-28) */}
-      <StudyInbox />
-
-      {/* 3. Cuadrícula de Tarjetas Métricas de Aprendizaje (HU-33) */}
+      {/* 2. Cuadrícula de Tarjetas Métricas de Aprendizaje (HU-33) */}
       <section className="dashboard-metrics-grid" aria-label="Tarjetas métricas de aprendizaje">
         {/* Tarjeta 1: Lecciones Completadas */}
         <article className="metric-card metric-completed">
@@ -495,6 +466,15 @@ export function StudentProfileView({
           </footer>
         </article>
       </section>
+
+      {/* 3. Indicador Gráfico de Progreso Diario y Meta de Hoy (HU-34) */}
+      <section className="dashboard-daily-goal-section" aria-label="Meta de aprendizaje del día">
+        <DailyGoalRing refreshTrigger={refreshTrigger} />
+        <ScoreComparison refreshTrigger={refreshTrigger} />
+      </section>
+
+      {/* Avisos del docente y de la racha (HU-28) */}
+      <StudyInbox />
 
 
 
