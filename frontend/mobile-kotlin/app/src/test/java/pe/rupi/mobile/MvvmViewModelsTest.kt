@@ -102,6 +102,22 @@ class MvvmViewModelsTest {
  }
 
  @Test
+ fun `GamificationViewModel no pierde los logros si se pide la meta diaria mientras cargan`() = runTest {
+  val remote = FakeRupiRemoteDataSource().apply { leaderboardDelayMs = 100 }
+  val authRepo = DefaultAuthRepository(remote, SessionClientHolder(), FakeSessionAlertsDataSource())
+  val vm = GamificationViewModel(DefaultGamificationRepository(remote), authRepo)
+
+  // Es lo que hace la pantalla principal al abrirse: pide los logros y enseguida la meta del día.
+  vm.loadAchievements()
+  vm.loadDailyGoal()
+  testScheduler.advanceUntilIdle()
+
+  assertFalse("Los logros no deben quedarse cargando para siempre", vm.achievementsState.value.isLoading)
+  assertTrue("Los logros deben terminar de cargar", vm.achievementsState.value.overview != null)
+  assertTrue("La meta diaria también debe cargar", vm.dailyGoalState.value.dashboard != null)
+ }
+
+ @Test
  fun `GamificationViewModel reinicia respuestas si cambia el dia del reto`() = runTest {
   var day = "2026-11-11"
   val remote = FakeRupiRemoteDataSource().apply {

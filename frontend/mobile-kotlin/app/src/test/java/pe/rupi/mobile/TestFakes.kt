@@ -85,8 +85,12 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   NodeCompletionResult(20, "¡Bien hecho!", null, false, 0, null)
  override suspend fun getExperience(): ExperienceSummary = ExperienceSummary(100)
  override suspend fun getStreak(): StreakSummary = StreakSummary(3, false)
- override suspend fun getLeaderboard(): ClassroomLeaderboard =
-  ClassroomLeaderboard("3A", 1, 20, emptyList())
+ /** Pausa de la red simulada para que una carga siga en curso cuando empieza otra. */
+ var leaderboardDelayMs: Long = 0
+ override suspend fun getLeaderboard(): ClassroomLeaderboard {
+  if (leaderboardDelayMs > 0) kotlinx.coroutines.delay(leaderboardDelayMs)
+  return ClassroomLeaderboard("3A", 1, 20, emptyList())
+ }
  override suspend fun getBadges(): List<StudentBadge> = emptyList()
  override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
   "¡Claro! Vamos paso a paso."

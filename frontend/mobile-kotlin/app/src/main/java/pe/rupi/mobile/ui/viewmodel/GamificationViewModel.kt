@@ -18,7 +18,12 @@ class GamificationViewModel(
  private val authRepository: AuthRepository
 ) : ViewModel() {
 
- private var activeJob: Job? = null
+ // Un trabajo por cada carga: si compartieran uno solo, pedir la meta diaria cancelaba los logros que
+ // aún estaban cargando y su estado se quedaba en "cargando" para siempre.
+ private var achievementsJob: Job? = null
+ private var profileJob: Job? = null
+ private var dailyGoalJob: Job? = null
+ private var challengeJob: Job? = null
 
  private val _achievementsState = MutableStateFlow(AchievementsUiState())
  val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
@@ -36,8 +41,8 @@ class GamificationViewModel(
   val current = _achievementsState.value
   if (current.isLoading || (!force && current.overview != null)) return
   _achievementsState.value = current.copy(isLoading = true, notice = loadingNotice())
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  achievementsJob?.cancel()
+  achievementsJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _achievementsState.value = _achievementsState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -51,7 +56,8 @@ class GamificationViewModel(
   val current = _profileState.value
   if (current.isLoading || (!force && current.summary != null)) return
   _profileState.value = current.copy(isLoading = true, notice = null)
-  launchSessionAware(
+  profileJob?.cancel()
+  profileJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _profileState.value = _profileState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -63,8 +69,8 @@ class GamificationViewModel(
   val current = _dailyGoalState.value
   if (current.isLoading || (!force && current.dashboard != null)) return
   _dailyGoalState.value = current.copy(isLoading = true, notice = loadingNotice())
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  dailyGoalJob?.cancel()
+  dailyGoalJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _dailyGoalState.value = _dailyGoalState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -81,8 +87,8 @@ class GamificationViewModel(
    return
   }
   _dailyGoalState.value = current.copy(isLoading = true, notice = loadingNotice())
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  dailyGoalJob?.cancel()
+  dailyGoalJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _dailyGoalState.value = _dailyGoalState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -100,7 +106,7 @@ class GamificationViewModel(
   if (current.isLoading) return
   if (!force && current.challenge != null && completion == null) return
   _dailyChallengeState.value = current.copy(isLoading = true, notice = loadingNotice())
-  launchSessionAware(
+  challengeJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _dailyChallengeState.value = _dailyChallengeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -125,7 +131,7 @@ class GamificationViewModel(
   val current = _dailyChallengeState.value
   if (current.isLoading) return
   _dailyChallengeState.value = current.copy(isLoading = true, notice = loadingNotice())
-  launchSessionAware(
+  challengeJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _dailyChallengeState.value = _dailyChallengeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -149,7 +155,7 @@ class GamificationViewModel(
   val current = _dailyChallengeState.value
   if (current.isLoading) return
   _dailyChallengeState.value = current.copy(isLoading = true, notice = loadingNotice())
-  launchSessionAware(
+  challengeJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _dailyChallengeState.value = _dailyChallengeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -165,8 +171,11 @@ class GamificationViewModel(
  }
 
  fun clear() {
-  activeJob?.cancel()
-  activeJob = null
+  achievementsJob?.cancel(); achievementsJob = null
+  profileJob?.cancel(); profileJob = null
+  dailyGoalJob?.cancel(); dailyGoalJob = null
+  challengeJob?.cancel(); challengeJob = null
+
   _achievementsState.value = AchievementsUiState()
   _profileState.value = ProfileUiState()
   _dailyGoalState.value = DailyGoalUiState()
