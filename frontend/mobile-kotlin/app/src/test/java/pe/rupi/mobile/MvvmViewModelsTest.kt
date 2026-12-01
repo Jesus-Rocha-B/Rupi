@@ -13,6 +13,9 @@ import pe.rupi.mobile.data.model.QuestionFeedback
 import pe.rupi.mobile.data.model.RouteNode
 import pe.rupi.mobile.data.model.RouteNodeState
 import pe.rupi.mobile.data.model.RupiSessionExpired
+import pe.rupi.mobile.data.model.NotificationInbox
+import pe.rupi.mobile.data.model.NotificationPreferencesStatus
+import pe.rupi.mobile.data.model.NotificationsDashboard
 import pe.rupi.mobile.data.model.StudyPreferences
 import pe.rupi.mobile.data.remote.SessionClientHolder
 import pe.rupi.mobile.data.repository.DefaultAuthRepository
@@ -211,5 +214,64 @@ class MvvmViewModelsTest {
   assertNull(vm.flashcardsState.value.notice)
   assertNull(vm.visualSummaryState.value.notice)
   assertNull(vm.savedSummariesState.value.notice)
+ }
+
+ private fun dashboardConAvisos(system: Boolean) = NotificationsDashboard(
+  status = NotificationPreferencesStatus(1, StudyPreferences(2, true, true, system, "18:00", "21:00", "07:00", 1L)),
+  inbox = NotificationInbox(quiet = false, system = system, items = emptyList())
+ )
+
+ @Test
+ fun `al iniciar sesion se reactivan los avisos si el servidor los tiene activos`() = runTest {
+  val remote = FakeRupiRemoteDataSource().apply { notificationsDashboard = dashboardConAvisos(true) }
+  val alerts = FakeSessionAlertsDataSource()
+  val auth = DefaultAuthRepository(remote, SessionClientHolder(), alerts)
+
+  auth.login("http://10.0.2.2:8081", "estudiante.demo", "x")
+
+  assertEquals(1, alerts.enableCalls)
+  assertEquals(0, alerts.disableCalls)
+  assertEquals(SessionState.Authenticated, auth.sessionState.value)
+ }
+
+ @Test
+ fun `al iniciar sesion se borra lo guardado si la cuenta no quiere avisos o falta el permiso`() = runTest {
+  val sinAvisos = FakeSessionAlertsDataSource()
+  DefaultAuthRepository(FakeRupiRemoteDataSource().apply { notificationsDashboard = dashboardConAvisos(false) }, SessionClientHolder(), sinAvisos)
+   .login("http://10.0.2.2:8081", "otro", "x")
+  assertEquals(0, sinAvisos.enableCalls)
+  assertEquals(1, sinAvisos.disableCalls)
+
+  val sinPermiso = FakeSessionAlertsDataSource().apply { allowed = false }
+  DefaultAuthRepository(FakeRupiRemoteDataSource().apply { notificationsDashboard = dashboardConAvisos(true) }, SessionClientHolder(), sinPermiso)
+   .login("http://10.0.2.2:8081", "otro", "x")
+  assertEquals(0, sinPermiso.enableCalls)
+  assertEquals(1, sinPermiso.disableCalls)
+ }
+
+ @Test
+ fun `al abrir la app con sesion guardada se renueva su vencimiento`() = runTest {
+  val alerts = FakeSessionAlertsDataSource().apply { restoredClient = pe.rupi.mobile.data.remote.RupiApi("http://10.0.2.2:8081") }
+  val auth = DefaultAuthRepository(FakeRupiRemoteDataSource(), SessionClientHolder(), alerts)
+
+  assertTrue(auth.restoreInitialSession())
+  assertEquals(1, alerts.renewCalls)
+ }
+
+ @Test
+ fun `StudyResourcesViewModel no deja las tarjetas cargando si se abre otro recurso mientras cargan`() = runTest {
+  val remote = FakeRupiRemoteDataSource().apply { flashcardsDelayMs = 100 }
+  val authRepo = DefaultAuthRepository(remote, SessionClientHolder(), FakeSessionAlertsDataSource())
+  val vm = StudyResourcesViewModel(DefaultStudyResourcesRepository(remote, FakeLocalSummaryDataSource()), authRepo)
+  val topic = pe.rupi.mobile.data.model.StudyTopic("r1", "n1", "Parada", "Ruta")
+
+  // El niño abre las tarjetas y, antes de que carguen, pasa al resumen visual.
+  vm.loadFlashcards(topic, force = true)
+  vm.loadVisualSummary(topic, force = true)
+  testScheduler.advanceUntilIdle()
+
+  assertFalse("Las tarjetas no deben quedarse cargando para siempre", vm.flashcardsState.value.isLoading)
+  assertTrue("Las tarjetas deben terminar de cargar", vm.flashcardsState.value.deck != null)
+  assertFalse(vm.visualSummaryState.value.isLoading)
  }
 }

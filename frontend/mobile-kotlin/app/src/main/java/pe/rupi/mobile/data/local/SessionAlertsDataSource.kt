@@ -11,6 +11,7 @@ interface SessionAlertsDataSource {
  fun restoreSessionClient(): RupiApi?
  fun areDeviceNotificationsAllowed(): Boolean
  fun enableDeviceAlerts(client: RupiApi)
+ fun renewDeviceSession(client: RupiApi)
  fun disableDeviceAlerts()
 }
 
@@ -23,6 +24,10 @@ class AndroidSessionAlertsDataSource(context: Context) : SessionAlertsDataSource
 
  override fun enableDeviceAlerts(client: RupiApi) {
   StudyAlerts.enable(appContext, client)
+ }
+
+ override fun renewDeviceSession(client: RupiApi) {
+  StudyAlerts.renew(appContext, client)
  }
 
  override fun disableDeviceAlerts() {

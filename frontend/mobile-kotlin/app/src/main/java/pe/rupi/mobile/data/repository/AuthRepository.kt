@@ -1,10 +1,13 @@
 package pe.rupi.mobile.data.repository
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pe.rupi.mobile.data.local.SessionAlertsDataSource
 import pe.rupi.mobile.data.model.RupiSessionExpired
+import kotlinx.coroutines.withContext
+import pe.rupi.mobile.data.remote.RupiApi
 import pe.rupi.mobile.data.remote.RupiRemoteDataSource
 import pe.rupi.mobile.data.remote.SessionClientHolder
 
@@ -39,6 +42,8 @@ class DefaultAuthRepository(
    val restored = alertsDataSource.restoreSessionClient()
    if (restored != null) {
     sessionHolder.set(restored)
+    // Abrir la app renueva el vencimiento de la copia guardada (los avisos siguen activos).
+    alertsDataSource.renewDeviceSession(restored)
    }
   }
   val authenticated = sessionHolder.get() != null
@@ -51,9 +56,29 @@ class DefaultAuthRepository(
  }
 
  override suspend fun login(serverUrl: String, username: String, password: String) {
-  remote.login(serverUrl, username, password)
-  alertsDataSource.disableDeviceAlerts()
+  val client = remote.login(serverUrl, username, password)
+  syncDeviceAlerts(client)
   _sessionState.value = SessionState.Authenticated
+ }
+
+ /**
+  * Deja el celular como lo pide la cuenta en el servidor: con avisos activos y permiso de Android se
+  * guarda la sesión cifrada y se programan; en cualquier otro caso se borra lo que hubiera de otra cuenta.
+  */
+ private suspend fun syncDeviceAlerts(client: RupiApi) {
+  val wantsAlerts = try {
+   remote.getNotificationsDashboard().status.preferences.system
+  } catch (_: Exception) {
+   false
+  }
+  if (wantsAlerts && alertsDataSource.areDeviceNotificationsAllowed()) {
+   try {
+    withContext(Dispatchers.IO) { alertsDataSource.enableDeviceAlerts(client) }
+    return
+   } catch (_: Exception) {
+   }
+  }
+  alertsDataSource.disableDeviceAlerts()
  }
 
  override suspend fun logout() {

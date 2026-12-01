@@ -204,10 +204,12 @@ class RupiApi(server: String) {
   return if (allowed) target.toString() else null
  }
 
- fun exportSession(): JSONObject {
+ fun exportSession(renew: Boolean = false): JSONObject {
   val cookie = cookies.cookieStore.cookies.firstOrNull { !it.hasExpired() && it.name == SESSION_COOKIE_NAME }
    ?: error("Vuelve a iniciar sesión.")
-  val lifetime = if (cookie.maxAge > 0) minOf(cookie.maxAge, 86400L) else 86400L
+  // Al renovar, la copia vuelve a tener su vigencia completa; si el servidor ya cerró la sesión,
+  // el siguiente aviso recibe 401 y los avisos se apagan solos.
+  val lifetime = if (!renew && cookie.maxAge > 0) minOf(cookie.maxAge, 86400L) else 86400L
   return JSONObject()
    .put("server", base.toString())
    .put("name", cookie.name)

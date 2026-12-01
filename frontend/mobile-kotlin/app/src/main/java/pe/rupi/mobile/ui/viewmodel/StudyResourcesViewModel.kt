@@ -26,7 +26,10 @@ class StudyResourcesViewModel(
 	private val authRepository: AuthRepository
 ) : ViewModel() {
 
-	private var activeJob: Job? = null
+	// Un trabajo por recurso: abrir uno no debe cancelar la carga de otro y dejarlo "cargando" para siempre.
+	private var aiPracticeJob: Job? = null
+	private var flashcardsJob: Job? = null
+	private var visualSummaryJob: Job? = null
 
 	private val _aiPracticeState = MutableStateFlow(AiPracticeUiState())
 	val aiPracticeState: StateFlow<AiPracticeUiState> = _aiPracticeState.asStateFlow()
@@ -55,8 +58,8 @@ class StudyResourcesViewModel(
 			status = if (sameTopic(current.topic, topic)) current.status else null,
 			notice = loadingNotice()
 		)
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		aiPracticeJob?.cancel()
+		aiPracticeJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _aiPracticeState.value = _aiPracticeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -69,8 +72,8 @@ class StudyResourcesViewModel(
 		val current = _aiPracticeState.value
 		if (current.isLoading) return
 		_aiPracticeState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		aiPracticeJob?.cancel()
+		aiPracticeJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _aiPracticeState.value = _aiPracticeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -84,8 +87,8 @@ class StudyResourcesViewModel(
 		val current = _aiPracticeState.value
 		if (current.isLoading) return
 		_aiPracticeState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		aiPracticeJob?.cancel()
+		aiPracticeJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _aiPracticeState.value = _aiPracticeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -98,8 +101,8 @@ class StudyResourcesViewModel(
 	fun reportAiQuestion(topic: StudyTopic, practiceId: String, questionId: String, reason: String) {
 		if (reason.isBlank() || _aiPracticeState.value.isLoading) return
 		_aiPracticeState.value = _aiPracticeState.value.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		aiPracticeJob?.cancel()
+		aiPracticeJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _aiPracticeState.value = _aiPracticeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -113,8 +116,8 @@ class StudyResourcesViewModel(
 		val current = _aiPracticeState.value
 		if (current.isLoading) return
 		_aiPracticeState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		aiPracticeJob?.cancel()
+		aiPracticeJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _aiPracticeState.value = _aiPracticeState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -136,8 +139,8 @@ class StudyResourcesViewModel(
 			deck = if (sameTopic(current.topic, topic)) current.deck else null,
 			notice = loadingNotice()
 		)
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		flashcardsJob?.cancel()
+		flashcardsJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _flashcardsState.value = _flashcardsState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -150,8 +153,8 @@ class StudyResourcesViewModel(
 		val current = _flashcardsState.value
 		if (current.isLoading) return
 		_flashcardsState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		flashcardsJob?.cancel()
+		flashcardsJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _flashcardsState.value = _flashcardsState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -173,8 +176,8 @@ class StudyResourcesViewModel(
 			lookup = if (sameTopic(current.topic, topic)) current.lookup else null,
 			notice = loadingNotice()
 		)
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		visualSummaryJob?.cancel()
+		visualSummaryJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _visualSummaryState.value = _visualSummaryState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -193,8 +196,8 @@ class StudyResourcesViewModel(
 		val current = _visualSummaryState.value
 		if (current.isLoading) return
 		_visualSummaryState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		visualSummaryJob?.cancel()
+		visualSummaryJob = launchSessionAware(
 			authRepository = authRepository,
 			onError = { msg -> _visualSummaryState.value = _visualSummaryState.value.copy(isLoading = false, notice = errorNotice(msg)) }
 		) {
@@ -208,8 +211,8 @@ class StudyResourcesViewModel(
 		val current = _visualSummaryState.value
 		if (current.isLoading) return
 		_visualSummaryState.value = current.copy(isLoading = true, notice = loadingNotice())
-		activeJob?.cancel()
-		activeJob = launchSessionAware(
+		visualSummaryJob?.cancel()
+		visualSummaryJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _visualSummaryState.value = _visualSummaryState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
@@ -260,8 +263,12 @@ class StudyResourcesViewModel(
  }
 
  fun clear() {
-  activeJob?.cancel()
-  activeJob = null
+  aiPracticeJob?.cancel()
+  flashcardsJob?.cancel()
+  visualSummaryJob?.cancel()
+  aiPracticeJob = null
+  flashcardsJob = null
+  visualSummaryJob = null
   _aiPracticeState.value = AiPracticeUiState()
   _flashcardsState.value = FlashcardsUiState()
   _visualSummaryState.value = VisualSummaryUiState()

@@ -38,6 +38,17 @@ object StudyAlerts {
    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15*60*1000L).setPersisted(true).build()
   check((context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).schedule(job)==JobScheduler.RESULT_SUCCESS) { "Android no pudo programar los avisos." }
  }
+ /** Renueva el vencimiento de la copia guardada mientras los avisos sigan activos en este celular. */
+ fun renew(context:Context,api:RupiApi) {
+  if(!file(context).exists())return
+  try {
+   val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key())
+   val payload=api.exportSession(renew=true).toString().toByteArray(Charsets.UTF_8)
+   val out=java.io.File(context.filesDir,"study-session.tmp")
+   out.writeBytes(cipher.iv+cipher.doFinal(payload))
+   java.nio.file.Files.move(out.toPath(),file(context).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+  } catch(_:Exception) {}
+ }
  fun restore(context:Context):RupiApi? {
   val sessionFile = file(context)
   if(!sessionFile.exists())return null
@@ -112,7 +123,10 @@ class StudyAlertJob:JobService() {
   val generation=StudyAlerts.generation(this)
   Thread {
    var retry=false
-   try { StudyAlerts.restore(this)?.let { StudyAlerts.deliver(this,it){active && generation==StudyAlerts.generation(this)} } }
+   try { StudyAlerts.restore(this)?.let {
+     StudyAlerts.deliver(this,it){active && generation==StudyAlerts.generation(this)}
+     if(active && generation==StudyAlerts.generation(this)) StudyAlerts.renew(this,it)
+    } }
    catch(e:RupiSessionExpired){if(generation==StudyAlerts.generation(this)){StudyAlerts.disable(this);if(e.otherDevice)StudyAlerts.paused(this,e.message.orEmpty())}}
    catch(_:Exception){retry=true}
    finally { if(active)jobFinished(params,retry) }

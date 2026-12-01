@@ -67,7 +67,7 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  var joinCodeReceived: String? = null
 
  override suspend fun login(serverUrl: String, username: String, password: String): RupiApi =
-  throw UnsupportedOperationException("Not configured in fake")
+  RupiApi(serverUrl)
 
  override suspend fun logout() {}
  override suspend fun getLearningRoutes(): List<LearningRouteSummary> = routes
@@ -117,8 +117,11 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  override suspend fun reportAiQuestion(practiceId: String, questionId: String, reason: String) {}
  override suspend fun getAiQuestionHint(practiceId: String, questionId: String): QuestionHint =
   QuestionHint("INICIAL", listOf("Paso 1"), "Pista", "Ejemplo", "IA", false)
- override suspend fun getFlashcards(routeId: String, nodeId: String): FlashcardDeck =
-  FlashcardDeck("", false, 1L, emptyList())
+ var flashcardsDelayMs: Long = 0
+ override suspend fun getFlashcards(routeId: String, nodeId: String): FlashcardDeck {
+  if (flashcardsDelayMs > 0) kotlinx.coroutines.delay(flashcardsDelayMs)
+  return FlashcardDeck("", false, 1L, emptyList())
+ }
  override suspend fun postFlashcardAction(routeId: String, nodeId: String, revision: Long, action: String, cardId: String) {}
  override suspend fun getVisualSummary(routeId: String, nodeId: String): VisualSummaryLookup =
   visualSummaryHandler(routeId, nodeId)
@@ -161,11 +164,15 @@ class FakeSessionAlertsDataSource : SessionAlertsDataSource {
  var allowed = true
  var enableCalls = 0
  var disableCalls = 0
+ var renewCalls = 0
 
  override fun restoreSessionClient(): RupiApi? = restoredClient
  override fun areDeviceNotificationsAllowed(): Boolean = allowed
  override fun enableDeviceAlerts(client: RupiApi) {
   enableCalls++
+ }
+ override fun renewDeviceSession(client: RupiApi) {
+  renewCalls++
  }
  override fun disableDeviceAlerts() {
   disableCalls++
