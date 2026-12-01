@@ -11,6 +11,7 @@ import pe.rupi.mobile.data.repository.GamificationRepository
 import pe.rupi.mobile.ui.state.AchievementsUiState
 import pe.rupi.mobile.ui.state.DailyChallengeUiState
 import pe.rupi.mobile.ui.state.DailyGoalUiState
+import pe.rupi.mobile.ui.state.ProfileUiState
 
 class GamificationViewModel(
  private val gamificationRepository: GamificationRepository,
@@ -21,6 +22,9 @@ class GamificationViewModel(
 
  private val _achievementsState = MutableStateFlow(AchievementsUiState())
  val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
+
+ private val _profileState = MutableStateFlow(ProfileUiState())
+ val profileState: StateFlow<ProfileUiState> = _profileState.asStateFlow()
 
  private val _dailyGoalState = MutableStateFlow(DailyGoalUiState())
  val dailyGoalState: StateFlow<DailyGoalUiState> = _dailyGoalState.asStateFlow()
@@ -39,6 +43,19 @@ class GamificationViewModel(
   ) {
    val overview = gamificationRepository.getAchievements()
    _achievementsState.value = AchievementsUiState(isLoading = false, overview = overview, notice = null)
+  }
+ }
+
+ /** Carga el resumen del perfil; conserva el último valor visible mientras se actualiza. */
+ fun loadProfile(force: Boolean = false) {
+  val current = _profileState.value
+  if (current.isLoading || (!force && current.summary != null)) return
+  _profileState.value = current.copy(isLoading = true, notice = null)
+  launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _profileState.value = _profileState.value.copy(isLoading = false, notice = errorNotice(msg)) }
+  ) {
+   _profileState.value = ProfileUiState(isLoading = false, summary = gamificationRepository.getProfileSummary(), notice = null)
   }
  }
 
@@ -151,6 +168,7 @@ class GamificationViewModel(
   activeJob?.cancel()
   activeJob = null
   _achievementsState.value = AchievementsUiState()
+  _profileState.value = ProfileUiState()
   _dailyGoalState.value = DailyGoalUiState()
   _dailyChallengeState.value = DailyChallengeUiState()
  }

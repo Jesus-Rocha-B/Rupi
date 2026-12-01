@@ -47,6 +47,7 @@ interface RupiRemoteDataSource {
  suspend fun getStreak(): StreakSummary
  suspend fun getLeaderboard(): ClassroomLeaderboard
  suspend fun getBadges(): List<StudentBadge>
+ suspend fun getProfileSummary(): ProfileSummary
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
  suspend fun getDailyChallenge(): DailyChallenge
@@ -176,6 +177,24 @@ class DefaultRupiRemoteDataSource(
  override suspend fun getBadges(): List<StudentBadge> = withContext(ioDispatcher) {
   val json = JSONArray(sessionHolder.require().request("/api/v1/student/badges"))
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), JSONObject(), json).badges
+ }
+
+ override suspend fun getProfileSummary(): ProfileSummary = withContext(ioDispatcher) {
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/dashboard/summary"))
+  val student = json.optJSONObject("student") ?: JSONObject()
+  val metrics = json.optJSONObject("metrics") ?: JSONObject()
+  ProfileSummary(
+   studentName = student.optString("studentName"),
+   schoolName = student.optString("schoolName"),
+   gradeName = student.optString("gradeName"),
+   completedLessons = metrics.optInt("totalCompletedLessons"),
+   pendingLessons = metrics.optInt("totalPendingLessons"),
+   enrolledLessons = metrics.optInt("totalEnrolledLessons"),
+   completionPercentage = metrics.optInt("overallCompletionPercentage"),
+   lessonsCompletedToday = metrics.optInt("lessonsCompletedToday"),
+   streakDays = metrics.optInt("currentStreakDays"),
+   totalXp = metrics.optInt("totalXp")
+  )
  }
 
  override suspend fun getDailyGoalDashboard(): DailyGoalDashboard = withContext(ioDispatcher) {

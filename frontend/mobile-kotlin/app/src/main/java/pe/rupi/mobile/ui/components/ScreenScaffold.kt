@@ -96,9 +96,22 @@ class ScreenScaffold(
   return contentContainer
  }
 
+ private var shellGradeLabel: TextView? = null
+ private var shellStreakLabel: TextView? = null
+ private var shellXpLabel: TextView? = null
+
+ /** Actualiza grado, racha y XP de la barra superior con los datos reales del estudiante. */
+ fun updateShellStats(gradeName: String?, streakDays: Int, xpPoints: Int) {
+  gradeName?.takeIf { it.isNotBlank() }?.let { shellGradeLabel?.text = it }
+  shellStreakLabel?.text = "$streakDays"
+  (shellStreakLabel?.parent as? View)?.contentDescription = "$streakDays días de racha"
+  shellXpLabel?.text = "$xpPoints"
+  (shellXpLabel?.parent as? View)?.contentDescription = "$xpPoints puntos de experiencia"
+ }
+
  fun mountDuolingoShell(
-  streakDays: Int = 3,
-  xpPoints: Int = 120,
+  streakDays: Int = 0,
+  xpPoints: Int = 0,
   hearts: Int = 5,
   activeTab: Int = 0,
  hideTopBarTabs: Set<Int> = emptySet(),
@@ -129,13 +142,14 @@ class ScreenScaffold(
     setImageResource(R.drawable.ic_flag_pe)
     scaleType = ImageView.ScaleType.FIT_CENTER
    }, LinearLayout.LayoutParams(dp(24), dp(18)))
-   addView(TextView(activity).apply {
-    text = "Primaria · 3.°"
+   shellGradeLabel = TextView(activity).apply {
+    text = "Primaria"
     typeface = RupiUi.fontExtraBold(activity)
     textSize = 12.5f
     setTextColor(RupiUi.FOREST)
     setPadding(dp(6), 0, 0, 0)
-   })
+   }
+   addView(shellGradeLabel)
   }
   topBar.addView(flagBadge, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -168,8 +182,12 @@ class ScreenScaffold(
   }
 
   fun statParams() = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
-  topBar.addView(statItem(R.drawable.ic_flame, "$streakDays", Color.rgb(235, 131, 36)), statParams())
-  topBar.addView(statItem(R.drawable.ic_gem, "$xpPoints", Color.rgb(0, 145, 176)), statParams())
+  val streakItem = statItem(R.drawable.ic_flame, "$streakDays", Color.rgb(235, 131, 36))
+  val xpItem = statItem(R.drawable.ic_gem, "$xpPoints", Color.rgb(0, 145, 176))
+  shellStreakLabel = streakItem.getChildAt(1) as TextView
+  shellXpLabel = xpItem.getChildAt(1) as TextView
+  topBar.addView(streakItem, statParams())
+  topBar.addView(xpItem, statParams())
   topBar.addView(statItem(R.drawable.ic_heart, "$hearts", Color.rgb(222, 118, 24)), statParams())
   frame.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 

@@ -253,7 +253,11 @@ fun mountTopicsScreen(
 	onOpenNotifications: () -> Unit,
 	onOpenSavedSummaries: () -> Unit,
 	onRefresh: () -> Unit,
-	onLogout: () -> Unit
+	onLogout: () -> Unit,
+	onProfileReady: (LinearLayout) -> Unit = {},
+	onProfileSelected: () -> Unit = {},
+	initialTab: Int = 0,
+	onTabChanged: (Int) -> Unit = {}
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -264,7 +268,7 @@ fun mountTopicsScreen(
 	lateinit var achievementsSection: LinearLayout
 	lateinit var profileSection: LinearLayout
 
-	fun switchTab(index: Int) {
+	fun applyTab(index: Int) {
 		routesSection.visibility = if (index == 0) View.VISIBLE else View.GONE
 		tutorSection.visibility = if (index == 1) View.VISIBLE else View.GONE
 		questsSection.visibility = if (index == 2) View.VISIBLE else View.GONE
@@ -272,11 +276,17 @@ fun mountTopicsScreen(
 		profileSection.visibility = if (index == 4) View.VISIBLE else View.GONE
 	}
 
+	fun switchTab(index: Int) {
+		applyTab(index)
+		onTabChanged(index)
+		if (index == 4) onProfileSelected()
+	}
+
 	scaffold.mountDuolingoShell(
-		streakDays = 3,
-		xpPoints = 120,
+		streakDays = 0,
+		xpPoints = 0,
 		hearts = 5,
-		activeTab = 0,
+		activeTab = initialTab,
 		hideTopBarTabs = setOf(2, 3, 4),
 		onTabSelected = { index -> switchTab(index) }
 	)
@@ -772,50 +782,40 @@ fun mountTopicsScreen(
 		addView(achievementsSection, LinearLayout.LayoutParams(-1, -2))
 
 		// -----------------------------------------------------------------
-		// TAB 4: PERFIL DEL ESTUDIANTE (Mateo Quispe)
+		// TAB 4: PERFIL DEL ESTUDIANTE (datos reales del panel; ver ProfileScreen.kt)
 		// -----------------------------------------------------------------
 		scaffold.into(profileSection) {
-			// Cada ilustración conserva su proporción y cada acción tiene foco independiente.
-			fun panel(image: Int, label: String, action: (() -> Unit)? = null) {
-				val view = ImageView(context).apply {
-					setImageResource(image)
-					adjustViewBounds = true
-					scaleType = ImageView.ScaleType.FIT_CENTER
-					contentDescription = label
-					if (action != null) {
-						minimumHeight = dp(48)
-						isFocusable = true
-						val ripple = android.util.TypedValue()
-						context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
-						if (ripple.resourceId != 0) foreground = context.getDrawable(ripple.resourceId)
-						setOnClickListener { action() }
-					}
+			val summaryHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+			addView(summaryHost, LinearLayout.LayoutParams(-1, -2))
+			onProfileReady(summaryHost)
+
+			// Skin equipada del evento inca: la tarjeta toma el crema de la ilustración para que no se vea el recuadro.
+			addView(object : FrameLayout(context) {
+				init {
+					background = RupiUi.rounded(Color.rgb(255, 250, 238), dp(20).toFloat(), dp(2), RupiUi.GOLD_STROKE)
+					clipToOutline = true
+					setPadding(dp(8), dp(8), dp(8), dp(8))
+					addView(ImageView(context).apply {
+						setImageResource(R.drawable.inca_skin)
+						contentDescription = "Skin equipada: Rupi Inca"
+						scaleType = ImageView.ScaleType.FIT_CENTER
+					}, LayoutParams(-1, -1))
+					updateSkin()
 				}
-				addView(view, LinearLayout.LayoutParams(-1, -2))
-			}
-			panel(R.drawable.profile_identity, "Mateo Quispe. Estudiante de tercero de primaria. I.E. 38001 Mariscal Sucre.")
-            addView(object : ImageView(context) {
-                init {
-                    setImageResource(R.drawable.inca_skin)
-                    contentDescription = "Skin equipada: Rupi Inca"
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    updateSkin()
-                }
-                private fun updateSkin() {
-                    visibility = if (IncaSkin.has(context, "equipped")) View.VISIBLE else View.GONE
-                }
-                override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-                    super.onWindowFocusChanged(hasWindowFocus)
-                    if (hasWindowFocus) updateSkin()
-                }
-            }, LinearLayout.LayoutParams(-1, dp(150)))
-			panel(R.drawable.profile_progress, "Mi progreso: 3 días de racha, 120 XP acumulados y 5 medallas.")
-			panel(R.drawable.profile_account, "Mi cuenta")
-			panel(R.drawable.profile_reminders, "Avisos y recordatorios de estudio", onOpenNotifications)
-			panel(R.drawable.profile_downloads, "Resúmenes descargados para estudiar sin internet", onOpenSavedSummaries)
-			panel(R.drawable.profile_logout, "Cerrar sesión escolar", onLogout)
+				private fun updateSkin() {
+					visibility = if (IncaSkin.has(context, "equipped")) View.VISIBLE else View.GONE
+				}
+				override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+					super.onWindowFocusChanged(hasWindowFocus)
+					if (hasWindowFocus) updateSkin()
+				}
+			}, LinearLayout.LayoutParams(-1, dp(170)).apply { bottomMargin = dp(6) })
+
+			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onLogout)
 		}
 		addView(profileSection, LinearLayout.LayoutParams(-1, -2))
+		// Al volver de una pantalla secundaria se conserva la pestaña donde estaba el estudiante.
+		applyTab(initialTab)
 	}
 	return routesContainer
 }

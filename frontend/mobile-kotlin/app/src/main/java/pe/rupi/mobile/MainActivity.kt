@@ -28,6 +28,7 @@ import pe.rupi.mobile.ui.screens.mountLoginScreen
 import pe.rupi.mobile.ui.screens.mountTopicsScreen
 import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
+import pe.rupi.mobile.ui.screens.renderProfileSummary
 import pe.rupi.mobile.ui.screens.renderDailyChallengeBody
 import pe.rupi.mobile.ui.screens.renderDailyGoalBody
 import pe.rupi.mobile.ui.screens.renderFlashcardsBody
@@ -71,6 +72,8 @@ class MainActivity : ComponentActivity() {
 
  private var mountedDestination: NavDestination? = null
  private var topicsRoutesContainer: LinearLayout? = null
+ private var topicsTab: Int = 0
+ private var profileSummaryHost: android.widget.LinearLayout? = null
  private var lastRenderedRoutesLoaded: Boolean = false
  private var lastRenderedRoutes: Any? = null
  private var lastRenderedRouteDetail: Any? = null
@@ -268,6 +271,15 @@ class MainActivity : ComponentActivity() {
          }
         )
        }
+      }
+     }
+    }
+
+    launch {
+     gamificationVm.profileState.collect { state ->
+      if (navigationVm.current is NavDestination.Topics) {
+       profileSummaryHost?.let { renderProfileSummary(scaffold, it, state) }
+       state.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
       }
      }
     }
@@ -539,8 +551,18 @@ class MainActivity : ComponentActivity() {
        },
        onError = { msg -> topicsVm.showError(msg) }
       )
-     }
+     },
+     onProfileReady = { host ->
+      profileSummaryHost = host
+      val profile = gamificationVm.profileState.value
+      renderProfileSummary(scaffold, host, profile)
+      profile.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
+     },
+     onProfileSelected = { gamificationVm.loadProfile(force = true) },
+     initialTab = topicsTab,
+     onTabChanged = { topicsTab = it }
     )
+    gamificationVm.loadProfile()
     val tState = topicsVm.uiState.value
     if (!tState.routesLoaded && !tState.isLoading) {
      topicsVm.loadRoutes()
@@ -771,6 +793,7 @@ class MainActivity : ComponentActivity() {
  }
 
  private fun clearAllFeatureViewModels() {
+  topicsTab = 0
   topicsVm.clear()
   routeLessonVm.clear()
   gamificationVm.clear()

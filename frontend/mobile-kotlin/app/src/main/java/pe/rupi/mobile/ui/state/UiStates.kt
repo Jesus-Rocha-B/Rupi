@@ -68,6 +68,12 @@ data class AchievementsUiState(
  val notice: NoticeMessage? = null
 )
 
+data class ProfileUiState(
+ val isLoading: Boolean = false,
+ val summary: ProfileSummary? = null,
+ val notice: NoticeMessage? = null
+)
+
 data class DailyGoalUiState(
  val isLoading: Boolean = false,
  val dashboard: DailyGoalDashboard? = null,

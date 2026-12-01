@@ -78,3 +78,17 @@ data class DailyChallenge(
 )
 
 data class DailyChallengeCompletion(val rupiMessage: String)
+
+/** Resumen del panel del estudiante (mismo `/student/dashboard/summary` que usa la web). */
+data class ProfileSummary(
+ val studentName: String,
+ val schoolName: String,
+ val gradeName: String,
+ val completedLessons: Int,
+ val pendingLessons: Int,
+ val enrolledLessons: Int,
+ val completionPercentage: Int,
+ val lessonsCompletedToday: Int,
+ val streakDays: Int,
+ val totalXp: Int
+)
