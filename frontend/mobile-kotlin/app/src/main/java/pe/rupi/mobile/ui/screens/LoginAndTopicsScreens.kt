@@ -362,63 +362,49 @@ fun mountTopicsScreen(
 				gravity = Gravity.CENTER_VERTICAL
 				setPadding(0, 0, 0, dp(12))
 			}
-			val chipEscuela = TextView(context)
-			val chipComunidad = TextView(context)
-
+			val filters = listOf("🏫  Escuela", "🏘️  Comunidad").mapIndexed { index, title ->
+				android.widget.Button(context).apply {
+					text = title
+					contentDescription = title.substringAfter("  ")
+					isAllCaps = false
+					typeface = RupiUi.fontExtraBold(context)
+					textSize = 16f
+					minHeight = dp(52)
+					minWidth = 0
+					stateListAnimator = null
+					backgroundTintList = null
+					setPadding(dp(6), dp(6), dp(6), dp(10))
+					filterLayout.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply {
+						if (index > 0) marginStart = dp(8)
+					})
+				}
+			}
 			fun updateFilterChips() {
-				chipEscuela.apply {
-					text = "Escuela"
-					typeface = if (selectedRouteFilter == 0) RupiUi.fontExtraBold(context) else RupiUi.fontBold(context)
-					textSize = 12.5f
-					setTextColor(if (selectedRouteFilter == 0) Color.WHITE else RupiUi.FOREST)
-					background = if (selectedRouteFilter == 0) {
-						RupiUi.rounded(RupiUi.FOREST, dp(16).toFloat(), dp(2), RupiUi.FOREST)
-					} else {
-						RupiUi.rounded(Color.WHITE, dp(16).toFloat(), dp(1), RupiUi.LINE)
+				filters.forEachIndexed { index, button ->
+					button.isSelected = selectedRouteFilter == index
+					val kind = when {
+						!button.isSelected -> RupiUi.Kind.QUIET
+						index == 0 -> RupiUi.Kind.LEAF
+						else -> RupiUi.Kind.TANGERINE
 					}
-					setPadding(dp(14), dp(8), dp(14), dp(8))
-				}
-				chipComunidad.apply {
-					text = "Comunidad"
-					typeface = if (selectedRouteFilter == 1) RupiUi.fontExtraBold(context) else RupiUi.fontBold(context)
-					textSize = 12.5f
-					setTextColor(if (selectedRouteFilter == 1) Color.WHITE else RupiUi.FOREST)
-					background = if (selectedRouteFilter == 1) {
-						RupiUi.rounded(RupiUi.FOREST, dp(16).toFloat(), dp(2), RupiUi.FOREST)
-					} else {
-						RupiUi.rounded(Color.WHITE, dp(16).toFloat(), dp(1), RupiUi.LINE)
-					}
-					setPadding(dp(14), dp(8), dp(14), dp(8))
+					button.background = RupiUi.tactile(context, kind)
+					button.setTextColor(kind.text)
 				}
 			}
-
-			chipEscuela.setOnClickListener {
-				if (selectedRouteFilter != 0) {
-					selectedRouteFilter = 0
-                    routesContainer.tag = null
-                    updateFilterChips()
-					val s = lastTopicsStateCache
-					val cb = lastOnOpenRouteCache
-					if (s != null && cb != null) {
-						renderTopicsRoutesList(scaffold, routesContainer, s, cb)
-					}
-				}
-			}
-			chipComunidad.setOnClickListener {
-				if (selectedRouteFilter != 1) {
-					selectedRouteFilter = 1
-                    routesContainer.tag = null
-                    updateFilterChips()
-					val s = lastTopicsStateCache
-					val cb = lastOnOpenRouteCache
-					if (s != null && cb != null) {
-						renderTopicsRoutesList(scaffold, routesContainer, s, cb)
+			filters.forEachIndexed { index, button ->
+				button.setOnClickListener {
+					if (selectedRouteFilter == index) return@setOnClickListener
+					selectedRouteFilter = index
+					routesContainer.tag = null
+					updateFilterChips()
+					val state = lastTopicsStateCache
+					val openRoute = lastOnOpenRouteCache
+					if (state != null && openRoute != null) {
+						renderTopicsRoutesList(scaffold, routesContainer, state, openRoute)
 					}
 				}
 			}
 			updateFilterChips()
-			filterLayout.addView(chipEscuela, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
-			filterLayout.addView(chipComunidad, LinearLayout.LayoutParams(-2, -2))
 			addView(filterLayout, LinearLayout.LayoutParams(-1, -2))
 
 			// Contenedor dinámico de rutas escolares

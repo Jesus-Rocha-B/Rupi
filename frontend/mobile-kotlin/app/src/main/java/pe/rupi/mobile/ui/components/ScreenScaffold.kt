@@ -96,13 +96,11 @@ class ScreenScaffold(
   return contentContainer
  }
 
- private var shellGradeLabel: TextView? = null
  private var shellStreakLabel: TextView? = null
  private var shellXpLabel: TextView? = null
 
- /** Actualiza grado, racha y XP de la barra superior con los datos reales del estudiante. */
- fun updateShellStats(gradeName: String?, streakDays: Int, xpPoints: Int) {
-  gradeName?.takeIf { it.isNotBlank() }?.let { shellGradeLabel?.text = it }
+ /** Actualiza racha y XP de la barra superior con los datos reales del estudiante. */
+ fun updateShellStats(streakDays: Int, xpPoints: Int) {
   shellStreakLabel?.text = "$streakDays"
   (shellStreakLabel?.parent as? View)?.contentDescription = "$streakDays días de racha"
   shellXpLabel?.text = "$xpPoints"
@@ -130,61 +128,49 @@ class ScreenScaffold(
    setPadding(dp(14), dp(8), dp(14), dp(8))
   }
 
-  // Bandera de Perú / Grado a la izquierda
-  val flagBadge = LinearLayout(activity).apply {
-   orientation = LinearLayout.HORIZONTAL
+  val brand = LinearLayout(activity).apply {
    gravity = Gravity.CENTER_VERTICAL
-   background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(18).toFloat(), dp(1), RupiUi.SOFT_LINE)
-   minimumHeight = dp(40)
-   setPadding(dp(8), dp(4), dp(10), dp(4))
-   addView(ImageView(activity).apply {
-    setImageResource(R.drawable.ic_flag_pe)
-    scaleType = ImageView.ScaleType.FIT_CENTER
-   }, LinearLayout.LayoutParams(dp(24), dp(18)))
-   shellGradeLabel = TextView(activity).apply {
-    text = "Primaria"
-    typeface = RupiUi.fontExtraBold(activity)
-    textSize = 12.5f
+   contentDescription = "Rupi"
+   addView(brandMedallion(), LinearLayout.LayoutParams(dp(37), dp(40)))
+   addView(TextView(activity).apply {
+    text = SpannableString("rupi.").apply {
+     setSpan(ForegroundColorSpan(RupiUi.ORANGE), 4, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    typeface = RupiUi.fontTitle(activity)
+    textSize = 21f
     setTextColor(RupiUi.FOREST)
-    setPadding(dp(6), 0, 0, 0)
-   }
-   addView(shellGradeLabel)
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+   }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5) })
   }
-  topBar.addView(flagBadge, LinearLayout.LayoutParams(0, -2, 1f))
+  topBar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
 
-  fun statItem(iconRes: Int, value: String, tintColor: Int): LinearLayout {
+  fun statItem(icon: Int, count: Int, unit: String, fill: Int, edge: Int, ink: Int): LinearLayout {
+   val value = if (count < 0) "–" else count.toString()
    return LinearLayout(activity).apply {
-    orientation = LinearLayout.HORIZONTAL
-    gravity = Gravity.CENTER_VERTICAL
-    background = RupiUi.rounded(Color.WHITE, dp(16).toFloat(), dp(1), RupiUi.LINE)
-    minimumHeight = dp(38)
-    setPadding(dp(7), dp(3), dp(7), dp(3))
-    contentDescription = "$value ${when (iconRes) {
-     R.drawable.ic_flame -> "días de racha"
-     R.drawable.ic_gem -> "puntos de experiencia"
-     else -> "vidas"
-    }}"
+    gravity = Gravity.CENTER
+    minimumHeight = dp(40)
+    setPadding(dp(8), dp(4), dp(9), dp(4))
+    background = RupiUi.rounded(fill, dp(14).toFloat(), dp(2), edge)
+    contentDescription = "$value $unit"
     addView(ImageView(activity).apply {
-     setImageResource(iconRes)
-     val d = drawable.mutate()
-     d.setTint(tintColor)
-     setImageDrawable(d)
-    }, LinearLayout.LayoutParams(dp(17), dp(17)))
+     setImageResource(icon)
+     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }, LinearLayout.LayoutParams(dp(24), dp(24)))
     addView(TextView(activity).apply {
      text = value
-     typeface = RupiUi.fontExtraBold(activity)
-     textSize = 13f
-     setTextColor(RupiUi.FOREST)
-     setPadding(dp(3), 0, 0, 0)
-    })
+     typeface = RupiUi.fontTitle(activity)
+     textSize = 16f
+     setTextColor(ink)
+     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
    }
   }
 
-  fun statParams() = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
-  // Un valor negativo significa "todavía sin dato real": se muestra un guion, nunca un cero falso.
-  fun shown(n: Int) = if (n < 0) "–" else "$n"
-  val streakItem = statItem(R.drawable.ic_flame, shown(streakDays), Color.rgb(235, 131, 36))
-  val xpItem = statItem(R.drawable.ic_gem, shown(xpPoints), Color.rgb(0, 145, 176))
+  fun statParams() = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(5) }
+  val streakItem = statItem(R.drawable.stat_flame, streakDays, "días de racha",
+   0xffffefda.toInt(), 0xffffbc74.toInt(), 0xff913d13.toInt())
+  val xpItem = statItem(R.drawable.stat_gem, xpPoints, "puntos de experiencia",
+   0xffe1f9fb.toInt(), 0xff85d8e0.toInt(), 0xff096071.toInt())
   shellStreakLabel = streakItem.getChildAt(1) as TextView
   shellXpLabel = xpItem.getChildAt(1) as TextView
   topBar.addView(streakItem, statParams())
@@ -503,14 +489,7 @@ class ScreenScaffold(
   NoticeTone.RETRY -> RupiUi.Tone.RETRY
  }
 
- /** Barra blanca superior con el avatar circular de Rupi, marca "Rupi." y título actual (.sidebar de App.css). */
- private fun header(title: String): LinearLayout {
-  val bar = LinearLayout(activity).apply {
-   orientation = LinearLayout.HORIZONTAL
-   gravity = Gravity.CENTER_VERTICAL
-   background = RupiUi.topbar(activity)
-  }
-
+ private fun brandMedallion(): FrameLayout {
   val borderInset = dp(2)
   val shadowBottom = dp(3)
   val logoFrame = FrameLayout(activity).apply {
@@ -530,7 +509,18 @@ class ScreenScaffold(
    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
   }
   logoFrame.addView(avatar, FrameLayout.LayoutParams(-1, -1))
-  bar.addView(logoFrame, LinearLayout.LayoutParams(dp(44), dp(47)))
+  return logoFrame
+ }
+
+ /** Barra blanca superior con el avatar circular de Rupi, marca "Rupi." y título actual (.sidebar de App.css). */
+ private fun header(title: String): LinearLayout {
+  val bar = LinearLayout(activity).apply {
+   orientation = LinearLayout.HORIZONTAL
+   gravity = Gravity.CENTER_VERTICAL
+   background = RupiUi.topbar(activity)
+  }
+
+  bar.addView(brandMedallion(), LinearLayout.LayoutParams(dp(44), dp(47)))
 
   val brandText = SpannableString("Rupi.").apply {
    setSpan(ForegroundColorSpan(RupiUi.ORANGE), 4, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

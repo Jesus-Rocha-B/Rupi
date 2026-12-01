@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
       state.summary?.let { StudentIdentity.update(it) }
       if (navigationVm.current is NavDestination.Topics) {
        profileSummaryHost?.let { renderProfileSummary(scaffold, it, state) }
-       state.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
+       state.summary?.let { scaffold.updateShellStats(it.streakDays, it.totalXp) }
        if (state.summary != null) {
         refreshStudentGreetings()
         if (gradeBefore != StudentIdentity.gradeName) renderTopicsRoutes()
@@ -613,7 +613,7 @@ class MainActivity : ComponentActivity() {
       profileSummaryHost = host
       val profile = gamificationVm.profileState.value
       renderProfileSummary(scaffold, host, profile)
-      profile.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
+      profile.summary?.let { scaffold.updateShellStats(it.streakDays, it.totalXp) }
      },
      onProfileSelected = {
       gamificationVm.loadProfile(force = true)
