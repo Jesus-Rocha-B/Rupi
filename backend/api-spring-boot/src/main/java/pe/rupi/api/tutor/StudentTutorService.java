@@ -185,6 +185,17 @@ public class StudentTutorService {
         }
     }
 
+    /** Mensaje de rechazo de la IA (texto fijo en español); se descarta si no es un texto corto y simple. */
+    static String rejectionDetail(String body) {
+        try {
+            if (body == null || body.length() > 2000) return null;
+            String detail = JSON.readTree(body).path("detail").asText("").trim();
+            return detail.isEmpty() || detail.length() > 200 ? null : detail;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private String askIa(Map<String, Object> body) {
         final String unavailable = "Rupi no puede responder ahora. Inténtalo de nuevo en un momento.";
         try {
@@ -192,6 +203,11 @@ public class StudentTutorService {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
             HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 400) {
+                // La validación de seguridad de la IA rechazó la pregunta: se le dice al niño que la reformule.
+                String detail = rejectionDetail(response.body());
+                if (detail != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, detail);
+            }
             if (response.statusCode() != 200 || response.body() == null || response.body().length() > 100_000) {
                 // El detalle de la IA (clave, cuota) queda en el log del servidor y no llega al niño.
                 log.warn("El servicio de IA del tutor respondió {}", response.statusCode());

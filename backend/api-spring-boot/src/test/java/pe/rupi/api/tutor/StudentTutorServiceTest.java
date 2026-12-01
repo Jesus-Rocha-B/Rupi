@@ -204,6 +204,17 @@ class StudentTutorServiceTest {
     }
 
     @Test
+    void siLaIaRechazaLaPreguntaElNinoRecibeElAvisoParaReformularla() {
+        iaStatus = 400;
+        iaBody = "{\"detail\":\"Ese texto contiene instrucciones que Rupi no puede seguir. Reformula tu consulta.\"}";
+        var ex = assertFails(HttpStatus.BAD_REQUEST, () -> service.chat(STUDENT, null, "Hola", List.of()));
+        assertEquals("Ese texto contiene instrucciones que Rupi no puede seguir. Reformula tu consulta.", ex.getReason());
+
+        iaBody = "no es json";
+        assertFails(HttpStatus.SERVICE_UNAVAILABLE, () -> service.chat(STUDENT, null, "Hola", List.of()));
+    }
+
+    @Test
     void siLaIaNoRespondeOEnviaUnaRespuestaVaciaEsUn503() {
         iaBody = "{\"reply\":\"   \"}";
         assertFails(HttpStatus.SERVICE_UNAVAILABLE, () -> service.chat(STUDENT, null, "Hola", List.of()));
