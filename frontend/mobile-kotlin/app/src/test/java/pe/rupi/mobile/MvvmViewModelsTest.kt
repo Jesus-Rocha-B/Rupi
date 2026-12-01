@@ -274,4 +274,22 @@ class MvvmViewModelsTest {
   assertTrue("Las tarjetas deben terminar de cargar", vm.flashcardsState.value.deck != null)
   assertFalse(vm.visualSummaryState.value.isLoading)
  }
+
+ @Test
+ fun `RouteLessonViewModel no deja el detalle de la ruta cargando si se abre una leccion mientras carga`() = runTest {
+  val remote = FakeRupiRemoteDataSource().apply { routeDetailDelayMs = 100 }
+  val authRepo = DefaultAuthRepository(remote, SessionClientHolder(), FakeSessionAlertsDataSource())
+  val vm = RouteLessonViewModel(DefaultLearningRepository(remote), authRepo)
+  val route = LearningRouteSummary("r-1", "Ruta")
+  val node = RouteNode("n-1", "Parada", 1, RouteNodeState.DISPONIBLE)
+
+  // El niño abre la ruta y, antes de que cargue su camino, toca una parada.
+  vm.loadRouteDetail(route, force = true)
+  vm.openLesson(route, node, force = true)
+  testScheduler.advanceUntilIdle()
+
+  assertFalse("El camino no debe quedarse cargando para siempre", vm.routeDetailState.value.isLoading)
+  assertTrue("El camino debe terminar de cargar", vm.routeDetailState.value.detail != null)
+  assertTrue("La lección debe cargar", vm.lessonState.value.lesson != null)
+ }
 }

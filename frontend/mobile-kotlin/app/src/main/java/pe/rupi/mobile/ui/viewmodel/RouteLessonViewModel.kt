@@ -21,7 +21,9 @@ class RouteLessonViewModel(
  private val authRepository: AuthRepository
 ) : ViewModel() {
 
- private var activeJob: Job? = null
+ // Un trabajo por pantalla: abrir una lección no debe cancelar la carga del camino y dejarlo "cargando".
+ private var routeDetailJob: Job? = null
+ private var lessonJob: Job? = null
 
  private val _routeDetailState = MutableStateFlow(RouteDetailUiState())
  val routeDetailState: StateFlow<RouteDetailUiState> = _routeDetailState.asStateFlow()
@@ -45,8 +47,8 @@ class RouteLessonViewModel(
    detail = if (current.route?.versionRouteId == route.versionRouteId) current.detail else null,
    notice = loadingNotice()
   )
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  routeDetailJob?.cancel()
+  routeDetailJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg ->
     _routeDetailState.value = _routeDetailState.value.copy(isLoading = false, notice = errorNotice(msg))
@@ -90,8 +92,8 @@ class RouteLessonViewModel(
    completionResult = completionResult,
    notice = loadingNotice()
   )
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  lessonJob?.cancel()
+  lessonJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg ->
     _lessonState.value = _lessonState.value.copy(isLoading = false, notice = errorNotice(msg))
@@ -126,8 +128,8 @@ class RouteLessonViewModel(
    return
   }
   _lessonState.value = current.copy(isLoading = true, notice = loadingNotice())
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  lessonJob?.cancel()
+  lessonJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg ->
     _lessonState.value = _lessonState.value.copy(isLoading = false, notice = errorNotice(msg))
@@ -153,8 +155,8 @@ class RouteLessonViewModel(
   val current = _lessonState.value
   if (current.isLoading) return
   _lessonState.value = current.copy(isLoading = true, notice = loadingNotice())
-  activeJob?.cancel()
-  activeJob = launchSessionAware(
+  lessonJob?.cancel()
+  lessonJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg ->
     _lessonState.value = _lessonState.value.copy(isLoading = false, notice = errorNotice(msg))
@@ -176,8 +178,10 @@ class RouteLessonViewModel(
  }
 
  fun clear() {
-  activeJob?.cancel()
-  activeJob = null
+  routeDetailJob?.cancel()
+  lessonJob?.cancel()
+  routeDetailJob = null
+  lessonJob = null
   _routeDetailState.value = RouteDetailUiState()
   _lessonState.value = LessonUiState()
  }

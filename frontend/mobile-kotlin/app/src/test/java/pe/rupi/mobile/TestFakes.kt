@@ -75,8 +75,11 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   joinCodeReceived = code
   return JoinRouteResult(LearningRouteSummary("r-joined", "Ruta $code"), "¡Listo!")
  }
- override suspend fun getRouteDetail(routeId: String): RouteDetail =
-  RouteDetail(LearningRouteSummary(routeId, "Ruta"), emptyList(), emptyList())
+ var routeDetailDelayMs: Long = 0
+ override suspend fun getRouteDetail(routeId: String): RouteDetail {
+  if (routeDetailDelayMs > 0) kotlinx.coroutines.delay(routeDetailDelayMs)
+  return RouteDetail(LearningRouteSummary(routeId, "Ruta"), emptyList(), emptyList())
+ }
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail =
   startLessonHandler(routeId, nodeId)
  override suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback =
