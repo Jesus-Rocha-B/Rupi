@@ -36,6 +36,16 @@ public class ChatQuizProvider implements QuizProvider {
   try {var uri=URI.create(endpoint);return "https".equals(uri.getScheme())&&uri.getHost()!=null&&uri.getUserInfo()==null&&uri.getQuery()==null&&uri.getFragment()==null;}
   catch(IllegalArgumentException e){return false;}
  }
+ /** Algunos modelos envuelven el JSON en una cerca de codigo markdown aunque se pida JSON puro. */
+ static String stripCodeFence(String text) {
+  if(text==null) return "";
+  String value=text.strip();
+  if(!value.startsWith("```")) return value;
+  int firstLine=value.indexOf('\n');
+  if(firstLine<0) return value;
+  String body=value.substring(firstLine+1).strip();
+  return body.endsWith("```")?body.substring(0,body.length()-3).strip():body;
+ }
  public String provider(){return provider;}
  public String model(){return model;}
  public String requestJson(String instructions,Object data) throws Exception {
@@ -55,6 +65,7 @@ public class ChatQuizProvider implements QuizProvider {
   var root=QuizValidation.JSON.readTree(response.body());
   if(!"stop".equals(root.path("choices").path(0).path("finish_reason").asText())) throw new IOException("Respuesta incompleta");
   String content=root.path("choices").path(0).path("message").path("content").asText();
+  content=stripCodeFence(content);
   if(content.isBlank()||content.length()>30000) throw new IOException("Respuesta no valida");
   moderation.requireAllowed(content,Map.of("origen","SPRING","recurso","RECURSO_JSON","proveedor",provider,"modelo",model,"duracionMs",(System.nanoTime()-started)/1_000_000));
   return content;

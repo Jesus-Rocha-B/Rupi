@@ -16,6 +16,13 @@ class ChatQuizProviderTest {
  LearningContext context=new LearningContext(3,"MAT","Sumas","Hay cuatro puestos junto a la fuente y tres junto a los arcos. En total hay siete puestos.");
  Draft draft(){return new QuizValidationTest().valid();}
  ChatQuizProvider provider(HttpClient client){return new ChatQuizProvider("https://example.test/v1/chat/completions","test-fixture-not-real","TEST_ONLY","fixture",mock(ModerationClient.class)){@Override HttpClient client(){return client;}};}
+ @Test void jsonWrappedInMarkdownFenceIsUnwrapped() {
+  assertEquals("{\"questions\":[]}",ChatQuizProvider.stripCodeFence("```json\n{\"questions\":[]}\n```"));
+  assertEquals("{\"ok\":true}",ChatQuizProvider.stripCodeFence("```\n{\"ok\":true}"));
+  assertEquals("{\"ok\":true}",ChatQuizProvider.stripCodeFence("  {\"ok\":true}  "));
+  assertEquals("",ChatQuizProvider.stripCodeFence(null));
+ }
+
  @Test void unsafeInputNeverReachesProvider() {
   var client=mock(HttpClient.class);
   var moderation=mock(ModerationClient.class);
