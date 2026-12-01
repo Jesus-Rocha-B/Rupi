@@ -600,7 +600,6 @@ class MainActivity : ComponentActivity() {
       studyResourcesVm.loadSavedSummaries()
       navigationVm.navigateTo(NavDestination.SavedSummaries)
      },
-     onRefresh = { topicsVm.loadRoutes(force = true) },
      onLogout = {
       authVm.logout(
        onLoggedOut = {

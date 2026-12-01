@@ -302,6 +302,11 @@ fun renderRouteDetailBody(
   unitBanner.addView(progressCopy)
   addView(unitBanner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
+  val nextStop = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
+      .firstOrNull { it.state != RouteNodeState.COMPLETADO && it.state != RouteNodeState.BLOQUEADO }
+  if (nextStop != null) {
+   button("Empezar parada ${nextStop.sequence}", kind = RupiUi.Kind.LEAF) { onOpenNode(route, nextStop) }
+  }
   // Sendero continuo y nodos en fondo paisajístico andino (RoadmapTrailLayout)
   val trailLayout = RoadmapTrailLayout(context)
 

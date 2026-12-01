@@ -244,7 +244,6 @@ fun mountTopicsScreen(
 	onJoinByCode: (String) -> Unit,
 	onOpenNotifications: () -> Unit,
 	onOpenSavedSummaries: () -> Unit,
-	onRefresh: () -> Unit,
 	onLogout: () -> Unit,
 	onProfileReady: (LinearLayout) -> Unit = {},
 	onProfileSelected: () -> Unit = {},
@@ -369,7 +368,7 @@ fun mountTopicsScreen(
 
 			fun updateFilterChips() {
 				chipEscuela.apply {
-					text = "Rutas RUPI · Escuela"
+					text = "Escuela"
 					typeface = if (selectedRouteFilter == 0) RupiUi.fontExtraBold(context) else RupiUi.fontBold(context)
 					textSize = 12.5f
 					setTextColor(if (selectedRouteFilter == 0) Color.WHITE else RupiUi.FOREST)
@@ -381,7 +380,7 @@ fun mountTopicsScreen(
 					setPadding(dp(14), dp(8), dp(14), dp(8))
 				}
 				chipComunidad.apply {
-					text = "Rutas de la Comunidad"
+					text = "Comunidad"
 					typeface = if (selectedRouteFilter == 1) RupiUi.fontExtraBold(context) else RupiUi.fontBold(context)
 					textSize = 12.5f
 					setTextColor(if (selectedRouteFilter == 1) Color.WHITE else RupiUi.FOREST)
@@ -397,7 +396,8 @@ fun mountTopicsScreen(
 			chipEscuela.setOnClickListener {
 				if (selectedRouteFilter != 0) {
 					selectedRouteFilter = 0
-					updateFilterChips()
+                    routesContainer.tag = null
+                    updateFilterChips()
 					val s = lastTopicsStateCache
 					val cb = lastOnOpenRouteCache
 					if (s != null && cb != null) {
@@ -408,7 +408,8 @@ fun mountTopicsScreen(
 			chipComunidad.setOnClickListener {
 				if (selectedRouteFilter != 1) {
 					selectedRouteFilter = 1
-					updateFilterChips()
+                    routesContainer.tag = null
+                    updateFilterChips()
 					val s = lastTopicsStateCache
 					val cb = lastOnOpenRouteCache
 					if (s != null && cb != null) {
@@ -425,7 +426,6 @@ fun mountTopicsScreen(
 			routesContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(routesContainer, LinearLayout.LayoutParams(-1, -2))
 
-			button("Actualizar camino escolar", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_star) { onRefresh() }
 		}
 		addView(routesSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -463,6 +463,8 @@ fun mountTopicsScreen(
 			onQuestsReady(liveHost)
 			val eventCard = android.view.LayoutInflater.from(context)
                 .inflate(R.layout.inca_event_banner, questsSection, false)
+            eventCard.findViewById<TextView>(R.id.inca_event_title).typeface = RupiUi.fontTitle(context)
+            eventCard.findViewById<TextView>(R.id.inca_event_description).typeface = RupiUi.fontBold(context)
             eventCard.setOnClickListener {
                 context.startActivity(android.content.Intent(context, IncaEventActivity::class.java))
             }
@@ -573,6 +575,8 @@ fun mountTopicsScreen(
 	return routesContainer
 }
 
+private data class CaminoPage(val subject: String, val index: Int)
+
 fun renderTopicsRoutesList(
 	scaffold: ScreenScaffold,
 	routesContainer: LinearLayout,
@@ -626,6 +630,13 @@ fun renderTopicsRoutesList(
 				setOnClickListener { onOpenRoute(route) }
 			}
 
+            val art = routeIllustration(route.title, route.areaName)
+            cardLayout.addView(ImageView(context).apply {
+                setImageResource(art)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = RupiUi.rounded(RupiUi.PAPER, dp(12).toFloat())
+                clipToOutline = true
+            }, LinearLayout.LayoutParams(-1, dp(118)).apply { bottomMargin = dp(6) })
 			// Fila superior: Chip de Area tematica + Chip de Grado
 			val chipsRow = LinearLayout(context).apply {
 				orientation = LinearLayout.HORIZONTAL
@@ -717,14 +728,83 @@ fun renderTopicsRoutesList(
 			addView(cardLayout, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 		}
 
-		if (myGradeRoutes.isNotEmpty()) {
-			section(StudentIdentity.gradeName?.let { "Mis Rutas de Aula · $it" } ?: "Mis Rutas de Aula")
-			myGradeRoutes.forEach { route -> renderRouteCard(route, isPriority = true) }
-		}
-
-		if (otherRoutes.isNotEmpty()) {
-			section(if (myGradeRoutes.isNotEmpty()) "Otras Rutas y Exploración" else "Rutas Escolares")
-			otherRoutes.forEach { route -> renderRouteCard(route, isPriority = false) }
-		}
+        val ordered = myGradeRoutes + otherRoutes
+        val groups = ordered.groupBy { it.areaName.ifBlank { "Otras rutas" } }
+        val selection = routesContainer.tag as? CaminoPage
+        fun navigate(page: CaminoPage?) {
+            routesContainer.tag = page
+            renderTopicsRoutesList(scaffold, routesContainer, state, onOpenRoute)
+            var ancestor = routesContainer.parent
+            while (ancestor is View && ancestor !is android.widget.ScrollView) ancestor = ancestor.parent
+            (ancestor as? android.widget.ScrollView)?.scrollTo(0, 0)
+        }
+        val matches = groups[selection?.subject]
+        if (selection == null || matches == null) {
+            routesContainer.tag = null
+            val featured = ordered.firstOrNull { it.completedNodes > 0 && !it.isCompleted } ?: ordered.first()
+            renderRouteCard(featured, true)
+            section("Explora por materia")
+            val config = context.resources.configuration
+            val columns = if (config.screenWidthDp >= 360 && config.fontScale <= 1.15f) 2 else 1
+            groups.keys.chunked(columns).forEach { subjects ->
+                val row = LinearLayout(context)
+                subjects.forEach { subject ->
+                    val art = when {
+                        subject.contains("comunic", true) -> R.drawable.materia_libro
+                        subject.contains("matem", true) -> R.drawable.materia_abaco
+                        subject.contains("arte", true) -> R.drawable.materia_paleta
+                        subject.contains("ciencia", true) -> R.drawable.materia_microscopio
+                        subject.contains("relig", true) -> R.drawable.materia_vela
+                        else -> R.drawable.materia_brujula
+                    }
+                    val tile = LinearLayout(context).apply {
+                        orientation = if (columns == 2 && subjects.size == 2) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER
+                        minimumHeight = dp(64)
+                        setPadding(dp(8), dp(6), dp(8), dp(6))
+                        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33ffffff),
+                            RupiUi.rounded(0xffffc487.toInt(), dp(16).toFloat(), dp(2), 0xffdf8d38.toInt()), null)
+                        contentDescription = subject
+                        isFocusable = true
+                        setOnClickListener { navigate(CaminoPage(subject, 0)) }
+                    }
+                    tile.addView(ImageView(context).apply {
+                        setImageResource(art)
+                        background = RupiUi.rounded(0xffffe3bb.toInt(), dp(12).toFloat())
+                        clipToOutline = true
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, dp(48), dp(48))
+                    tile.addView(TextView(context).apply {
+                        text = subject; textSize = 16f; gravity = Gravity.CENTER
+                        setPadding(dp(5), dp(2), dp(5), dp(2))
+                        typeface = RupiUi.fontExtraBold(context); setTextColor(RupiUi.FOREST)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    })
+                    row.addView(tile, LinearLayout.LayoutParams(0,-1,1f).apply { setMargins(dp(3),0,dp(3),0) })
+                }
+                addView(row, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
+            }
+        } else {
+            button("‹   Camino", kind = RupiUi.Kind.QUIET) { navigate(null) }
+            section(selection.subject)
+            val last = (matches.size - 1) / 2
+            val page = selection.index.coerceIn(0, last)
+            matches.drop(page * 2).take(2).forEach { renderRouteCard(it, isMyGrade(it)) }
+            if (last > 0) {
+                val pager = LinearLayout(context).apply { gravity = Gravity.CENTER }
+                fun arrow(label: String, target: Int) {
+                    pager.addView(android.widget.Button(context).apply {
+                        text = label
+                        contentDescription = if (target < page) "Página anterior" else "Página siguiente"
+                        isEnabled = target in 0..last
+                        setOnClickListener { navigate(selection.copy(index = target)) }
+                    })
+                }
+                arrow("‹", page - 1)
+                pager.addView(TextView(context).apply { text = "${page + 1} de ${last + 1}"; setTextColor(RupiUi.FOREST) })
+                arrow("›", page + 1)
+                addView(pager)
+            }
+        }
 	}
 }

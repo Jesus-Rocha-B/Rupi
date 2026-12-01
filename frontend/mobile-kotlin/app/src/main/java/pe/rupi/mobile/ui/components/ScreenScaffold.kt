@@ -222,20 +222,20 @@ class ScreenScaffold(
    elevation = dp(8).toFloat()
   }
 
-  val tabThemes = IntArray(5) { RupiUi.LEAF }
+  fun tabSurface(active: Boolean) = RupiUi.rounded(
+   if (active) 0xffe4f5db.toInt() else Color.TRANSPARENT, dp(15).toFloat(),
+   if (active) dp(2) else 0, RupiUi.LEAF)
 
   val tabButtons = mutableListOf<LinearLayout>()
 
   fun navTab(iconRes: Int, label: String, index: Int, isSelected: Boolean): LinearLayout {
-   val themeColor = tabThemes[index % tabThemes.size]
    val tabBox = LinearLayout(activity).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER
     isClickable = true
     isFocusable = true
     minimumHeight = dp(58)
-    background = if (isSelected) RupiUi.tactile(activity, RupiUi.Kind.LEAF, radiusDp = 15)
-     else RupiUi.rounded(Color.WHITE, dp(15).toFloat(), dp(1), RupiUi.SOFT_LINE)
+    background = tabSurface(isSelected)
     setPadding(dp(3), dp(5), dp(3), dp(5))
     contentDescription = if (isSelected) "$label, seleccionado" else label
     this.isSelected = isSelected
@@ -243,30 +243,23 @@ class ScreenScaffold(
 
    val iconView = ImageView(activity).apply {
     setImageResource(iconRes)
-    val d = drawable.mutate()
-    d.setTint(if (isSelected) Color.WHITE else RupiUi.FOREST)
-    setImageDrawable(d)
+    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     if (isSelected) {
      scaleX = 1.1f
      scaleY = 1.1f
     }
    }
-   tabBox.addView(iconView, LinearLayout.LayoutParams(dp(22), dp(22)))
+   tabBox.addView(iconView, LinearLayout.LayoutParams(dp(30), dp(30)))
 
    val textView = TextView(activity).apply {
     text = label
     typeface = if (isSelected) RupiUi.fontExtraBold(activity) else RupiUi.fontBody(activity)
-    textSize = 9.5f
-    setTextColor(if (isSelected) Color.WHITE else RupiUi.MUTED)
+    textSize = 10.5f
+    setTextColor(if (isSelected) RupiUi.FOREST else RupiUi.MUTED)
     gravity = Gravity.CENTER
     setPadding(0, dp(3), 0, 0)
    }
    tabBox.addView(textView)
-
-   val dotIndicator = View(activity).apply {
-    background = RupiUi.rounded(if (isSelected) themeColor else Color.TRANSPARENT, dp(2).toFloat(), 0, 0)
-   }
-   tabBox.addView(dotIndicator, LinearLayout.LayoutParams(dp(16), dp(3)).apply { topMargin = dp(2) })
 
    tabBox.setOnClickListener {
     selectedTab = index
@@ -279,22 +272,15 @@ class ScreenScaffold(
 
     tabButtons.forEachIndexed { i, box ->
      val active = (i == index)
-     val color = tabThemes[i % tabThemes.size]
      val iv = box.getChildAt(0) as? ImageView
      val tv = box.getChildAt(1) as? TextView
-     val dot = box.getChildAt(2)
-
-     val tint = if (active) Color.WHITE else RupiUi.FOREST
-     iv?.drawable?.mutate()?.setTint(tint)
      iv?.scaleX = if (active) 1.1f else 1.0f
      iv?.scaleY = if (active) 1.1f else 1.0f
      tv?.typeface = if (active) RupiUi.fontExtraBold(activity) else RupiUi.fontBody(activity)
-     tv?.setTextColor(tint)
-     box.background = if (active) RupiUi.tactile(activity, RupiUi.Kind.LEAF, radiusDp = 15)
-      else RupiUi.rounded(Color.WHITE, dp(15).toFloat(), dp(1), RupiUi.SOFT_LINE)
+     tv?.setTextColor(if (active) RupiUi.FOREST else RupiUi.MUTED)
+     box.background = tabSurface(active)
      box.isSelected = active
      box.contentDescription = if (active) "${tv?.text}, seleccionado" else tv?.text?.toString()
-     dot?.background = RupiUi.rounded(if (active) color else Color.TRANSPARENT, dp(2).toFloat(), 0, 0)
     }
    }
    return tabBox
@@ -305,11 +291,11 @@ class ScreenScaffold(
   }
 
   val tabs = listOf(
-   Triple(R.drawable.ic_home, "Camino", 0),
-   Triple(R.drawable.ic_message_circle, "Tutor IA", 1),
-   Triple(R.drawable.ic_chest, "Misiones", 2),
-   Triple(R.drawable.ic_award, "Logros", 3),
-   Triple(R.drawable.ic_user, "Perfil", 4)
+   Triple(R.drawable.nav_camino, "Camino", 0),
+   Triple(R.drawable.nav_tutor, "Tutor IA", 1),
+   Triple(R.drawable.nav_misiones, "Misiones", 2),
+   Triple(R.drawable.nav_logros, "Logros", 3),
+   Triple(R.drawable.nav_perfil, "Perfil", 4)
   )
 
   tabs.forEach { (icon, title, idx) ->

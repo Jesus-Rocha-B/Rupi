@@ -216,6 +216,15 @@ class IncaEventActivity : Activity() {
             syncMusic()
             return
         }
+        if (page == Page.RESULT && score >= 8) {
+            showIncaPrize(score, revealPrize, IncaSkin.has(this, "equipped"), onEquip = {
+                IncaSkin.mark(this, "equipped")
+                draw()
+            }, onMissions = ::finish)
+            revealPrize = false
+            syncMusic()
+            return
+        }
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -243,7 +252,7 @@ class IncaEventActivity : Activity() {
         column.addView(back, -1, dp(48))
         line(when (page) {
             Page.INTRO -> "Retos diarios"
-            Page.RESULT -> if (score >= 8) "¡Skin desbloqueada!" else "¡Buen intento!"
+            Page.RESULT -> "¡Buen intento!"
             else -> "Gran evento inca"
         }, 29f, true)
         art(R.drawable.inca_divider, 36, "Sol inca")
@@ -252,16 +261,10 @@ class IncaEventActivity : Activity() {
             Page.VIDEO -> Unit // Rendered with its own player layout.
             Page.QUIZ -> Unit
             Page.RESULT -> {
-                if (score >= 8) {
-                    column.addIncaPrize(score, revealPrize)
-                    revealPrize = false
-                    equipButton()
-                } else {
-                    line("$score de 10 aciertos", 24f, true)
-                    line("Necesitas 8 aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
-                    button("Volver a ver el video", cream) { openVideo() }
-                    button("Intentar otra vez", orange) { startQuiz() }
-                }
+                line("$score de 10 aciertos", 24f, true)
+                line("Necesitas 8 aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
+                button("Volver a ver el video", cream) { openVideo() }
+                button("Intentar otra vez", orange) { startQuiz() }
                 button("Volver a misiones", cream) { finish() }
             }
         }
@@ -338,13 +341,6 @@ class IncaEventActivity : Activity() {
     }
     private fun startQuiz() {
         page = Page.QUIZ; index = 0; score = 0; choice = -1; graded = false; draw()
-    }
-    private fun equipButton() {
-        val equipped = IncaSkin.has(this, "equipped")
-        button(if (equipped) "✓   Skin equipada" else "Equipar skin", green) {
-            IncaSkin.mark(this, "equipped")
-            finish()
-        }
     }
     private val timer = android.os.Handler(android.os.Looper.getMainLooper())
     private val advance = Runnable { if (foreground && page == Page.QUIZ && graded) nextQuestion() }

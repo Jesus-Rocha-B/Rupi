@@ -69,7 +69,6 @@ internal fun Activity.showIncaLanding(
         background = surface(mint, Color.rgb(86, 179, 82))
         setOnClickListener { finish() }
     }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
-    row(label("Reto diario", 15f), 5)
     row(label("El reto de los incas", 31f, true), 4)
     row(ImageView(ctx).apply {
         setImageResource(R.drawable.inca_chasquis)
@@ -135,15 +134,4 @@ internal fun Activity.showIncaLanding(
         prize.setOnClickListener { onEquip() }
     }
     row(prize, 10)
-    page.addView(Button(ctx).apply {
-        text = "▶   Ver video"
-        isAllCaps = false
-        textSize = 22f
-        minHeight = dp(54)
-        typeface = RupiUi.fontExtraBold(ctx)
-        setTextColor(forest)
-        backgroundTintList = null
-        background = surface(mint, Color.rgb(86, 179, 82))
-        setOnClickListener { onVideo() }
-    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 }

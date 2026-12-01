@@ -11,9 +11,9 @@
         android:paddingStart="5dp" android:paddingEnd="9dp" android:paddingVertical="10dp"
         android:orientation="vertical" android:duplicateParentState="true" android:importantForAccessibility="noHideDescendants">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="El reto de los incas" android:textSize="19sp" android:textStyle="bold" android:textColor="#123E2B"/>
+            android:id="@+id/inca_event_title" android:text="El reto de los incas" android:textSize="20sp" android:textColor="#123E2B"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="¡Supera el desafío y gana grandes recompensas!" android:textSize="13sp" android:textColor="#302817"/>
+            android:id="@+id/inca_event_description" android:text="¡Supera el desafío y gana grandes recompensas!" android:textSize="14sp" android:textColor="#193E2D"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp"
             android:paddingHorizontal="8dp" android:paddingVertical="2dp" android:background="@drawable/inca_event_tag"
             android:text="★  Evento especial" android:textSize="12sp" android:textStyle="bold" android:textColor="#77500E"/>
