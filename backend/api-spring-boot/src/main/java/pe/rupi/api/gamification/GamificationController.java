@@ -42,6 +42,35 @@ public class GamificationController {
         );
     }
 
+    /** Insignia del catálogo con su estado para el estudiante; web y móvil leen la misma lista. */
+    public record CatalogBadgeDto(String code, String name, String description, String icon, boolean earned) {}
+
+    /**
+     * Catálogo completo de insignias activas, con las ganadas primero. Es de solo lectura: las
+     * insignias solo se otorgan al completar paradas y rutas.
+     */
+    @GetMapping("/catalog")
+    public List<CatalogBadgeDto> catalog(Principal principal) {
+        UUID studentId = studentIdFrom(principal);
+        String sql = """
+                SELECT i.codigo, i.nombre, i.descripcion, (u.insignia_id IS NOT NULL) AS ganada
+                FROM gamificacion_insignia i
+                LEFT JOIN gamificacion_insignia_usuario u
+                  ON u.insignia_id = i.id AND u.usuario_id = :userId
+                WHERE i.activa = TRUE
+                ORDER BY ganada DESC, u.obtenida_en DESC, i.nombre
+                """;
+        return jdbc.query(sql, new MapSqlParameterSource("userId", studentId.toString()),
+                (rs, rowNum) -> new CatalogBadgeDto(
+                        rs.getString("codigo"),
+                        rs.getString("nombre"),
+                        rs.getString("descripcion"),
+                        "medal",
+                        rs.getBoolean("ganada")
+                )
+        );
+    }
+
     private static UUID studentIdFrom(Principal principal) {
         if (principal == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
