@@ -51,6 +51,7 @@ const MODERATION_TABS: { id: ModerationTab; label: string; icon: typeof Users; p
   { id: 'rules', label: 'Reglas de lenguaje', icon: ShieldCheck },
   { id: 'tests', label: 'Pruebas de respuestas', icon: FlaskConical },
   { id: 'prompts', label: 'Seguridad de instrucciones', icon: ShieldAlert },
+  { id: 'bullying', label: 'Filtro anti-acoso', icon: ShieldAlert },
   { id: 'history', label: 'Historial de cambios', icon: History },
   { id: 'interactions', label: 'Historial IA', icon: MessageSquare, permission: 'interacciones.ver' },
 ]

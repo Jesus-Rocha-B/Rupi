@@ -952,3 +952,43 @@ export const saveMaterial = (id: string | null, data: MaterialInput) => request<
 export const deleteMaterial = (id: string) => request<void>(`curriculo/materiales/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const listMaterialCategories = (signal?: AbortSignal) => request<CategoriaMaterial[]>('curriculo/categorias-material', { signal })
 export const createMaterialCategory = (nombre: string) => post<CategoriaMaterial>('curriculo/categorias-material', { nombre })
+
+// HU-56 · Filtro anti-acoso escolar y alertas a tutoría
+export interface BullyingTerm {
+  id: string
+  termino: string
+  categoria: 'INSULTO' | 'EXCLUSION' | 'AMENAZA' | 'MODISMO'
+  severidad: 'MEDIA' | 'ALTA'
+  activo: boolean
+  creado_en: string
+}
+export interface BullyingCheckResult {
+  permitida: boolean
+  bloqueado: boolean
+  detectados: { termino: string; categoria: string; severidad: string }[]
+  alertaId?: string
+  alertaTutoria: boolean
+  reincidencias: number
+  mensajeAlternativo: string | null
+}
+export interface BullyingAlert {
+  id: string
+  usuario_id: string | null
+  nombre_usuario: string | null
+  canal: string
+  mensaje_bloqueado: string
+  terminos_detectados: { termino: string; categoria: string; severidad: string }[]
+  reincidencias: number
+  estado: 'PENDIENTE' | 'ATENDIDA'
+  atendida_en: string | null
+  creado_en: string
+}
+export const fetchBullyingTerms = (signal?: AbortSignal) => request<{ terminos: BullyingTerm[] }>('moderacion/acoso/terminos', { signal })
+export const createBullyingTerm = (termino: string, categoria: BullyingTerm['categoria'], severidad: BullyingTerm['severidad']) =>
+  post<{ terminos: BullyingTerm[] }>('moderacion/acoso/terminos', { termino, categoria, severidad })
+export const deleteBullyingTerm = (id: string) =>
+  request<{ terminos: BullyingTerm[] }>(`moderacion/acoso/terminos/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const verifyBullyingMessage = (texto: string, canal = 'PRUEBA') =>
+  post<BullyingCheckResult>('moderacion/acoso/verificar', { texto, canal })
+export const fetchBullyingAlerts = (signal?: AbortSignal) => request<{ alertas: BullyingAlert[] }>('moderacion/acoso/alertas', { signal })
+export const attendBullyingAlert = (id: string) => post<{ alertas: BullyingAlert[] }>(`moderacion/acoso/alertas/${encodeURIComponent(id)}/atender`)
