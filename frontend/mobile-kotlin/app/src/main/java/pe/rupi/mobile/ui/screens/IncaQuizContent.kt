@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 internal fun Activity.showIncaQuestion(
     number: Int, total: Int, prompt: String, options: List<QuizOption>, correct: Int,
-    recap: String, selected: Int, graded: Boolean, muted: Boolean,
+    recap: String, selected: Int, graded: Boolean, muted: Boolean, celebrate: Boolean,
     onMute: () -> Boolean, onSelect: (Int) -> Unit, onCheck: () -> Unit
 ) {
     fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
@@ -124,11 +124,14 @@ internal fun Activity.showIncaQuestion(
                 isFocusable = true
                 if (!graded) setOnClickListener { current = i; onSelect(i); refresh() }
             }
-            card.addView(ImageView(this).apply {
+            val picture = FrameLayout(this)
+            picture.addView(ImageView(this).apply {
                 setImageResource(option.illustration)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, -1, dp(imageHeight))
+            }, -1, -1)
+            if (celebrate && i == correct) picture.celebrateAnswer()
+            card.addView(picture, -1, dp(imageHeight))
             card.addView(label(option.label, 16).apply {
                 setPadding(dp(3), dp(3), dp(3), 0)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

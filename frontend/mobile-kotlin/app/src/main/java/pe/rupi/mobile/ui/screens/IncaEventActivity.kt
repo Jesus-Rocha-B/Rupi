@@ -133,6 +133,7 @@ class IncaEventActivity : Activity() {
     private var score = 0
     private var choice = -1
     private var graded = false
+    private var revealPrize = false
     private var muted = false
     private var watched = false
     private var externalVideoOpened = false
@@ -251,15 +252,12 @@ class IncaEventActivity : Activity() {
             Page.VIDEO -> Unit // Rendered with its own player layout.
             Page.QUIZ -> Unit
             Page.RESULT -> {
-                line("$score de 10 aciertos", 24f, true)
                 if (score >= 8) {
-                    val skin = art(R.drawable.inca_skin, 290, "Rupi Inca con su báculo de oro")
-                    skin.scaleX = .65f; skin.scaleY = .65f; skin.alpha = 0f
-                    skin.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(750)
-                        .setInterpolator(android.view.animation.OvershootInterpolator()).start()
-                    line("Rupi Inca", 27f, true)
+                    column.addIncaPrize(score, revealPrize)
+                    revealPrize = false
                     equipButton()
                 } else {
+                    line("$score de 10 aciertos", 24f, true)
                     line("Necesitas 8 aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
                     button("Volver a ver el video", cream) { openVideo() }
                     button("Intentar otra vez", orange) { startQuiz() }
@@ -355,6 +353,7 @@ class IncaEventActivity : Activity() {
         if (page != Page.QUIZ || !graded) return
         timer.removeCallbacks(advance)
         if (index == questions.lastIndex) {
+            revealPrize = score >= 8
             page = Page.RESULT
             if (score >= 8) IncaSkin.mark(this, "won")
         } else {
@@ -372,10 +371,10 @@ class IncaEventActivity : Activity() {
         }
     }
 
-    private fun quiz() {
+    private fun quiz(celebrate: Boolean = false) {
         val q = questions[index]
         showIncaQuestion(index + 1, questions.size, q.prompt, q.options, q.answer, q.recap,
-            choice, graded, muted,
+            choice, graded, muted, celebrate,
             onMute = { muted = !muted; syncMusic(); muted },
             onSelect = { choice = it },
             onCheck = {
@@ -384,7 +383,7 @@ class IncaEventActivity : Activity() {
                 } else if (choice in q.options.indices) {
                     graded = true
                     if (choice == q.answer) score++
-                    quiz()
+                    quiz(celebrate = choice == q.answer)
                     scheduleAdvance()
                 }
             })
