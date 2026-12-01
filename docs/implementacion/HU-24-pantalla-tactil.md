@@ -13,6 +13,7 @@ Los recursos de repaso de la lección (cuestionarios, tarjetas, resúmenes y ref
 Android usa controles nativos, botones y respuestas multilínea, ancho del contenedor limitado a la pantalla, objetivos de 48 dp y márgenes para las barras del sistema. La identidad verde y los materiales escolares se mantienen.
 
 ## Validación
+- Revalidación web local en Chrome sin extensiones (1 de diciembre de 2026): inicio de sesión de estudiante y apertura del repaso real. Medidos 320, 375, 768 y 1024 px, horizontal 568 × 320 y fuente raíz al 200 % en 320 y 568 px. Los cinco controles visibles del repaso abierto miden al menos 48 × 48 px y no hay desbordamiento horizontal. Se corrigió un desbordamiento de 117 px en la barra superior a 768 px y se aumentaron las flechas de tarjetas de 44 a 48 px. La generación de tarjetas y resúmenes con IA real sigue requiriendo contenido publicado y proveedor configurado; esta revalidación no los sustituye.
 - Componentes React reales montados con respuestas API simuladas locales: 320, 375, 768 y 1024 px; texto a 100 % y 200 %. Sin scroll horizontal; controles visibles de al menos 48 px.
 - Guardar preferencias y marcar leído en la misma pantalla adaptable: sin errores JavaScript.
 - Emulador Pixel 6: orientación horizontal, escala de fuente 2.0; lectura y controles ajustados al ancho.

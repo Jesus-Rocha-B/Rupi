@@ -727,6 +727,7 @@ function App() {
               type="button"
               className={`profile-student-card ${currentView === 'perfil' ? 'active-profile' : ''}`}
               onClick={() => setCurrentView('perfil')}
+              aria-label={`Ver perfil y panel de ${student.name}`}
               title={`Ver perfil y panel de ${student.name}`}
             >
               <StudentAvatar
