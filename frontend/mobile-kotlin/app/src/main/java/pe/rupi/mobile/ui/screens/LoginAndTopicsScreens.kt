@@ -12,6 +12,8 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -64,46 +66,25 @@ fun mountLoginScreen(
 			val context = scaffold.currentContainer().context
 			val dp = { n: Int -> scaffold.dp(n) }
 
-			// 1. Mascota Rupi centrada y saludo limpio en una sola línea (Estilo Duolingo)
-			val heroLayout = LinearLayout(context).apply {
-				orientation = LinearLayout.VERTICAL
-				gravity = Gravity.CENTER_HORIZONTAL
-				setPadding(0, dp(6), 0, dp(10))
+			val welcome = ImageView(context).apply {
+				setImageResource(R.drawable.login_welcome)
+				contentDescription = "Rupi. ¡Únete a la ventura!"
+				adjustViewBounds = true
+				scaleType = ImageView.ScaleType.FIT_CENTER
+				maxHeight = dp(context.resources.configuration.screenHeightDp * 48 / 100)
 			}
-			heroLayout.addView(
-				ImageView(context).apply {
-					setImageResource(R.drawable.ic_rupi_mascot)
-					scaleType = ImageView.ScaleType.FIT_CENTER
-					importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-				},
-				LinearLayout.LayoutParams(dp(132), dp(138))
-			)
-
-			heroLayout.addView(TextView(context).apply {
-				text = if (isRegister) "Crea tu cuenta escolar" else "Inicia sesión en tu cuenta"
-				typeface = RupiUi.fontTitle(context)
-				textSize = 23f
-				setTextColor(RupiUi.FOREST)
-				gravity = Gravity.CENTER_HORIZONTAL
-				setSingleLine(true)
-				maxLines = 1
-				setPadding(0, dp(4), 0, 0)
-			})
-
-			heroLayout.addView(TextView(context).apply {
-				text = if (isRegister) "Únete a tu aula para aprender jugando" else "Aprende jugando en tu aula escolar"
-				typeface = RupiUi.fontBody(context)
-				textSize = 14.5f
-				setTextColor(RupiUi.MUTED)
-				gravity = Gravity.CENTER_HORIZONTAL
-				setSingleLine(true)
-				maxLines = 1
-				setPadding(dp(12), dp(2), dp(12), 0)
-			})
-			addView(heroLayout, LinearLayout.LayoutParams(-1, -2))
-
-			// 2. Tarjeta de Formulario limpia con bordes suaves
+			addView(welcome, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+			val entrance = ObjectAnimator.ofFloat(welcome, View.TRANSLATION_Y, dp(8).toFloat(), 0f).apply {
+				duration = 380
+				interpolator = AccelerateDecelerateInterpolator()
+			}
+			welcome.cancelOnDetach(entrance)
+			entrance.start()
 			card {
+				addView(label(context, if (isRegister) "Crea tu cuenta escolar" else "Inicia sesión", 25f, RupiUi.FOREST, title = true).apply {
+					gravity = Gravity.CENTER
+					setPadding(0, 0, 0, dp(6))
+				})
 				if (isRegister) {
 					// REGISTRO ESCOLAR (Fiel a la imagen 3 de Duolingo)
 					val nameInput = input(label = "", hintText = "Nombre completo", iconRes = R.drawable.ic_user)
@@ -146,12 +127,38 @@ fun mountLoginScreen(
 					// Los campos llevan icono a la izquierda; el botón no lleva icono.
 					val userInput = input(label = "", hintText = "Correo o usuario", iconRes = R.drawable.ic_user)
 					val passwordInput = input(label = "", password = true, hintText = "Contraseña", iconRes = R.drawable.ic_lock)
+					listOf(userInput, passwordInput).forEach { field ->
+						field.background = android.graphics.drawable.StateListDrawable().apply {
+							addState(intArrayOf(android.R.attr.state_focused), RupiUi.rounded(Color.WHITE, dp(14).toFloat(), dp(2), RupiUi.Kind.LOGIN_ORANGE.face))
+							addState(intArrayOf(), RupiUi.rounded(Color.WHITE, dp(14).toFloat(), dp(2), RupiUi.SOFT_LINE))
+						}
+					}
+					val form = currentContainer()
+					val passwordRow = FrameLayout(context)
+					val fieldParams = passwordInput.layoutParams
+					form.removeView(passwordInput)
+					passwordInput.setPaddingRelative(dp(16), dp(12), dp(52), dp(12))
+					passwordRow.addView(passwordInput, FrameLayout.LayoutParams(-1, -2))
+					passwordRow.addView(ImageButton(context).apply {
+						setImageResource(R.drawable.login_eye)
+						background = RupiUi.rounded(Color.TRANSPARENT, dp(12).toFloat())
+						contentDescription = "Mostrar contraseña"
+						setOnClickListener {
+							val reveal = passwordInput.transformationMethod != null
+							val cursor = passwordInput.selectionEnd
+							passwordInput.transformationMethod = if (reveal) null else android.text.method.PasswordTransformationMethod.getInstance()
+							passwordInput.setSelection(cursor.coerceIn(0, passwordInput.length()))
+							contentDescription = if (reveal) "Ocultar contraseña" else "Mostrar contraseña"
+						}
+					}, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
+					form.addView(passwordRow, fieldParams)
+
 
 					// Enlace ¿Olvidaste tu contraseña? alineado a la derecha
 					val forgotLayout = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.END
-						minimumHeight = dp(40)
+						minimumHeight = dp(48)
 						isClickable = true
 						isFocusable = true
 						setPadding(0, 0, 0, dp(8))
@@ -169,7 +176,7 @@ fun mountLoginScreen(
 					addView(forgotLayout, LinearLayout.LayoutParams(-1, -2))
 
 					// Botón de Ingreso limpio (sin iconos en el botón)
-					button("INGRESAR", kind = RupiUi.Kind.LOGIN_ORANGE) {
+					button("Ingresar", kind = RupiUi.Kind.TANGERINE) {
 						val username = userInput.text.toString().trim().ifBlank {
 							if (BuildConfig.DEBUG) "estudiante.demo" else ""
 						}
@@ -202,7 +209,7 @@ fun mountLoginScreen(
 				val toggleButton = Button(context).apply {
 					text = if (isRegister) "Inicia sesión" else "Regístrate"
 					isAllCaps = false
-					minHeight = dp(42)
+					minHeight = dp(48)
 					minWidth = dp(48)
 					textSize = 13.5f
 					typeface = RupiUi.fontExtraBold(context)
@@ -218,8 +225,18 @@ fun mountLoginScreen(
 			}
 
 			// Botón de resúmenes sin conexión
-			button("Estudiar sin conexión (Resúmenes descargados)", kind = RupiUi.Kind.QUIET) {
+			button("Estudiar sin conexión\nResúmenes descargados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) {
 				onOpenSavedSummaries()
+			}
+			// El formulario conserva sus márgenes de lectura junto a la ilustración panorámica.
+			val body = currentContainer()
+			for (index in 0 until body.childCount) {
+				val child = body.getChildAt(index)
+				if (child === welcome) continue
+				val params = child.layoutParams as LinearLayout.LayoutParams
+				params.marginStart = dp(12)
+				params.marginEnd = dp(12)
+				child.layoutParams = params
 			}
 		}
 	}

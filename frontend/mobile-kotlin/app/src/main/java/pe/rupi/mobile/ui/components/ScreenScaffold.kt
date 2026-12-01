@@ -74,7 +74,7 @@ class ScreenScaffold(
 
   val outerLayout = LinearLayout(activity).apply {
    orientation = LinearLayout.VERTICAL
-   setPadding(dp(16), dp(12), dp(16), dp(24))
+   setPadding(dp(4), dp(12), dp(4), dp(24))
   }
   scroll.addView(outerLayout, FrameLayout.LayoutParams(-1, -2))
   frame.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -85,7 +85,7 @@ class ScreenScaffold(
    val top = insets.systemWindowInsetTop
    @Suppress("DEPRECATION")
    val bottom = insets.systemWindowInsetBottom
-   outerLayout.setPadding(dp(16), top + dp(12), dp(16), dp(24) + bottom)
+   outerLayout.setPadding(dp(4), top + dp(12), dp(4), dp(24) + bottom)
    insets
   }
 
@@ -489,7 +489,7 @@ class ScreenScaffold(
   NoticeTone.RETRY -> RupiUi.Tone.RETRY
  }
 
- private fun brandMedallion(): FrameLayout {
+ internal fun brandMedallion(): FrameLayout {
   val borderInset = dp(2)
   val shadowBottom = dp(3)
   val logoFrame = FrameLayout(activity).apply {
