@@ -18,7 +18,7 @@ public class FlashcardController {
  @GetMapping("/api/v1/teacher/flashcards")
  public Map<String,Object> list(@RequestParam UUID classroomId,@RequestParam UUID routeId,Principal p){
   String u=user(p),room=classroomId.toString(),route=routeId.toString();
-  return Map.of("nodes",service.nodes(u,room,route),"cards",service.teacherCards(u,room,route));
+  return Map.of("nodes",service.nodes(u,room,route),"cards",service.teacherCards(u,room,route),"suggestions",service.suggestions(u,room,route));
  }
  @PostMapping("/api/v1/teacher/flashcards") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void create(@RequestParam UUID classroomId,@RequestParam UUID routeId,@RequestBody FlashcardService.Create body,Principal p,HttpServletRequest req){

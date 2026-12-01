@@ -10,7 +10,7 @@ Implementación: 26 de octubre de 2026.
 3. Registrar la autoevaluación y priorizar conceptos que requieren práctica.
 
 ## Recorrido
-- Profesor: Reportes → aula y ruta → Crear tarjetas de memoria revisadas. Elegir actividad, pregunta, respuesta, fuente y confirmar revisión pedagógica; publicar.
+- Profesor: Reportes → aula y ruta → Crear tarjetas de memoria revisadas. Elegir actividad y, si ya hay preguntas publicadas, elegir una como punto de partida; corregir pregunta, respuesta o fuente, confirmar la revisión pedagógica y publicar. La sugerencia no se guarda ni aparece a estudiantes hasta la publicación.
 - Estudiante web: ruta → lección disponible → Repasar con tarjetas. Pensar, revelar, marcar Lo recuerdo o Necesito practicar y navegar.
 - Android Kotlin: tema → Repasar con tarjetas; mismos permisos y persistencia mediante Spring Boot.
 - No requiere IA. No se publicaron tarjetas ficticias ni se atribuyó contenido propio al MINEDU. El docente debe publicar las tarjetas de su aula.

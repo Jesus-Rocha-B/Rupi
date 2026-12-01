@@ -60,7 +60,17 @@ class FlashcardIntegrationTest {
  }
  @Test void teacherMustOwnRoomAndConfirmReview(){
   assertThrows(ResponseStatusException.class,()->service.teacherCards(UUID.randomUUID().toString(),room,f.route));
+  assertThrows(ResponseStatusException.class,()->service.suggestions(UUID.randomUUID().toString(),room,f.route));
   assertThrows(ResponseStatusException.class,()->service.create(teacher,room,f.route,new FlashcardService.Create(UUID.randomUUID(),UUID.fromString(f.node),"Pregunta","Respuesta","Fuente",false)));
+ }
+ @Test void publishedQuestionCanBeSuggestedButNotPublishedWithoutReview(){
+  String activity=f.jdbc.queryForObject("SELECT version_actividad_id FROM aprendizaje_nodo_ruta WHERE id=?",String.class,f.node);
+  String question=UUID.randomUUID().toString();
+  f.jdbc.update("INSERT INTO evaluacion_pregunta(id,version_actividad_id,numero_secuencia,tipo,enunciado,explicacion,puntos) VALUES(?,?,1,'OPCION_UNICA','¿Cuánto es cuatro más tres?','Cuatro más tres es siete.',1)",question,activity);
+  f.jdbc.update("INSERT INTO evaluacion_opcion_respuesta(id,pregunta_id,numero_secuencia,texto,es_correcta) VALUES(?,?,1,'Siete',1)",UUID.randomUUID().toString(),question);
+  var suggestions=service.suggestions(teacher,room,f.route);
+  assertTrue(suggestions.stream().anyMatch(s->s.nodeId().equals(f.node)&&s.answer().equals("Siete")));
+  assertEquals(1,service.teacherCards(teacher,room,f.route).size());
  }
  @Test void publicationIdempotentAndMembershipRequired(){
   var request=new FlashcardService.Create(UUID.randomUUID(),UUID.fromString(f.node),"Pregunta de prueba","Respuesta","Fuente",true);

@@ -17,6 +17,7 @@ public class FlashcardService {
  public record Command(UUID requestId,long revision,String action,UUID cardId){}
  public record Create(UUID requestId,UUID nodeId,String question,String answer,String source,boolean reviewed){}
  public record Node(String id,String title){}
+ public record Suggestion(String nodeId,String question,String answer,String source){}
  private static ResponseStatusException fail(HttpStatus status,String message){return new ResponseStatusException(status,message);}
  private Map<String,Object> params(String student,String route,String node){return new HashMap<>(Map.of("student",student,"route",route,"node",node));}
  private List<Card> cards(String student,String route,String node) {
@@ -80,6 +81,20 @@ public class FlashcardService {
    SELECT n.id,a.titulo FROM aprendizaje_nodo_ruta n JOIN aprendizaje_version_actividad a ON a.id=n.version_actividad_id
    WHERE n.version_ruta_id=:route AND a.estado='PUBLICADO' ORDER BY n.numero_secuencia
    """,Map.of("route",route),(r,n)->new Node(r.getString(1),r.getString(2)));
+ }
+ /** Published activity questions are only editing aids; the teacher must verify each card. */
+ public List<Suggestion> suggestions(String user,String room,String route){
+  teacher(user,room,route);
+  return db.query("""
+   SELECT n.id,q.enunciado,o.texto,a.titulo
+   FROM aprendizaje_nodo_ruta n
+   JOIN aprendizaje_version_actividad a ON a.id=n.version_actividad_id AND a.estado='PUBLICADO'
+   JOIN evaluacion_pregunta q ON q.version_actividad_id=a.id AND q.tipo='OPCION_UNICA'
+   JOIN evaluacion_opcion_respuesta o ON o.pregunta_id=q.id AND o.es_correcta=1
+   WHERE n.version_ruta_id=:route
+   ORDER BY n.numero_secuencia,q.numero_secuencia
+   LIMIT 100
+   """,Map.of("route",route),(r,n)->new Suggestion(r.getString(1),r.getString(2),r.getString(3),"Pregunta publicada: "+r.getString(4)));
  }
  public List<Card> teacherCards(String user,String room,String route){
   teacher(user,room,route);return db.query("SELECT t.id,c.frente,c.reverso,t.fuente FROM aprendizaje_tarjeta_revision t JOIN aprendizaje_tarjeta_memoria c ON c.id=t.id WHERE aula_id=:room AND ruta_id=:route AND retirado_en IS NULL ORDER BY revisado_en DESC",Map.of("room",room,"route",route),(r,n)->new Card(r.getString(1),r.getString(2),r.getString(3),r.getString(4),"REVISADA"));
