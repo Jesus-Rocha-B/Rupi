@@ -4,11 +4,13 @@ from identidad.respuestas import ErrorDePeticion, api, json_ok, leer_json
 from identidad.sesion import requiere_permiso
 
 from . import (
+    auditoria,
     autoreinicio,
     incidentes,
     monitoreo,
     notificaciones_alertas,
     respaldos,
+    recuperacion,
     salud,
     sincronizacion,
     tablero_uptime,
@@ -262,3 +264,20 @@ def probar_alerta_respaldo(request):
         email_destino=politica.email_alerta,
     )
     return json_ok(resultado)
+
+
+@api({'GET', 'POST'})
+@requiere_permiso('respaldos.ver')
+def simulacros_recuperacion(request):
+    """HU-59: historial y ejecución manual sobre MySQL efímero sin conexión TCP."""
+    if request.method == 'GET':
+        return json_ok({'simulacros': recuperacion.reportes()})
+    if not request.administrador.puede('respaldos.gestionar'):
+        raise ErrorDePeticion('Tu rol solo puede consultar los simulacros.', 403)
+    datos = leer_json(request)
+    resultado = recuperacion.simular(datos.get('respaldoId'))
+    auditoria.registrar(getattr(request.administrador, 'id', None),
+        'SIMULACRO_RECUPERACION_' + resultado['estado'], resultado['id'],
+        resultado='CORRECTO' if resultado['estado'] == 'SUPERADO' else 'ERROR',
+        entidad_tipo='SIMULACRO_RECUPERACION', dominio='operaciones')
+    return json_ok(resultado, estado=201)

@@ -1,0 +1,30 @@
+{
+  "historia": "HU-59",
+  "fecha": "2026-12-01",
+  "respaldoId": "f774c58c-60e8-4249-a908-4ea4238d5f4d",
+  "sha256": "cad07bc1e23df07bd91524a7017f2ea429a3855b4472b33b25aaf5ea1ce355ba",
+  "entorno": "VirtualBox; Ubuntu 24.04; MySQL 8.0.46",
+  "restauracion": {
+    "resultado": "SUPERADO",
+    "redDesactivadaAntesDeRestaurar": true,
+    "rutasIpDuranteLaVerificacion": 0,
+    "checksumVerificado": true,
+    "tablasComprobadas": 106,
+    "relacionesComprobadas": 181,
+    "filasClave": {
+      "identidad_cuenta_usuario": 15,
+      "aprendizaje_version_ruta": 30,
+      "aprendizaje_nodo_ruta": 147,
+      "evaluacion_respuesta": 39,
+      "operaciones_respaldo": 3
+    }
+  },
+  "aplicacion": {
+    "redDesactivadaAntesDeConsultar": true,
+    "djangoCheck": "0 problemas",
+    "cuentasLeidasPorOrm": 15,
+    "respaldosLeidosPorOrm": 3
+  },
+  "fuente": "Marcas HU59_GUEST_REPORT y HU59_APP_REPORT observadas en la consola de la VM",
+  "alcance": "VM separada en el mismo equipo físico; no se probó pérdida del host ni cambio de tráfico"
+}

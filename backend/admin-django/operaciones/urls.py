@@ -20,4 +20,5 @@ urlpatterns = [
     path('respaldos/politica', vistas.actualizar_politica_respaldos),
     path('respaldos/ejecutar', vistas.ejecutar_respaldo_manual),
     path('respaldos/probar-alerta', vistas.probar_alerta_respaldo),
+    path('respaldos/simulacros', vistas.simulacros_recuperacion),
 ]

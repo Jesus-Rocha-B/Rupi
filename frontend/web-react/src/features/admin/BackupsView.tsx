@@ -32,6 +32,7 @@ import {
 import { AdminSelect } from './AdminSelect'
 import { SESSION_LOST } from './accountStatus'
 import './BackupsView.css'
+import { RecoveryDrillPanel } from './RecoveryDrillPanel'
 
 interface Props {
   admin: Administrator
@@ -560,6 +561,7 @@ export function BackupsView({ admin, onSessionLost }: Props) {
         </section>
         </div>
         </div>
+        <RecoveryDrillPanel backups={data.historial} writable={writable} onSessionLost={onSessionLost} />
       </>}
     </section>
   )

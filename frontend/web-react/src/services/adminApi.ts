@@ -920,6 +920,27 @@ export const saveBackupPolicy = (policy: Omit<BackupPolicy, 'ultimaEjecucionEn' 
 export const runBackupNow = () => post<BackupRecord>('respaldos/ejecutar')
 export const testBackupAlert = () => post<TestAlertResponse>('respaldos/probar-alerta')
 
+export interface RecoveryDrillReport {
+  id: string
+  respaldoId: string
+  inicioEn: string
+  finEn: string
+  estado: 'SUPERADO' | 'FALLIDO'
+  etapa: string
+  aislamiento: string
+  checksumVerificado: boolean
+  tablasComprobadas: number
+  relacionesComprobadas: number
+  filasClave: Record<string, number>
+  antiguedadHoras: number
+  duracionSegundos: number | null
+  entorno?: string
+  comprobacionAplicacion?: string
+  detalle?: string
+}
+export const fetchRecoveryDrills = (signal?: AbortSignal) => request<{ simulacros: RecoveryDrillReport[] }>('respaldos/simulacros', { signal })
+export const runRecoveryDrill = (respaldoId: string) => post<RecoveryDrillReport>('respaldos/simulacros', { respaldoId })
+
 
 // S14: cabecera/detalle de materiales educativos. Reutiliza sesión y transporte seguro.
 export type CategoriaMaterial = { id: string; nombre: string }
