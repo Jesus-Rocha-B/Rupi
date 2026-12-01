@@ -28,6 +28,7 @@ import pe.rupi.mobile.ui.screens.mountLoginScreen
 import pe.rupi.mobile.ui.screens.mountTopicsScreen
 import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
+import pe.rupi.mobile.ui.screens.renderProfileNotices
 import pe.rupi.mobile.ui.screens.renderProfileSummary
 import pe.rupi.mobile.ui.screens.renderDailyChallengeBody
 import pe.rupi.mobile.ui.screens.renderDailyGoalBody
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
  private var mountedDestination: NavDestination? = null
  private var topicsRoutesContainer: LinearLayout? = null
  private var topicsTab: Int = 0
+ private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileSummaryHost: android.widget.LinearLayout? = null
  private var lastRenderedRoutesLoaded: Boolean = false
  private var lastRenderedRoutes: Any? = null
@@ -276,6 +278,25 @@ class MainActivity : ComponentActivity() {
     }
 
     launch {
+     notificationsVm.uiState.collect { state ->
+      if (navigationVm.current is NavDestination.Topics) {
+       profileNoticesHost?.let { renderNoticesCard(it, state) }
+      }
+     }
+    }
+
+    // El perfil actualiza sus avisos cada minuto, como la web (la pantalla de preferencias no se
+    // refresca sola para no borrar lo que el estudiante está editando).
+    launch {
+     while (true) {
+      kotlinx.coroutines.delay(60_000)
+      if (navigationVm.current is NavDestination.Topics && topicsTab == 4) {
+       notificationsVm.load(force = true)
+      }
+     }
+    }
+
+    launch {
      gamificationVm.profileState.collect { state ->
       if (navigationVm.current is NavDestination.Topics) {
        profileSummaryHost?.let { renderProfileSummary(scaffold, it, state) }
@@ -353,7 +374,6 @@ class MainActivity : ComponentActivity() {
          context = this@MainActivity,
          scaffold = scaffold,
          state = state,
-         onBackToTopics = { backToTopics() },
          onRefresh = { notificationsVm.load(force = true) },
          onSavePreferences = { prefs ->
           val hasPerm = Build.VERSION.SDK_INT < 33 ||
@@ -558,11 +578,19 @@ class MainActivity : ComponentActivity() {
       renderProfileSummary(scaffold, host, profile)
       profile.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
      },
-     onProfileSelected = { gamificationVm.loadProfile(force = true) },
+     onProfileSelected = {
+      gamificationVm.loadProfile(force = true)
+      notificationsVm.load(force = true)
+     },
+     onNoticesReady = { host ->
+      profileNoticesHost = host
+      renderNoticesCard(host, notificationsVm.uiState.value)
+     },
      initialTab = topicsTab,
      onTabChanged = { topicsTab = it }
     )
     gamificationVm.loadProfile()
+    notificationsVm.load()
     val tState = topicsVm.uiState.value
     if (!tState.routesLoaded && !tState.isLoading) {
      topicsVm.loadRoutes()
@@ -631,7 +659,6 @@ class MainActivity : ComponentActivity() {
      context = this,
      scaffold = scaffold,
      state = state,
-     onBackToTopics = { backToTopics() },
      onRefresh = { notificationsVm.load(force = true) },
      onSavePreferences = { prefs ->
       val hasPerm = Build.VERSION.SDK_INT < 33 ||
@@ -790,6 +817,20 @@ class MainActivity : ComponentActivity() {
   if (!navigationVm.popTo { it is NavDestination.Topics }) {
    navigationVm.resetTo(NavDestination.Topics)
   }
+ }
+
+ private fun renderNoticesCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.NotificationsUiState) {
+  renderProfileNotices(
+   scaffold = scaffold,
+   host = host,
+   state = state,
+   onMarkAsRead = { id -> notificationsVm.markAsRead(id) },
+   onOpenAll = {
+    notificationsVm.load(force = true)
+    navigationVm.navigateTo(NavDestination.Notifications)
+   },
+   onRetry = { notificationsVm.load(force = true) }
+  )
  }
 
  private fun clearAllFeatureViewModels() {

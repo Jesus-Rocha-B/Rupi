@@ -257,7 +257,8 @@ fun mountTopicsScreen(
 	onProfileReady: (LinearLayout) -> Unit = {},
 	onProfileSelected: () -> Unit = {},
 	initialTab: Int = 0,
-	onTabChanged: (Int) -> Unit = {}
+	onTabChanged: (Int) -> Unit = {},
+	onNoticesReady: (LinearLayout) -> Unit = {}
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -788,6 +789,9 @@ fun mountTopicsScreen(
 			val summaryHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(summaryHost, LinearLayout.LayoutParams(-1, -2))
 			onProfileReady(summaryHost)
+			val noticesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+			onNoticesReady(noticesHost)
 
 			// Skin equipada del evento inca: la tarjeta toma el crema de la ilustración para que no se vea el recuadro.
 			addView(object : FrameLayout(context) {

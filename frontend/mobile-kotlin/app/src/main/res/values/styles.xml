@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Selector de hora con la paleta de Rupi: verde hoja como acento y verde bosque como texto. -->
+    <style name="RupiPickerDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#31724b</item>
+        <item name="android:colorPrimary">#173e30</item>
+        <item name="android:textColorPrimary">#173e30</item>
+        <item name="android:colorControlActivated">#31724b</item>
+    </style>
+</resources>

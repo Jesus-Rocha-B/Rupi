@@ -61,7 +61,7 @@ private fun ScreenScaffold.enter(view: View, delayMs: Long) {
   .setInterpolator(DecelerateInterpolator()).start()
 }
 
-private fun label(context: Context, value: String, sizeSp: Float, color: Int, title: Boolean = false) =
+internal fun label(context: Context, value: String, sizeSp: Float, color: Int, title: Boolean = false) =
  TextView(context).apply {
   text = value
   textSize = sizeSp
@@ -71,7 +71,7 @@ private fun label(context: Context, value: String, sizeSp: Float, color: Int, ti
  }
 
 /** Cancela la animación cuando la vista sale de pantalla (el perfil se redibuja entero). */
-private fun View.cancelOnDetach(animator: android.animation.Animator) {
+internal fun View.cancelOnDetach(animator: android.animation.Animator) {
  addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
   override fun onViewAttachedToWindow(v: View) = Unit
   override fun onViewDetachedFromWindow(v: View) {
@@ -82,7 +82,7 @@ private fun View.cancelOnDetach(animator: android.animation.Animator) {
 }
 
 /** Caja de icono de color, como `.metric-icon-box` de la web. */
-private fun ScreenScaffold.iconBox(context: Context, iconRes: Int, tint: Int, fill: Int, border: Int): View =
+internal fun ScreenScaffold.iconBox(context: Context, iconRes: Int, tint: Int, fill: Int, border: Int): View =
  FrameLayout(context).apply {
   background = RupiUi.rounded(fill, dp(12).toFloat(), dp(2), border)
   addView(ImageView(context).apply {
@@ -341,7 +341,7 @@ fun renderProfileActions(
   }
   scaffold.addView(button, LinearLayout.LayoutParams(-1, scaffold.dp(60)).apply { topMargin = scaffold.dp(10) })
  }
- action("Avisos y recordatorios de estudio", R.drawable.ic_bell, RupiUi.Kind.SKY, onOpenNotifications)
+ action("Mi ritmo de estudio", R.drawable.ic_bell, RupiUi.Kind.SKY, onOpenNotifications)
  action("Resúmenes para estudiar sin internet", R.drawable.ic_download, RupiUi.Kind.SUN, onOpenSavedSummaries)
  action("Cerrar sesión escolar", R.drawable.ic_log_out, RupiUi.Kind.QUIET, onLogout)
 }
