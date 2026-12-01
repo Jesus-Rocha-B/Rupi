@@ -1,6 +1,6 @@
 # Pendiente: consentimiento del apoderado para el tutor con IA
 
-**Estado:** sin implementar. El tutor Rupi funciona para todos los estudiantes, en la web y en el celular.
+**Estado:** sin implementar en el sistema. El equipo indica que la autorización de los apoderados ya está obtenida fuera de la aplicación, por lo que no bloquea el uso del tutor. El tutor Rupi funciona para todos los estudiantes, en la web y en el celular.
 
 ## Qué existe
 - La tabla `escuela_consentimiento_tutor` (en `database/mysql/schema.sql`) ya prevé el propósito
