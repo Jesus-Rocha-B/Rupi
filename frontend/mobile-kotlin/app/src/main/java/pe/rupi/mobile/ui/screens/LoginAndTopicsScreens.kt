@@ -66,12 +66,19 @@ fun mountLoginScreen(
 			val context = scaffold.currentContainer().context
 			val dp = { n: Int -> scaffold.dp(n) }
 
-			val welcome = ImageView(context).apply {
+			val illustration = ImageView(context).apply {
 				setImageResource(R.drawable.login_welcome)
-				contentDescription = "Rupi. ¡Únete a la ventura!"
+				contentDescription = "Rupi"
 				adjustViewBounds = true
 				scaleType = ImageView.ScaleType.FIT_CENTER
-				maxHeight = dp(context.resources.configuration.screenHeightDp * 48 / 100)
+				maxHeight = dp(context.resources.configuration.screenHeightDp * 41 / 100)
+			}
+			val welcome = LinearLayout(context).apply {
+				orientation = LinearLayout.VERTICAL
+				addView(illustration, LinearLayout.LayoutParams(-1, -2))
+				addView(label(context, "¡Únete a la aventura!", 28f, RupiUi.FOREST, title = true).apply {
+					gravity = Gravity.CENTER
+				}, LinearLayout.LayoutParams(-1, -2))
 			}
 			addView(welcome, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
 			val entrance = ObjectAnimator.ofFloat(welcome, View.TRANSLATION_Y, dp(8).toFloat(), 0f).apply {
