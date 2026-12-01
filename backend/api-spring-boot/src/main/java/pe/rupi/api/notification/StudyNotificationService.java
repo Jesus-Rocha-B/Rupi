@@ -154,7 +154,7 @@ public class StudyNotificationService {
     params.put("goal",settings.dailyGoal());params.put("date",local.toLocalDate());
     db.update("INSERT IGNORE INTO gamificacion_meta_diaria(usuario_id,fecha_local,tipo,objetivo) VALUES(:user,:date,'ACTIVIDADES',:goal)",params);
     message(user,"META:"+local.toLocalDate(),"RECORDATORIO","Un momento para aprender",
-     "Tu meta de hoy es completar "+settings.dailyGoal()+" actividad(es). Puedes avanzar con calma y pedir ayuda a tu docente.",
+     "Tu meta de hoy es completar "+settings.dailyGoal()+(settings.dailyGoal()==1?" actividad":" actividades")+". Puedes avanzar con calma y pedir ayuda a tu docente.",
      local.toLocalDate().plusDays(1).atStartOfDay(LIMA).toInstant());
    }
    // Historia 27: la racha sigue viva hasta el fin del día; se avisa una vez, antes del descanso, si hoy aún no hay actividad.
