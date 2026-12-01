@@ -1,6 +1,8 @@
 # HU-23 · Infografías y resúmenes visuales
 
-> Actualizacion posterior: APK compilado y probado en emulador con datos aislados. Falta proveedor/clave para validar IA real. Ver [validacion actual](VALIDACION-ANDROID-Y-CONFIGURACION-IA.md). Los limites Android de abajo corresponden a la entrega inicial.
+> Verificación local del 1 de diciembre de 2026: Gemini `gemini-3.5-flash-lite` generó un resumen con dos conceptos para «Fracciones en la Repartición del Pan de Feria». Spring lo dejó en `VALIDADO_AUTOMATICO`; tras recargar siguió disponible. El ZIP real de 2 989 bytes pasó SHA-256 y `ABRIR.html` abrió sin red a 375 px, sin desbordamiento, scripts ni solicitudes remotas. Se alinearon la cuota y los tiempos de caducidad con `NOW()` de MySQL, que es el reloj de las columnas `DATETIME`.
+
+> La validación Android y los límites históricos de la entrega inicial están en [validación Android](VALIDACION-ANDROID-Y-CONFIGURACION-IA.md).
 
 Implementación: 26 de octubre de 2026.
 
@@ -14,7 +16,7 @@ Estudiante web: ruta → lección disponible → Ver resumen visual. Preparar re
 Profesor: reportes → aula/ruta → Revisión docente de resúmenes visuales. Aprobar o retirar con una nota de revisión.
 Kotlin: tema → Ver resumen visual → Guardar para consultar sin conexión. Las copias se abren desde Resúmenes descargados, incluso sin sesión; solo contienen contenido educativo compartido, nunca credenciales ni datos del estudiante.
 
-No hay proveedor ni clave de IA configurados. La generación real permanece deshabilitada. No se generaron recursos reales ni se insertaron ejemplos ficticios en TiDB; los ejemplos usados en las pruebas son locales y simulados.
+En la entrega inicial no había proveedor ni clave configurados; las pruebas de esa fase eran simuladas. La verificación local de diciembre usó el proveedor real y dejó un recurso generado en la base compartida.
 
 ## Arquitectura
 Se reutiliza el transporte de ChatQuizProvider (HU-21) y su configuración privada RUPI_AI_ENDPOINT, RUPI_AI_KEY, RUPI_AI_PROVIDER, RUPI_AI_MODEL. Endpoint HTTPS compatible con Chat Completions y JSON mode. Las claves solo se usan en Spring Boot. Dos llamadas acotadas: generación estructurada y revisión automática; no hay reintentos automáticos pagados.
