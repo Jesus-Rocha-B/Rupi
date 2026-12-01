@@ -137,3 +137,39 @@ export async function askRupiTutor(
   const data = await res.json()
   return data.reply
 }
+
+export interface TutorConsent {
+  granted: boolean
+  state: 'PENDIENTE' | 'OTORGADO' | 'REVOCADO'
+  tutorName: string | null
+  relation: string | null
+  versionNotice: string
+  updatedAt: string | null
+}
+
+export async function fetchTutorConsent(signal?: AbortSignal): Promise<TutorConsent> {
+  const res = await fetch('/api/v1/student/tutor/consent', {
+    credentials: 'same-origin',
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+  })
+  if (!res.ok) throw new Error('No se pudo consultar el permiso del apoderado.')
+  return res.json()
+}
+
+export async function updateTutorConsent(
+  granted: boolean,
+  tutorName?: string,
+  relation?: string
+): Promise<TutorConsent> {
+  const res = await fetch('/api/v1/student/tutor/consent', {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ granted, tutorName, relation }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.message || err.detail || 'No se pudo actualizar el permiso.')
+  }
+  return res.json()
+}

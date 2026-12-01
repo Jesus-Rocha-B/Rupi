@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { X, Send, Volume2, Loader2, RotateCcw, Footprints, BookOpenCheck } from 'lucide-react'
-import { askRupiTutor, fetchTutorSupport, type ChatMessage, type TutorSupport } from '../services/aiApi'
+import { askRupiTutor, fetchTutorConsent, fetchTutorSupport, type ChatMessage, type TutorConsent, type TutorSupport } from '../services/aiApi'
 import { RupiCharacter, type EquippedAccessories } from './RupiCharacter'
 import { speakText } from '../utils/speech'
 import './RupiTutorChat.css'
@@ -199,14 +199,19 @@ export function RupiTutorChat({
 
   // HU-15: el docente decide si Rupi guía con pistas o explica directo; se consulta al abrir el chat.
   const [support, setSupport] = useState<TutorSupport | null>(null)
+  const [consent, setConsent] = useState<TutorConsent | null>(null)
   const routeForSupport = roadmapId && /^[0-9a-f-]{36}$/i.test(roadmapId) ? roadmapId : ''
   useEffect(() => {
-    if (!isOpen || !routeForSupport) return
+    if (!isOpen) return
     const controller = new AbortController()
-    fetchTutorSupport(routeForSupport, controller.signal).then(setSupport).catch(() => {})
+    fetchTutorConsent(controller.signal).then(setConsent).catch(() => {})
+    if (routeForSupport) {
+      fetchTutorSupport(routeForSupport, controller.signal).then(setSupport).catch(() => {})
+    }
     return () => controller.abort()
   }, [isOpen, routeForSupport])
   const directMode = support?.mode === 'EXPLICACION_DIRECTA'
+  const consentBlocked = consent !== null && !consent.granted
 
   // Guardar mensajes automáticamente en localStorage al recibir o enviar
   useEffect(() => {
@@ -231,7 +236,7 @@ export function RupiTutorChat({
 
   const handleSend = async (textToSend?: string) => {
     const text = (textToSend || input).trim()
-    if (!text || loading) return
+    if (!text || loading || consentBlocked) return
 
     const newMessages: ChatMessage[] = [...messages, { role: 'user', content: text }]
     setMessages(newMessages)
@@ -409,16 +414,25 @@ export function RupiTutorChat({
             <div ref={messagesEndRef} />
           </div>
 
+          {consentBlocked && (
+            <p className="rupi-mode-note" role="alert">
+              <span>
+                Para conversar con el Tutor Rupi con IA, pídele a tu apoderado que active el permiso en{' '}
+                <strong>Mi Perfil → Permiso de Tutoría IA</strong>.
+              </span>
+            </p>
+          )}
+
           {/* Formulario de entrada limpio sin barrita extra */}
           <div className="rupi-chat-input-bar">
             <input
               type="text"
               className="rupi-input"
-              placeholder="Hazle una pregunta a Rupi sobre el roadmap..."
+              placeholder={consentBlocked ? 'Permiso del apoderado requerido en Mi Perfil...' : 'Hazle una pregunta a Rupi sobre el roadmap...'}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              disabled={loading}
+              disabled={loading || consentBlocked}
               maxLength={2000}
               aria-label="Escribe tu pregunta para Rupi"
             />
@@ -426,7 +440,7 @@ export function RupiTutorChat({
               type="button"
               className="rupi-send-btn"
               onClick={() => handleSend()}
-              disabled={!input.trim() || loading}
+              disabled={!input.trim() || loading || consentBlocked}
               aria-label="Enviar mensaje"
             >
               <Send size={18} />

@@ -22,6 +22,7 @@ import { RupiCharacter, type EquippedAccessories } from '../../components/RupiCh
 import { DailyGoalRing } from '../../components/DailyGoalRing'
 import { ScoreComparison } from '../../components/ScoreComparison'
 import { StudyInbox } from './StudyInbox'
+import { TutorConsentCard } from './TutorConsentCard'
 import { RupiCustomizerModal } from '../../components/RupiCustomizerModal'
 import { ClassroomLeaderboardModal } from '../../components/ClassroomLeaderboardModal'
 import { StudentBadgesModal } from '../../components/StudentBadgesModal'
@@ -475,6 +476,9 @@ export function StudentProfileView({
 
       {/* Avisos del docente y de la racha (HU-28) */}
       <StudyInbox />
+
+      {/* Consentimiento del apoderado para Tutoría con IA */}
+      <TutorConsentCard />
 
 
 

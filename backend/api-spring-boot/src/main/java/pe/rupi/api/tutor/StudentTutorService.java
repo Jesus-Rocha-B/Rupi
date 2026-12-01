@@ -56,6 +56,7 @@ public class StudentTutorService {
     private final LearningRouteService routes;
     private final TutorSupportService support;
     private final TutorContentRepository content;
+    private final TutorConsentService consent;
     private final String iaUrl;
     private final Clock clock;
     private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
@@ -63,15 +64,22 @@ public class StudentTutorService {
 
     @Autowired
     public StudentTutorService(LearningRouteService routes, TutorSupportService support, TutorContentRepository content,
+            TutorConsentService consent,
             @Value("${rupi.tutor.ia-url:http://127.0.0.1:8000/api/v1/ia/tutor/chat}") String iaUrl) {
-        this(routes, support, content, iaUrl, Clock.systemUTC());
+        this(routes, support, content, consent, iaUrl, Clock.systemUTC());
     }
 
     StudentTutorService(LearningRouteService routes, TutorSupportService support, TutorContentRepository content,
             String iaUrl, Clock clock) {
+        this(routes, support, content, null, iaUrl, clock);
+    }
+
+    StudentTutorService(LearningRouteService routes, TutorSupportService support, TutorContentRepository content,
+            TutorConsentService consent, String iaUrl, Clock clock) {
         this.routes = routes;
         this.support = support;
         this.content = content;
+        this.consent = consent;
         this.iaUrl = iaUrl;
         this.clock = clock;
     }
@@ -96,6 +104,9 @@ public class StudentTutorService {
         if (message.length() > MAX_MESSAGE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Tu pregunta es muy larga. Cuéntamela en menos de " + MAX_MESSAGE + " letras.");
+        }
+        if (consent != null) {
+            consent.requireConsent(studentId);
         }
         allow(studentId.toString());
 
