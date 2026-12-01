@@ -88,6 +88,8 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  override suspend fun getLeaderboard(): ClassroomLeaderboard =
   ClassroomLeaderboard("3A", 1, 20, emptyList())
  override suspend fun getBadges(): List<StudentBadge> = emptyList()
+ override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
+  "¡Claro! Vamos paso a paso."
  override suspend fun getProfileSummary(): ProfileSummary =
   ProfileSummary("Mateo Quispe", "I.E. 38001", "3.° de primaria", 10, 125, 135, 7, 0, 0, 530)
  override suspend fun getDailyGoalDashboard(): DailyGoalDashboard = DailyGoalDashboard(

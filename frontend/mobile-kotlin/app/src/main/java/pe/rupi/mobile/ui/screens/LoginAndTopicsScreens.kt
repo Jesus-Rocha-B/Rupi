@@ -36,28 +36,11 @@ private fun isEmulator(): Boolean {
 }
 
 private var heroGreetingView: TextView? = null
-private var tutorGreetingView: TextView? = null
 
 /** Actualiza los saludos ya dibujados cuando llega el nombre real del estudiante. */
 internal fun refreshStudentGreetings() {
 	heroGreetingView?.text = "¡Aprende jugando${StudentIdentity.greetingSuffix()}!"
-	tutorGreetingView?.text = "¡Hola${StudentIdentity.greetingSuffix()}! ¿Qué practicamos hoy?"
-}
-
-private fun generateOfflineTutorResponse(question: String): String {
-	val q = question.lowercase()
-	return when {
-		q.contains("fraccion") || q.contains("matematica") || q.contains("sumar") || q.contains("restar") ->
-			"Buena pregunta de matematicas. Piensa en una fraccion como una pizza o naranja que compartes en partes iguales. El numero de abajo (denominador) indica en cuantas partes iguales se dividio, y el de arriba (numerador) cuantas partes tomaste. Que ejercicio deseas resolver?"
-		q.contains("fotosintesis") || q.contains("planta") || q.contains("ciencia") ->
-			"Excelente duda de ciencias. La fotosintesis es el proceso donde las plantas toman luz solar, agua y dioxido de carbono para producir su propio alimento y devolvernos oxigeno limpio. Lo viste hoy en tu clase?"
-		q.contains("inca") || q.contains("historia") || q.contains("castilla") || q.contains("peru") ->
-			"Gran tema de historia de nuestro Peru. Los Incas construyeron caminos por los Andes (el Qhapaq Nan) y terrazas de cultivo (andenes). Que parte de la historia te gustaria repasar?"
-		q.contains("reto") || q.contains("meta") || q.contains("consejo") || q.contains("estudiar") ->
-			"Vamos paso a paso. Mi recomendacion es avanzar una parada escolar a la vez con calma. Lee con atencion cada pregunta: equivocarse es parte normal de aprender."
-		else ->
-			"Hola${StudentIdentity.greetingSuffix()}. Como tu tutor Rupi estoy aqui para acompanarte. Cuentame sobre que leccion o tarea de tu aula deseas consultar hoy."
-	}
+	refreshTutorGreeting()
 }
 
 /**
@@ -270,7 +253,10 @@ fun mountTopicsScreen(
 	onNoticesReady: (LinearLayout) -> Unit = {},
 	onBadgesReady: (LinearLayout) -> Unit = {},
 	onQuestsReady: (LinearLayout) -> Unit = {},
-	onQuestsSelected: () -> Unit = {}
+	onQuestsSelected: () -> Unit = {},
+	routesProvider: () -> List<LearningRouteSummary> = { emptyList() },
+	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
+		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -292,6 +278,7 @@ fun mountTopicsScreen(
 	fun switchTab(index: Int) {
 		applyTab(index)
 		onTabChanged(index)
+		if (index == 1) refreshTutorRoutes()
 		if (index == 2) onQuestsSelected()
 		if (index == 4) onProfileSelected()
 	}
@@ -446,263 +433,7 @@ fun mountTopicsScreen(
 		// TAB 1: TUTOR IA (CHAT AUTÉNTICO CON RUPI - ESTILO SLATE / DUOLINGO)
 		// -----------------------------------------------------------------
 		scaffold.into(tutorSection) {
-			val chatBox = LinearLayout(context).apply {
-				orientation = LinearLayout.VERTICAL
-				background = RupiUi.rounded(
-					Color.rgb(255, 246, 227),
-					dp(20).toFloat(),
-					dp(1),
-					RupiUi.LINE
-				)
-				setPadding(dp(14), dp(16), dp(14), dp(14))
-			}
-
-			// CABECERA DEL CHAT (Avatar + Nombre + Estado En Línea)
-			val chatHeader = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-				background = RupiUi.rounded(Color.WHITE, dp(16).toFloat())
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-			}
-			chatHeader.addView(
-				ImageView(context).apply {
-					setImageResource(R.drawable.ic_rupi_mascot)
-					scaleType = ImageView.ScaleType.FIT_CENTER
-					background = RupiUi.rounded(Color.rgb(28, 42, 34), dp(22).toFloat(), dp(1), Color.rgb(45, 68, 55))
-					setPadding(dp(4), dp(4), dp(4), dp(4))
-					importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-				},
-				LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(10) }
-			)
-			val headerTexts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-			headerTexts.addView(TextView(context).apply {
-				text = "Tutor Rupi"
-				typeface = RupiUi.fontTitle(context)
-				textSize = 17.5f
-				setTextColor(RupiUi.FOREST)
-			})
-			val statusRow = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-			}
-			statusRow.addView(View(context).apply {
-				background = RupiUi.rounded(Color.rgb(74, 222, 128), dp(4).toFloat(), 0, 0)
-			}, LinearLayout.LayoutParams(dp(7), dp(7)).apply { rightMargin = dp(6) })
-			statusRow.addView(TextView(context).apply {
-				text = "En línea · Primaria Perú"
-				typeface = RupiUi.fontBody(context)
-				textSize = 12f
-				setTextColor(RupiUi.LEAF)
-			})
-			headerTexts.addView(statusRow)
-			chatHeader.addView(headerTexts, LinearLayout.LayoutParams(0, -2, 1f))
-			chatBox.addView(chatHeader)
-
-			chatBox.addView(View(context).apply {
-				setBackgroundColor(Color.TRANSPARENT)
-			}, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(10) })
-
-			val chatHistoryLayout = LinearLayout(context).apply {
-				orientation = LinearLayout.VERTICAL
-				setPadding(0, dp(4), 0, dp(4))
-			}
-
-			val suggestionsContainer = LinearLayout(context).apply {
-				orientation = LinearLayout.VERTICAL
-				setPadding(0, dp(6), 0, dp(10))
-			}
-			suggestionsContainer.addView(TextView(context).apply {
-				text = "Preguntas rápidas:"
-				typeface = RupiUi.fontExtraBold(context)
-				textSize = 12f
-				setTextColor(RupiUi.FOREST)
-				setPadding(0, 0, 0, dp(6))
-			})
-
-			lateinit var chatInput: EditText
-			lateinit var askQuestion: (String) -> Unit
-
-			fun appendMessage(text: String, isUser: Boolean): TextView {
-				val bubbleRow = LinearLayout(context).apply {
-					orientation = LinearLayout.HORIZONTAL
-					gravity = if (isUser) Gravity.END else Gravity.START
-					setPadding(0, dp(5), 0, dp(5))
-				}
-
-				if (!isUser) {
-					val botAvatar = ImageView(context).apply {
-						setImageResource(R.drawable.ic_rupi_mascot)
-						scaleType = ImageView.ScaleType.FIT_CENTER
-						background = RupiUi.rounded(Color.rgb(28, 42, 34), dp(16).toFloat(), 0, 0)
-						setPadding(dp(3), dp(3), dp(3), dp(3))
-						importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-					}
-					bubbleRow.addView(botAvatar, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
-						rightMargin = dp(8)
-						topMargin = dp(2)
-					})
-				}
-
-				val bubble = LinearLayout(context).apply {
-					orientation = LinearLayout.VERTICAL
-					background = if (isUser) {
-						RupiUi.rounded(Color.rgb(228, 248, 203), dp(16).toFloat(), 0, 0)
-					} else {
-						RupiUi.rounded(Color.rgb(255, 253, 246), dp(16).toFloat(), dp(1), RupiUi.LINE)
-					}
-					setPadding(dp(14), dp(10), dp(14), dp(10))
-				}
-
-				bubble.addView(TextView(context).apply {
-					this.text = text
-					typeface = RupiUi.fontBody(context)
-					textSize = 14f
-					setTextColor(RupiUi.FOREST)
-					setLineSpacing(0f, 1.25f)
-				})
-
-				val bubbleParams = LinearLayout.LayoutParams(-2, -2).apply {
-					if (isUser) leftMargin = dp(36) else rightMargin = dp(28)
-				}
-				bubbleRow.addView(bubble, bubbleParams)
-
-				bubbleRow.alpha = 0f
-				bubbleRow.translationY = dp(8).toFloat()
-				chatHistoryLayout.addView(bubbleRow)
-				bubbleRow.animate().alpha(1f).translationY(0f).setDuration(160).start()
-				return bubble.getChildAt(0) as TextView
-			}
-
-			tutorGreetingView = appendMessage("¡Hola${StudentIdentity.greetingSuffix()}! ¿Qué practicamos hoy?", isUser = false)
-			val conversation = FrameLayout(context)
-            conversation.addView(ImageView(context).apply {
-                setImageResource(R.drawable.tutor_landscape)
-                scaleType = ImageView.ScaleType.FIT_XY
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, FrameLayout.LayoutParams(-1, dp(155), Gravity.BOTTOM))
-            val historyScroll = android.widget.ScrollView(context).apply { addView(chatHistoryLayout) }
-            conversation.addView(historyScroll)
-            chatHistoryLayout.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
-                if (bottom > oldBottom) historyScroll.post { historyScroll.smoothScrollTo(0, chatHistoryLayout.height) }
-            }
-            chatBox.addView(conversation, LinearLayout.LayoutParams(-1, dp((context.resources.configuration.screenHeightDp - 365).coerceAtLeast(220))))
-
-			askQuestion = { qText: String ->
-				if (qText.isNotBlank()) {
-					
-					appendMessage(qText, isUser = true)
-
-					val thinking = TextView(context).apply {
-						text = "Rupi está escribiendo..."
-						typeface = RupiUi.fontBody(context)
-						textSize = 12.5f
-						setTextColor(RupiUi.FOREST)
-						setPadding(dp(40), dp(4), dp(14), dp(4))
-					}
-					chatHistoryLayout.addView(thinking)
-
-					Thread {
-						val reply = try {
-							val url = java.net.URI("http://127.0.0.1:8000/api/v1/ia/tutor/chat").toURL()
-							val conn = url.openConnection() as java.net.HttpURLConnection
-							conn.connectTimeout = 3000
-							conn.readTimeout = 10000
-							conn.requestMethod = "POST"
-							conn.setRequestProperty("Content-Type", "application/json")
-							conn.doOutput = true
-							val body = org.json.JSONObject()
-								.put("message", qText)
-								.put("context", org.json.JSONObject()
-									.put("currentGrade", StudentIdentity.gradeName ?: "primaria")
-									.put("currentSubject", "Primaria Peru")
-									.put("roadmapTitle", "Aventura Rupi")
-								)
-							conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-							if (conn.responseCode in 200..299) {
-								val res = conn.inputStream.bufferedReader().use { it.readText() }
-								org.json.JSONObject(res).optString("reply", "")
-							} else {
-								generateOfflineTutorResponse(qText)
-							}
-						} catch (_: Exception) {
-							generateOfflineTutorResponse(qText)
-						}
-						context.let {
-							(it as? android.app.Activity)?.runOnUiThread {
-								chatHistoryLayout.removeView(thinking)
-								appendMessage(reply, isUser = false)
-							}
-						}
-					}.start()
-				}
-			}
-
-			val suggestions = listOf(
-				"¿Cómo resuelvo fracciones de primaria?",
-				"¿Qué es la fotosíntesis en ciencias?",
-				"¿Quiénes fueron los Incas en el Perú?",
-				"Dame un consejo para mi meta de hoy"
-			)
-			val labels = listOf("½  Fracciones", "☘  Fotosíntesis", "⌂  Los incas", "◎  Mi meta de hoy")
-            suggestions.chunked(2).forEachIndexed { rowIndex, prompts ->
-                val row = LinearLayout(context)
-                suggestionsContainer.addView(row)
-                prompts.forEachIndexed { column, prompt ->
-				val btn = Button(context).apply {
-					text = labels[rowIndex * 2 + column]
-					isAllCaps = false
-					minHeight = dp(48)
-					typeface = RupiUi.fontBody(context)
-					textSize = 12.5f
-					background = RupiUi.rounded(Color.rgb(242, 249, 223), dp(12).toFloat(), dp(1), RupiUi.LEAF)
-					setTextColor(RupiUi.FOREST)
-					setPadding(dp(12), dp(6), dp(12), dp(6))
-					setOnClickListener { askQuestion(prompt) }
-				}
-				row.addView(btn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-                }
-			}
-			chatBox.addView(suggestionsContainer)
-
-			val inputBar = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-				background = RupiUi.rounded(Color.WHITE, dp(24).toFloat(), dp(1), RupiUi.LINE)
-				setPadding(dp(14), dp(4), dp(6), dp(4))
-			}
-			chatInput = EditText(context).apply {
-				hint = "Escribe tu duda escolar aquí..."
-				setHintTextColor(RupiUi.MUTED)
-				setTextColor(RupiUi.FOREST)
-				textSize = 13.5f
-				typeface = RupiUi.fontBody(context)
-				background = null
-				isSingleLine = true
-			}
-			inputBar.addView(chatInput, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-
-			val sendBtn = ImageView(context).apply {
-				contentDescription = "Enviar pregunta"
-                    setImageResource(R.drawable.ic_send)
-				val d = drawable.mutate()
-				d.setTint(Color.WHITE)
-				setImageDrawable(d)
-				background = RupiUi.rounded(RupiUi.ORANGE, dp(20).toFloat(), 0, 0)
-				setPadding(dp(10), dp(10), dp(10), dp(10))
-				isClickable = true
-				isFocusable = true
-				setOnClickListener {
-					val message = chatInput.text.toString().trim()
-					if (message.isNotBlank()) {
-						chatInput.setText("")
-						askQuestion(message)
-					}
-				}
-			}
-			inputBar.addView(sendBtn, LinearLayout.LayoutParams(dp(40), dp(40)))
-			chatBox.addView(inputBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-			addView(chatBox, LinearLayout.LayoutParams(-1, -2))
+			buildTutorTab(scaffold, routesProvider, onAskTutor)
 		}
 		addView(tutorSection, LinearLayout.LayoutParams(-1, -2))
 

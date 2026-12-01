@@ -29,6 +29,7 @@ import pe.rupi.mobile.ui.screens.mountTopicsScreen
 import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
 import pe.rupi.mobile.ui.screens.StudentIdentity
+import pe.rupi.mobile.ui.screens.TutorSession
 import pe.rupi.mobile.ui.screens.refreshStudentGreetings
 import pe.rupi.mobile.ui.screens.renderProfileBadges
 import pe.rupi.mobile.ui.screens.renderQuestsLive
@@ -617,6 +618,10 @@ class MainActivity : ComponentActivity() {
       renderQuestsCard(host, gamificationVm.dailyGoalState.value)
      },
      onQuestsSelected = { gamificationVm.loadDailyGoal(force = true) },
+     routesProvider = { topicsVm.uiState.value.routes },
+     onAskTutor = { routeId, message, history, onReply, onError ->
+      topicsVm.askTutor(routeId, message, history, onReply, onError)
+     },
      onBadgesReady = { host ->
       profileBadgesHost = host
       renderBadgesCard(host, gamificationVm.achievementsState.value)
@@ -907,6 +912,7 @@ class MainActivity : ComponentActivity() {
  private fun clearAllFeatureViewModels() {
   topicsTab = 0
   StudentIdentity.clear()
+  TutorSession.clear()
   topicsVm.clear()
   routeLessonVm.clear()
   gamificationVm.clear()

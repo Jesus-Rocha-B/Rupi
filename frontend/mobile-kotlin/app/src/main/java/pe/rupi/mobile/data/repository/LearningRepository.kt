@@ -18,6 +18,7 @@ interface LearningRepository {
  suspend fun startLesson(routeId: String, nodeId: String): LessonDetail
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
+ suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
 }
 
 class DefaultLearningRepository(
@@ -47,4 +48,7 @@ class DefaultLearningRepository(
 
  override suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult =
   remote.completeNode(routeId, nodeId)
+
+ override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
+  remote.askTutor(routeId, message.trim(), history)
 }

@@ -48,6 +48,7 @@ interface RupiRemoteDataSource {
  suspend fun getLeaderboard(): ClassroomLeaderboard
  suspend fun getBadges(): List<StudentBadge>
  suspend fun getProfileSummary(): ProfileSummary
+ suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
  suspend fun getDailyChallenge(): DailyChallenge
@@ -188,6 +189,16 @@ class DefaultRupiRemoteDataSource(
   }
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), JSONObject(), json).badges
  }
+
+ override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
+  withContext(ioDispatcher) {
+   val turns = JSONArray()
+   history.forEach { (role, content) -> turns.put(JSONObject().put("role", role).put("content", content)) }
+   val body = JSONObject().put("message", message).put("history", turns)
+   if (routeId != null) body.put("routeId", routeId)
+   val json = JSONObject(sessionHolder.require().request("/api/v1/student/tutor/chat", "POST", body))
+   json.optString("reply").ifBlank { throw IllegalStateException("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
+  }
 
  override suspend fun getProfileSummary(): ProfileSummary = withContext(ioDispatcher) {
   val json = JSONObject(sessionHolder.require().request("/api/v1/student/dashboard/summary"))

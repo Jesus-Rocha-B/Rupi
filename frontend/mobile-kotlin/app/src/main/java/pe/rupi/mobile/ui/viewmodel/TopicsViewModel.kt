@@ -16,6 +16,7 @@ class TopicsViewModel(
 ) : ViewModel() {
 
  private var activeJob: Job? = null
+ private var tutorJob: Job? = null
 
  private val _uiState = MutableStateFlow(TopicsUiState())
  val uiState: StateFlow<TopicsUiState> = _uiState.asStateFlow()
@@ -53,6 +54,26 @@ class TopicsViewModel(
   }
  }
 
+ /**
+  * Pregunta al tutor Rupi por el servidor (con la sesión del estudiante). No toca el estado de la
+  * pantalla de rutas: la respuesta o el error llegan solo por los callbacks.
+  */
+ fun askTutor(
+  routeId: String?,
+  message: String,
+  history: List<Pair<String, String>>,
+  onReply: (String) -> Unit,
+  onError: (String) -> Unit
+ ) {
+  tutorJob?.cancel()
+  tutorJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> onError(msg) }
+  ) {
+   onReply(learningRepository.askTutor(routeId, message, history))
+  }
+ }
+
  fun invalidateCache() {
   _uiState.value = _uiState.value.copy(routesLoaded = false)
  }
@@ -64,6 +85,8 @@ class TopicsViewModel(
  fun clear() {
   activeJob?.cancel()
   activeJob = null
+  tutorJob?.cancel()
+  tutorJob = null
   _uiState.value = TopicsUiState()
  }
 }
