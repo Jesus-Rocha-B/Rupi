@@ -10,7 +10,7 @@ Implementación: 26 de octubre de 2026.
 3. **Guardar los recursos para el repaso posterior y su consulta sin conexión.** Esta es la tarea adicional.
 
 ## Recorrido y estado real
-Estudiante web: ruta → lección disponible → Ver resumen visual. Preparar resumen cuando haya proveedor configurado; leer conceptos, pasos, ejemplo y recordatorio. Se incluye texto continuo, descarga y reporte.
+Estudiante web: ruta → lección disponible → Ver resumen visual. Preparar resumen cuando haya proveedor configurado; leer un mapa de ideas con conceptos, secuencia de pasos, ejemplo y recordatorio. Se incluye texto continuo, descarga y reporte. La copia HTML descargada usa la misma jerarquía visual y sigue funcionando sin red.
 Profesor: reportes → aula/ruta → Revisión docente de resúmenes visuales. Aprobar o retirar con una nota de revisión.
 Kotlin: tema → Ver resumen visual → Guardar para consultar sin conexión. Las copias se abren desde Resúmenes descargados, incluso sin sesión; solo contienen contenido educativo compartido, nunca credenciales ni datos del estudiante.
 

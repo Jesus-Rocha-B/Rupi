@@ -9,14 +9,15 @@ export function SummaryContent({ item }: { item: Summary }) {
  const d = item.content
  if (!d) return null
  return <div className="visual-sheet">
-  <p className="visual-label">Contenido asistido por IA · {item.grade}.º de primaria</p>
-  <h3>{d.title}</h3>
-  <ListenButton subject="el resumen visual" text={[d.title, ...d.concepts.map(c => c.title + ': ' + c.text), 'Paso a paso.', ...d.steps.map((s, i) => `Paso ${i + 1}: ${s}`), 'Ejemplo explicado: ' + d.example, 'Para recordar: ' + d.remember].join(' ')} />
-  <p>{item.state === 'REVISADO_DOCENTE' ? 'Revisado por docente' : 'Validación automática: puede contener errores. No sustituye la revisión docente.'}</p>
-  <div className="visual-concepts">{d.concepts.map((c, i) => <article key={i}><span aria-hidden="true" className="visual-number">{i + 1}</span><h4>{c.title}</h4><p>{c.text}</p></article>)}</div>
-  <h4>Paso a paso</h4><ol className="visual-steps">{d.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-  <article><h4>Ejemplo explicado</h4><p>{d.example}</p></article>
-  <aside><h4>Para recordar</h4><p>{d.remember}</p></aside>
+  <header className="visual-sheet-header"><p className="visual-label">Mi mapa de ideas · {item.grade}.º de primaria</p>
+   <h3>{d.title}</h3><p>{item.area} · {item.topic}</p>
+   <ListenButton subject="el resumen visual" text={[d.title, ...d.concepts.map(c => c.title + ': ' + c.text), 'Paso a paso.', ...d.steps.map((s, i) => `Paso ${i + 1}: ${s}`), 'Ejemplo explicado: ' + d.example, 'Para recordar: ' + d.remember].join(' ')} />
+  </header>
+  <p className="visual-review-state">{item.state === 'REVISADO_DOCENTE' ? 'Revisado por docente' : 'Contenido asistido por IA. Puede contener errores; consulta a tu docente si tienes dudas.'}</p>
+  <section aria-label="Ideas principales"><h4>Ideas principales</h4><div className="visual-concepts">{d.concepts.map((c, i) => <article key={i}><span aria-hidden="true" className="visual-number">{i + 1}</span><h5>{c.title}</h5><p>{c.text}</p></article>)}</div></section>
+  <section aria-label="Paso a paso"><h4>Paso a paso</h4><ol className="visual-steps">{d.steps.map((s, i) => <li key={i}><span>{s}</span></li>)}</ol></section>
+  <div className="visual-conclusion"><article><h4>Ejemplo explicado</h4><p>{d.example}</p></article>
+   <aside><h4>Para recordar</h4><p>{d.remember}</p></aside></div>
   <details><summary>Leer como texto continuo</summary><p>{d.concepts.map(c => c.title + ': ' + c.text).join(' ')}</p><p>{d.steps.join(' ')}</p><p>{d.example}</p><p>{d.remember}</p></details>
   <p className="assigned-note">Tema: {item.topic} · Fuente: {item.source}</p>
  </div>
