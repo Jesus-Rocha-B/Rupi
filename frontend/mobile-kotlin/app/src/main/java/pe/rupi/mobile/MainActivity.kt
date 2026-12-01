@@ -28,6 +28,7 @@ import pe.rupi.mobile.ui.screens.mountLoginScreen
 import pe.rupi.mobile.ui.screens.mountTopicsScreen
 import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
+import pe.rupi.mobile.ui.screens.renderProfileBadges
 import pe.rupi.mobile.ui.screens.renderProfileNotices
 import pe.rupi.mobile.ui.screens.renderProfileSummary
 import pe.rupi.mobile.ui.screens.renderDailyChallengeBody
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
  private var topicsRoutesContainer: LinearLayout? = null
  private var topicsTab: Int = 0
  private var profileNoticesHost: android.widget.LinearLayout? = null
+ private var profileBadgesHost: android.widget.LinearLayout? = null
  private var profileSummaryHost: android.widget.LinearLayout? = null
  private var lastRenderedRoutesLoaded: Boolean = false
  private var lastRenderedRoutes: Any? = null
@@ -273,6 +275,14 @@ class MainActivity : ComponentActivity() {
          }
         )
        }
+      }
+     }
+    }
+
+    launch {
+     gamificationVm.achievementsState.collect { state ->
+      if (navigationVm.current is NavDestination.Topics) {
+       profileBadgesHost?.let { renderBadgesCard(it, state) }
       }
      }
     }
@@ -580,7 +590,12 @@ class MainActivity : ComponentActivity() {
      },
      onProfileSelected = {
       gamificationVm.loadProfile(force = true)
+      gamificationVm.loadAchievements(force = true)
       notificationsVm.load(force = true)
+     },
+     onBadgesReady = { host ->
+      profileBadgesHost = host
+      renderBadgesCard(host, gamificationVm.achievementsState.value)
      },
      onNoticesReady = { host ->
       profileNoticesHost = host
@@ -590,6 +605,7 @@ class MainActivity : ComponentActivity() {
      onTabChanged = { topicsTab = it }
     )
     gamificationVm.loadProfile()
+    gamificationVm.loadAchievements()
     notificationsVm.load()
     val tState = topicsVm.uiState.value
     if (!tState.routesLoaded && !tState.isLoading) {
@@ -816,6 +832,13 @@ class MainActivity : ComponentActivity() {
  private fun backToTopics() {
   if (!navigationVm.popTo { it is NavDestination.Topics }) {
    navigationVm.resetTo(NavDestination.Topics)
+  }
+ }
+
+ private fun renderBadgesCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.AchievementsUiState) {
+  renderProfileBadges(scaffold, host, state) {
+   gamificationVm.loadAchievements(force = true)
+   navigationVm.navigateTo(NavDestination.Achievements)
   }
  }
 

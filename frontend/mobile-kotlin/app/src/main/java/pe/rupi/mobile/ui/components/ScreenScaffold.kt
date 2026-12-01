@@ -110,8 +110,8 @@ class ScreenScaffold(
  }
 
  fun mountDuolingoShell(
-  streakDays: Int = 0,
-  xpPoints: Int = 0,
+  streakDays: Int = -1,
+  xpPoints: Int = -1,
   hearts: Int = 5,
   activeTab: Int = 0,
  hideTopBarTabs: Set<Int> = emptySet(),
@@ -182,8 +182,10 @@ class ScreenScaffold(
   }
 
   fun statParams() = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(5) }
-  val streakItem = statItem(R.drawable.ic_flame, "$streakDays", Color.rgb(235, 131, 36))
-  val xpItem = statItem(R.drawable.ic_gem, "$xpPoints", Color.rgb(0, 145, 176))
+  // Un valor negativo significa "todavía sin dato real": se muestra un guion, nunca un cero falso.
+  fun shown(n: Int) = if (n < 0) "–" else "$n"
+  val streakItem = statItem(R.drawable.ic_flame, shown(streakDays), Color.rgb(235, 131, 36))
+  val xpItem = statItem(R.drawable.ic_gem, shown(xpPoints), Color.rgb(0, 145, 176))
   shellStreakLabel = streakItem.getChildAt(1) as TextView
   shellXpLabel = xpItem.getChildAt(1) as TextView
   topBar.addView(streakItem, statParams())

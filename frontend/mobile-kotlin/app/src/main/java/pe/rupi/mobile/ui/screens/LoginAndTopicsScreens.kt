@@ -258,7 +258,8 @@ fun mountTopicsScreen(
 	onProfileSelected: () -> Unit = {},
 	initialTab: Int = 0,
 	onTabChanged: (Int) -> Unit = {},
-	onNoticesReady: (LinearLayout) -> Unit = {}
+	onNoticesReady: (LinearLayout) -> Unit = {},
+	onBadgesReady: (LinearLayout) -> Unit = {}
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -284,8 +285,8 @@ fun mountTopicsScreen(
 	}
 
 	scaffold.mountDuolingoShell(
-		streakDays = 0,
-		xpPoints = 0,
+		streakDays = -1,
+		xpPoints = -1,
 		hearts = 5,
 		activeTab = initialTab,
 		hideTopBarTabs = setOf(2, 3, 4),
@@ -789,6 +790,9 @@ fun mountTopicsScreen(
 			val summaryHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(summaryHost, LinearLayout.LayoutParams(-1, -2))
 			onProfileReady(summaryHost)
+			val badgesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+			addView(badgesHost, LinearLayout.LayoutParams(-1, -2))
+			onBadgesReady(badgesHost)
 			val noticesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 			onNoticesReady(noticesHost)

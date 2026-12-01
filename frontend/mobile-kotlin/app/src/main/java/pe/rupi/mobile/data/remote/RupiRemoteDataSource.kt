@@ -175,7 +175,17 @@ class DefaultRupiRemoteDataSource(
  }
 
  override suspend fun getBadges(): List<StudentBadge> = withContext(ioDispatcher) {
-  val json = JSONArray(sessionHolder.require().request("/api/v1/student/badges"))
+  val client = sessionHolder.require()
+  val json = try {
+   JSONArray(client.request("/api/v1/student/badges/catalog"))
+  } catch (e: RupiSessionExpired) {
+   throw e
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (_: Exception) {
+   // Servidor anterior sin catálogo: se muestran al menos las insignias ganadas, sin romper Logros.
+   JSONArray(client.request("/api/v1/student/badges"))
+  }
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), JSONObject(), json).badges
  }
 

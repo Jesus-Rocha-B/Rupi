@@ -4,7 +4,8 @@ data class ExperienceSummary(val totalXp: Int)
 
 data class StreakSummary(val days: Int, val atRisk: Boolean)
 
-data class StudentBadge(val name: String, val description: String?)
+/** Insignia del catálogo del servidor; `earned` indica si el estudiante ya la ganó. */
+data class StudentBadge(val code: String, val name: String, val description: String?, val earned: Boolean)
 
 data class LeaderboardEntry(
  val rank: Int,

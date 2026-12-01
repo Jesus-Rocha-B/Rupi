@@ -47,16 +47,7 @@ fun renderAchievementsBody(
    }
   }
 
-  card {
-   text("Mis insignias", 20)
-   if (overview.badges.isEmpty()) {
-    muted("Todavía no tienes insignias. Termina paradas y rutas para ganarlas.")
-   }
-   overview.badges.forEach { badge ->
-    chip(badge.name, Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5), iconRes = R.drawable.ic_award)
-    badge.description?.let { muted(it) }
-   }
-  }
+  renderBadgeCatalog(overview.badges)
 
   card {
    val board = overview.leaderboard

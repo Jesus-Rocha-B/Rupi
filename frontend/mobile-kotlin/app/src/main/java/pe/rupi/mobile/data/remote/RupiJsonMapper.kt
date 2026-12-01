@@ -171,7 +171,12 @@ object RupiJsonMapper {
   }
   val badges = List(badgesJson.length()) { i ->
    val b = badgesJson.getJSONObject(i)
-   StudentBadge(name = b.optString("name"), description = optNonNullString(b, "description"))
+   StudentBadge(
+    code = b.optString("code"),
+    name = b.optString("name"),
+    description = optNonNullString(b, "description"),
+    earned = b.optBoolean("earned", true)
+   )
   }
   return AchievementsOverview(
    experience = ExperienceSummary(totalXp = experienceJson.optInt("totalXp")),
