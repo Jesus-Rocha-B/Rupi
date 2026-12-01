@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
  private var lastRenderedNotifications: Any? = null
  private var lastRenderedAiPractice: Any? = null
  private var lastRenderedFlashcards: Any? = null
+ private var lastFlashcardsError: String? = null
  private var lastRenderedVisualSummary: Any? = null
  private var lastRenderedSavedSummaries: Any? = null
 
@@ -475,8 +476,11 @@ class MainActivity : ComponentActivity() {
       if (navigationVm.current is NavDestination.Flashcards) {
        scaffold.isBusy = state.isLoading
        scaffold.updateNotice(state.notice)
-       if (lastRenderedFlashcards !== state.deck) {
+       // También se vuelve a dibujar cuando no hay mazo y cambia el error, para mostrar "Recuperar mi repaso".
+       val flashcardsError = if (state.deck == null && !state.isLoading) state.notice?.text else null
+       if (lastRenderedFlashcards !== state.deck || flashcardsError != lastFlashcardsError) {
         lastRenderedFlashcards = state.deck
+        lastFlashcardsError = flashcardsError
         renderFlashcardsBody(
          scaffold = scaffold,
          state = state,
