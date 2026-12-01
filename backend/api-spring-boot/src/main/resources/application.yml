@@ -36,7 +36,7 @@ rupi:
     ia-url: ${RUPI_TUTOR_IA_URL:http://127.0.0.1:8000/api/v1/ia/tutor/chat}
 
   ai:
-    moderation-url: ${RUPI_ADMIN_URL:http://127.0.0.1:8182}
+    moderation-url: ${RUPI_ADMIN_URL:http://127.0.0.1:8082}
     endpoint: ${RUPI_AI_ENDPOINT:}
     key: ${RUPI_AI_KEY:}
     provider: ${RUPI_AI_PROVIDER:}

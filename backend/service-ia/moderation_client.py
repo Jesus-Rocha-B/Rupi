@@ -16,7 +16,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _request(path, payload):
-    base = os.environ.get('RUPI_ADMIN_URL', 'http://127.0.0.1:8182').strip().rstrip('/')
+    base = os.environ.get('RUPI_ADMIN_URL', 'http://127.0.0.1:8082').strip().rstrip('/')
     token = os.environ.get('RUPI_MONITOR_TOKEN', '').strip()
     uri = urlparse(base)
     if not token or not (uri.scheme == 'https' or (uri.scheme == 'http' and uri.hostname in ('127.0.0.1', 'localhost', '::1'))):

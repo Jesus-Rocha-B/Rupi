@@ -19,6 +19,8 @@ Las preguntas, alternativas, intentos y respuestas reutilizan evaluacion_* exist
 UUID de solicitud, bloqueo transaccional y un intento activo por nodo evitan duplicados. Límite de cinco solicitudes por hora y estudiante; generación caducada a los dos minutos recuperable. Dos llamadas acotadas al proveedor (generación y revisión), sin reintentos automáticos. Si falla, solo se reutiliza material revisado por docente del mismo contexto. Los reportes retiran el cuestionario hasta revisión.
 
 ## Configuración pendiente
+Si usas Gemini, ejecuta `powershell -File scripts/Configurar-IA.ps1 -Gemini` desde la raíz del proyecto. Indica un modelo Gemini compatible con respuestas JSON y pega la clave **nueva** solo en el aviso oculto de PowerShell. El script guarda la credencial cifrada para el usuario Windows en `.local` y configura el endpoint compatible con Chat Completions. Reinicia Spring Boot para cargarla; si ya estaba ejecutándose, `Iniciar-Rupi.ps1` no reinicia ese proceso automáticamente. La moderación requiere Django en el puerto 8082 y el token compartido del monitor.
+
 Configurar PRIVADAMENTE en el entorno de Spring Boot:
 - RUPI_AI_ENDPOINT: URL HTTPS completa de un endpoint compatible con Chat Completions.
 - RUPI_AI_PROVIDER: nombre real del proveedor.
