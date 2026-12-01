@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, FlaskConical, History, LockKeyhole, LogOut, MessageSquare, MonitorSmartphone, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { Activity, ArrowLeftRight, BarChart3, BookOpen, ChevronDown, DatabaseBackup, FlaskConical, History, LockKeyhole, LogOut, MessageSquare, MonitorSmartphone, ShieldAlert, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { AdminApiError, adminLogout, fetchAdminSession, type Administrator } from '../../services/adminApi'
 import { AccessPolicyView } from './AccessPolicyView'
 import { AccountsView } from './AccountsView'
@@ -50,6 +50,7 @@ const GROUPS: { label: string; icon: typeof Users; sections: SectionId[] }[] = [
 const MODERATION_TABS: { id: ModerationTab; label: string; icon: typeof Users; permission?: string }[] = [
   { id: 'rules', label: 'Reglas de lenguaje', icon: ShieldCheck },
   { id: 'tests', label: 'Pruebas de respuestas', icon: FlaskConical },
+  { id: 'prompts', label: 'Seguridad de instrucciones', icon: ShieldAlert },
   { id: 'history', label: 'Historial de cambios', icon: History },
   { id: 'interactions', label: 'Historial IA', icon: MessageSquare, permission: 'interacciones.ver' },
 ]

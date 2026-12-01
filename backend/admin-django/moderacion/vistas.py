@@ -3,7 +3,7 @@ from django.conf import settings
 from django.db import DatabaseError
 from identidad.respuestas import api, leer_json, json_ok, json_error
 from identidad.sesion import requiere_permiso
-from . import motor, servicio, interacciones
+from . import motor, servicio, interacciones, instrucciones
 
 
 @api({'GET', 'PUT'})
@@ -38,14 +38,28 @@ def publicar(request):
 
 
 @api({'POST'}, exigir_origen=False)
-# CAPAS DE VALIDACIÓN EXISTENTES: exige token interno antes de evaluar y registrar la respuesta.
-# Es un punto de referencia para diseñar la HU-55, no una implementación completa de esa historia.
 def interna(request):
     expected = settings.RUPI_MONITOR_TOKEN
     received = request.headers.get('X-Rupi-Monitor-Token', '')
     if not expected or not hmac.compare_digest(expected.encode(), received.encode()): return json_error('No autorizado.', 401)
     try: return json_ok(interacciones.registrar(leer_json(request, max_bytes=150_000)))
     except DatabaseError: return json_error('La evaluación no está disponible. No mostrar la respuesta.', 503)
+
+
+@api({'POST'})
+@requiere_permiso('moderacion.ver')
+def probar_instrucciones(request):
+    decision = instrucciones.evaluar(leer_json(request, max_bytes=300_000).get('texto'))
+    return privado(decision)
+
+
+@api({'POST'}, exigir_origen=False)
+def validar_instrucciones(request):
+    expected = settings.RUPI_MONITOR_TOKEN
+    received = request.headers.get('X-Rupi-Monitor-Token', '')
+    if not expected or not hmac.compare_digest(expected.encode(), received.encode()): return json_error('No autorizado.', 401)
+    decision = instrucciones.evaluar(leer_json(request, max_bytes=300_000).get('texto'))
+    return privado(decision)
 
 
 @api({'GET'})

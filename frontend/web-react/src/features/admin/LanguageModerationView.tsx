@@ -4,9 +4,10 @@ import { AdminApiError, fetchLanguageRules, saveLanguageRules, evaluateLanguage,
 import { AdminSelect } from './AdminSelect'
 import './LanguageModeration.css'
 import { InteractionHistoryView } from './InteractionHistoryView'
+import { PromptSafetyView } from './PromptSafetyView'
 
 // SEMANA 11 · HU-53: el padre coordina el borrador de reglas, las pruebas y la publicación.
-export type ModerationTab = 'rules' | 'tests' | 'history' | 'interactions'
+export type ModerationTab = 'rules' | 'tests' | 'prompts' | 'history' | 'interactions'
 
 export function LanguageModerationView({ admin, onSessionLost, tab, onTabChange }: { admin: Administrator; onSessionLost: (message: string) => void; tab: ModerationTab; onTabChange: (tab: ModerationTab) => void }) {
   const [data, setData] = useState<LanguageState | null>(null)
@@ -68,6 +69,7 @@ export function LanguageModerationView({ admin, onSessionLost, tab, onTabChange 
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
   if (tab === 'interactions') return <InteractionHistoryView admin={admin} onSessionLost={onSessionLost} />
+  if (tab === 'prompts') return <PromptSafetyView onSessionLost={onSessionLost} />
 
   const pageCopy = {
     rules: { title: 'Reglas de lenguaje', description: 'Configura las frases que Rupi debe bloquear en sus respuestas.' },

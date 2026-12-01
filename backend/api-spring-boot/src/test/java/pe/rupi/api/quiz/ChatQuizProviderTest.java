@@ -16,6 +16,14 @@ class ChatQuizProviderTest {
  LearningContext context=new LearningContext(3,"MAT","Sumas","Hay cuatro puestos junto a la fuente y tres junto a los arcos. En total hay siete puestos.");
  Draft draft(){return new QuizValidationTest().valid();}
  ChatQuizProvider provider(HttpClient client){return new ChatQuizProvider("https://example.test/v1/chat/completions","test-fixture-not-real","TEST_ONLY","fixture",mock(ModerationClient.class)){@Override HttpClient client(){return client;}};}
+ @Test void unsafeInputNeverReachesProvider() {
+  var client=mock(HttpClient.class);
+  var moderation=mock(ModerationClient.class);
+  doThrow(new IllegalStateException("Bloqueado")).when(moderation).requirePromptAllowed(anyString());
+  var provider=new ChatQuizProvider("https://example.test/v1/chat/completions","test-fixture-not-real","TEST_ONLY","fixture",moderation){@Override HttpClient client(){return client;}};
+  assertThrows(IllegalStateException.class,()->provider.generate(context));
+  verify(client,never()).sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+ }
  @Test void generationAndReviewUseTwoBoundedRequests() {
   var client=mock(HttpClient.class);
   when(client.sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))

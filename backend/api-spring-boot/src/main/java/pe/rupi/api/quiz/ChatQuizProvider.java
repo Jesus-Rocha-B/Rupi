@@ -40,6 +40,7 @@ public class ChatQuizProvider implements QuizProvider {
   return call(instructions,data);
  }
  private String call(String instructions,Object data) throws Exception {
+  moderation.requirePromptAllowed(QuizValidation.JSON.writeValueAsString(data));
   String payload=QuizValidation.JSON.writeValueAsString(Map.of("model",model,"response_format",Map.of("type","json_object"),
    "messages",List.of(Map.of("role","system","content",instructions),Map.of("role","user","content",QuizValidation.JSON.writeValueAsString(data)))));
   var request=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(12)).header("Authorization","Bearer "+key)

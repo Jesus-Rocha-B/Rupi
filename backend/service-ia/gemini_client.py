@@ -5,7 +5,7 @@ import json
 import urllib.request
 import urllib.error
 from pathlib import Path
-from moderation_client import check_response
+from moderation_client import check_response, check_prompt
 
 
 class IANoConfigurada(RuntimeError):
@@ -40,6 +40,7 @@ def get_api_key() -> str:
 
 def call_gemini(system_instruction: str, user_content: str, json_mode: bool = False, model: str = "gemini-flash-lite-latest", audit=None) -> str:
     """Llama a la API de Google Gemini en su capa gratuita."""
+    check_prompt(user_content)
     api_key = get_api_key()
     if not api_key:
         raise IANoConfigurada("No se ha configurado GEMINI_API_KEY. Agrégala en .local/env.ps1")

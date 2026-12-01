@@ -33,6 +33,8 @@ export const saveLanguageRules = (numero: number | null, revision: number, confi
 export const evaluateLanguage = (numero: number, revision: number, texto: string) => post<LanguageDecision>('moderacion/evaluar', { numero, revision, texto })
 export const testLanguageRules = (numero: number, revision: number) => post<{ estado: LanguageState; resultados: { caso: string; correcto: boolean }[] }>('moderacion/probar', { numero, revision })
 export const publishLanguageRules = (numero: number, revision: number) => post<LanguageState>('moderacion/publicar', { numero, revision })
+export interface PromptDecision { permitida: boolean; categoria: string | null; capas: string[]; aviso: string }
+export const evaluatePrompt = (texto: string) => post<PromptDecision>('moderacion/validar-instrucciones', { texto })
 
 export interface AccountSummary {
   id: string

@@ -9,6 +9,7 @@ import os
 
 from extractor import extract_text_from_file
 from gemini_client import IAError, IANoConfigurada, call_gemini, get_api_key
+from moderation_client import PromptRejected, ModerationUnavailable
 from prompts import SYSTEM_ROADMAP_GENERATOR, SYSTEM_RUPI_TUTOR, assistance_mode_text, level_for_grade
 
 log = logging.getLogger("rupi.ia")
@@ -18,6 +19,10 @@ def _fallo(error: Exception, accion: str) -> HTTPException:
     """El detalle queda en el log del servidor; el cliente recibe un mensaje claro, sin trazas ni texto de Gemini."""
     if isinstance(error, IANoConfigurada):
         return HTTPException(status_code=503, detail="La IA todavía no está configurada en este servidor.")
+    if isinstance(error, PromptRejected):
+        return HTTPException(status_code=400, detail="Ese texto contiene instrucciones que Rupi no puede seguir. Reformula tu consulta.")
+    if isinstance(error, ModerationUnavailable):
+        return HTTPException(status_code=503, detail="La validación de seguridad no está disponible. Intenta de nuevo más tarde.")
     log.exception("Fallo al %s", accion)
     if isinstance(error, IAError):
         return HTTPException(status_code=502, detail="El servicio de IA no respondió bien. Intenta de nuevo en un momento.")
