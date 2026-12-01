@@ -55,14 +55,17 @@ public class QuizRepository {
  static String hash(Context c){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json(learning(c)).getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException(e);}}
  private Practice map(java.sql.ResultSet r) throws java.sql.SQLException {
   return new Practice(r.getString("id"),r.getString("estudiante_id"),r.getString("nodo_id"),r.getString("ruta_id"),
-   r.getString("cuestionario_id"),r.getString("intento_id"),("GENERANDO".equals(r.getString("estado")) && r.getTimestamp("creado_en").toInstant().isBefore(java.time.Instant.now().minusSeconds(120)))?"FALLIDO":r.getString("estado"),r.getString("origen"));
+   r.getString("cuestionario_id"),r.getString("intento_id"),r.getBoolean("caducada")?"FALLIDO":r.getString("estado"),r.getString("origen"));
+ }
+ private static String practiceSelect(String suffix) {
+  return "SELECT p.*, (p.estado='GENERANDO' AND p.creado_en<NOW(6)-INTERVAL 2 MINUTE) AS caducada FROM evaluacion_practica_ia p " + suffix;
  }
  public Optional<Practice> current(String student,String route,String node) {
-  return jdbc.query("SELECT * FROM evaluacion_practica_ia WHERE estudiante_id=:student AND ruta_id=:route AND nodo_id=:node ORDER BY creado_en DESC,id DESC LIMIT 1",
+  return jdbc.query(practiceSelect("WHERE p.estudiante_id=:student AND p.ruta_id=:route AND p.nodo_id=:node ORDER BY p.creado_en DESC,p.id DESC LIMIT 1"),
    p(student,route,node),(r,n)->map(r)).stream().findFirst();
  }
  public Practice own(String student,String id,boolean lock) {
-  return jdbc.query("SELECT * FROM evaluacion_practica_ia WHERE id=:id AND estudiante_id=:student"+(lock?" FOR UPDATE":""),
+  return jdbc.query(practiceSelect("WHERE p.id=:id AND p.estudiante_id=:student"+(lock?" FOR UPDATE":"")),
    Map.of("id",id,"student",student),(r,n)->map(r)).stream().findFirst()
    .orElseThrow(()->error(HttpStatus.NOT_FOUND,"Práctica no disponible."));
  }
@@ -83,23 +86,23 @@ public class QuizRepository {
   var params=p(student,c.route(),c.node()).addValue("request",request);
   jdbc.update("INSERT INTO evaluacion_limite_ia(estudiante_id) VALUES(:student) ON DUPLICATE KEY UPDATE estudiante_id=estudiante_id",params);
   jdbc.queryForObject("SELECT estudiante_id FROM evaluacion_limite_ia WHERE estudiante_id=:student FOR UPDATE",params,String.class);
-  var previous=jdbc.query("SELECT * FROM evaluacion_practica_ia WHERE estudiante_id=:student AND solicitud_id=:request",params,(r,n)->map(r));
+  var previous=jdbc.query(practiceSelect("WHERE p.estudiante_id=:student AND p.solicitud_id=:request"),params,(r,n)->map(r));
   if(!previous.isEmpty()) {
    if(!previous.getFirst().node().equals(c.node())||!previous.getFirst().route().equals(c.route())) throw error(HttpStatus.CONFLICT,"La solicitud ya pertenece a otra actividad.");
    return new Reservation(previous.getFirst(),false);
   }
   jdbc.update("""
    UPDATE evaluacion_practica_ia SET estado='FALLIDO' WHERE estudiante_id=:student AND estado='GENERANDO'
-    AND creado_en<UTC_TIMESTAMP(6)-INTERVAL 2 MINUTE
+    AND creado_en<NOW(6)-INTERVAL 2 MINUTE
    """,params);
   // A reported quiz must not keep a permanent active slot.
   jdbc.update("""
    UPDATE evaluacion_practica_ia p JOIN evaluacion_cuestionario_ia q ON q.id=p.cuestionario_id
     SET p.estado='RETIRADO' WHERE p.estudiante_id=:student AND p.estado='LISTO' AND q.estado IN ('REPORTADO','RECHAZADO')
    """,params);
-  var active=jdbc.query("SELECT * FROM evaluacion_practica_ia WHERE estudiante_id=:student AND nodo_id=:node AND estado IN ('GENERANDO','LISTO')",params,(r,n)->map(r));
+  var active=jdbc.query(practiceSelect("WHERE p.estudiante_id=:student AND p.nodo_id=:node AND p.estado IN ('GENERANDO','LISTO')"),params,(r,n)->map(r));
   if(!active.isEmpty())return new Reservation(active.getFirst(),false);
-  int count=jdbc.queryForObject("SELECT COUNT(*) FROM evaluacion_practica_ia WHERE estudiante_id=:student AND creado_en>UTC_TIMESTAMP(6)-INTERVAL 1 HOUR",params,Integer.class);
+  int count=jdbc.queryForObject("SELECT COUNT(*) FROM evaluacion_practica_ia WHERE estudiante_id=:student AND creado_en>NOW(6)-INTERVAL 1 HOUR",params,Integer.class);
   if(count>=5)throw error(HttpStatus.TOO_MANY_REQUESTS,"Ya realizaste varias prácticas. Continúa con tu lección y vuelve más tarde.");
   String id=UUID.randomUUID().toString();params.addValue("id",id);
   jdbc.update("""

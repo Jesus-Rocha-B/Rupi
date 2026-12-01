@@ -1,8 +1,10 @@
 # HU-21 · Cuestionarios cortos asistidos por IA
 
-> Actualizacion posterior: APK compilado y probado en emulador con datos aislados. Falta proveedor/clave para validar IA real. Ver [validacion actual](VALIDACION-ANDROID-Y-CONFIGURACION-IA.md). Los limites Android de abajo corresponden a la entrega inicial.
+> Verificación local del 1 de diciembre de 2026: Gemini `gemini-3.5-flash-lite` generó tres preguntas para «Números en la plaza». Spring devolvió `LISTO`, guardó una respuesta con explicación y recuperó el avance tras una nueva consulta. La clave permanece cifrada en `.local`, fuera de Git. El tema corto «Fracciones en la Repartición del Pan de Feria» devolvió cero preguntas; la aplicación lo rechazó correctamente. Se corrigió la caducidad y cuota de las prácticas para comparar `creado_en` con `NOW()` de la misma base, pues la columna usa `CURRENT_TIMESTAMP` local. Las pruebas de Spring seleccionadas pasaron.
 
-Implementado el 26 de octubre de 2026. Sin proveedor ni clave de IA configurados: la generación real está deshabilitada. No se han generado cuestionarios reales ni introducido ejemplos en TiDB.
+> La validación Android y los límites históricos de la entrega inicial están en [validación Android](VALIDACION-ANDROID-Y-CONFIGURACION-IA.md).
+
+Implementado el 26 de octubre de 2026. En esa entrega inicial no se había configurado un proveedor ni generado cuestionarios reales.
 
 ## Tareas y recorrido
 1. Definir preguntas desde el tema, grado, área y contenido de un nodo accesible.
