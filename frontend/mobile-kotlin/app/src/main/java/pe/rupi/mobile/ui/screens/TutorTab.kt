@@ -14,6 +14,7 @@ import android.widget.TextView
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
+import pe.rupi.mobile.ui.components.ChatFormat
 import pe.rupi.mobile.ui.components.ScreenScaffold
 
 /**
@@ -195,7 +196,11 @@ fun buildTutorTab(
    else RupiUi.rounded(Color.rgb(255, 253, 246), dp(16).toFloat(), dp(1), RupiUi.LINE)
    setPadding(dp(14), dp(10), dp(14), dp(10))
   }
-  bubble.addView(label(context, text, 14f, RupiUi.FOREST).apply { setLineSpacing(0f, 1.25f) })
+  bubble.addView(label(context, text, 14f, RupiUi.FOREST).apply {
+   setLineSpacing(0f, 1.25f)
+   // Lo que escribe Rupi trae **negrita** y guiones; lo que escribe el niño se muestra tal cual.
+   if (!isUser) this.text = ChatFormat.toSpannable(text, RupiUi.fontExtraBold(context))
+  })
   bubbleRow.addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
    if (isUser) leftMargin = dp(36) else rightMargin = dp(28)
   })
