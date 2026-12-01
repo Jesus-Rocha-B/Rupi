@@ -278,6 +278,10 @@ class MainActivity : ComponentActivity() {
          onOpenFlashcards = { topic ->
           studyResourcesVm.loadFlashcards(topic, force = true)
           navigationVm.navigateTo(NavDestination.Flashcards(topic))
+         },
+         onOpenVisualSummary = { topic ->
+          studyResourcesVm.loadVisualSummary(topic, force = true)
+          navigationVm.navigateTo(NavDestination.VisualSummary(topic))
          }
         )
        }
@@ -770,6 +774,10 @@ class MainActivity : ComponentActivity() {
      onOpenFlashcards = { topic ->
       studyResourcesVm.loadFlashcards(topic, force = true)
       navigationVm.navigateTo(NavDestination.Flashcards(topic))
+     },
+     onOpenVisualSummary = { topic ->
+      studyResourcesVm.loadVisualSummary(topic, force = true)
+      navigationVm.navigateTo(NavDestination.VisualSummary(topic))
      }
     )
     scaffold.updateNotice(state.notice)

@@ -493,7 +493,8 @@ fun renderLessonBody(
 	onCompleteNode: () -> Unit,
 	onOpenNextNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onOpenAiPractice: (StudyTopic) -> Unit,
-	onOpenFlashcards: (StudyTopic) -> Unit
+	onOpenFlashcards: (StudyTopic) -> Unit,
+	onOpenVisualSummary: (StudyTopic) -> Unit
 ) {
 	val route = state.route ?: return
 	val node = state.node ?: return
@@ -934,5 +935,6 @@ fun renderLessonBody(
 		)
 		button("Practicar con Rupi (IA)", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
 		button("Repasar con tarjetas", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_book) { onOpenFlashcards(topic) }
+		button("Ver resumen visual", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
 	}
 }
