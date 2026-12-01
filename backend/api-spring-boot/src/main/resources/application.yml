@@ -31,6 +31,10 @@ rupi:
     token: ${RUPI_MONITOR_TOKEN:}
 
 
+  # Tutor Rupi del móvil: Spring consulta al servicio de IA (que solo escucha en local y no exige sesión).
+  tutor:
+    ia-url: ${RUPI_TUTOR_IA_URL:http://127.0.0.1:8000/api/v1/ia/tutor/chat}
+
   ai:
     moderation-url: ${RUPI_ADMIN_URL:http://127.0.0.1:8182}
     endpoint: ${RUPI_AI_ENDPOINT:}
