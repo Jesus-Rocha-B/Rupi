@@ -12,7 +12,6 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -543,28 +542,6 @@ fun mountTopicsScreen(
 			val noticesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 			onNoticesReady(noticesHost)
-
-			// Skin equipada del evento inca: la tarjeta toma el crema de la ilustración para que no se vea el recuadro.
-			addView(object : FrameLayout(context) {
-				init {
-					background = RupiUi.rounded(Color.rgb(255, 250, 238), dp(20).toFloat(), dp(2), RupiUi.GOLD_STROKE)
-					clipToOutline = true
-					setPadding(dp(8), dp(8), dp(8), dp(8))
-					addView(ImageView(context).apply {
-						setImageResource(R.drawable.inca_skin)
-						contentDescription = "Skin equipada: Rupi Inca"
-						scaleType = ImageView.ScaleType.FIT_CENTER
-					}, LayoutParams(-1, -1))
-					updateSkin()
-				}
-				private fun updateSkin() {
-					visibility = if (IncaSkin.has(context, "equipped")) View.VISIBLE else View.GONE
-				}
-				override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-					super.onWindowFocusChanged(hasWindowFocus)
-					if (hasWindowFocus) updateSkin()
-				}
-			}, LinearLayout.LayoutParams(-1, dp(170)).apply { bottomMargin = dp(6) })
 
 			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onLogout)
 		}

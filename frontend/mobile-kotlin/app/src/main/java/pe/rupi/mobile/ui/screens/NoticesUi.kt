@@ -11,7 +11,6 @@ import pe.rupi.mobile.data.model.StudyNotificationItem
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.NotificationsUiState
 
-private const val PROFILE_NOTICE_LIMIT = 3
 
 /** Un aviso del docente o de la racha. Sin leer lleva banda azul cielo; leído se apaga. */
 fun ScreenScaffold.noticeItem(item: StudyNotificationItem, onMarkAsRead: (String) -> Unit) {
@@ -74,7 +73,6 @@ fun renderProfileNotices(
  scaffold: ScreenScaffold,
  host: LinearLayout,
  state: NotificationsUiState,
- onMarkAsRead: (String) -> Unit,
  onOpenAll: () -> Unit,
  onRetry: () -> Unit
 ) {
@@ -100,7 +98,14 @@ fun renderProfileNotices(
  val pending = inbox.items.count { !it.read }
  scaffold.into(host) {
   val context = currentContainer().context
-  val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+  val header = LinearLayout(context).apply {
+   gravity = Gravity.CENTER_VERTICAL
+   minimumHeight = dp(54)
+   background = RupiUi.rounded(Color.rgb(225, 243, 252), dp(16).toFloat())
+   setPadding(dp(12), dp(6), dp(12), dp(6))
+   isFocusable = true
+   setOnClickListener { onOpenAll() }
+  }
   header.addView(
    iconBox(context, R.drawable.ic_bell, RupiUi.SKY, Color.rgb(232, 241, 247), Color.rgb(184, 214, 232)),
    LinearLayout.LayoutParams(dp(44), dp(44))
@@ -110,24 +115,14 @@ fun renderProfileNotices(
   titles.addView(
    label(
     context,
-    if (pending > 0) "$pending sin leer" else "Fechas de evaluación y materiales nuevos de tu profe",
+    if (pending > 0) "$pending sin leer" else "Sin avisos nuevos",
     14f,
     if (pending > 0) RupiUi.SKY_DARK else RupiUi.MUTED
    ).apply { if (pending > 0) typeface = RupiUi.fontExtraBold(context) }
   )
+  if (inbox.quiet) titles.addView(label(context, "Avisos en pausa por descanso", 14f, RupiUi.MUTED))
   header.addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
   addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
-  if (inbox.quiet) noticesQuiet()
-  if (inbox.items.isEmpty()) {
-   noticesEmpty()
-   return@into
-  }
-  // Primero los pendientes; después los ya leídos si queda lugar.
-  val shown = (inbox.items.filter { !it.read } + inbox.items.filter { it.read }).take(PROFILE_NOTICE_LIMIT)
-  shown.forEach { noticeItem(it, onMarkAsRead) }
-  if (inbox.items.size > shown.size) {
-   button("Ver los ${inbox.items.size} avisos", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_chevron_right) { onOpenAll() }
-  }
  }
 }

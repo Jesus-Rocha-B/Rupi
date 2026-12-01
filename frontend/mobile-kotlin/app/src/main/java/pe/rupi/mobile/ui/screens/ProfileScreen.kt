@@ -1,7 +1,5 @@
 package pe.rupi.mobile.ui.screens
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -46,10 +44,9 @@ fun renderProfileSummary(scaffold: ScreenScaffold, host: LinearLayout, state: Pr
   host.tag = "animado"
   val blocks = listOf(
    buildIdentity(summary),
-   buildPath(summary, firstTime),
-   buildStatRow(summary, firstTime)
+   buildPath(summary, firstTime)
   )
-  blocks.forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) }) }
+  blocks.forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
   if (firstTime) blocks.forEachIndexed { i, block -> enter(block, i * 90L) }
  }
 }
@@ -139,15 +136,14 @@ private fun ScreenScaffold.buildIdentity(summary: ProfileSummary): LinearLayout 
  val context = currentContainer().context
  val hero = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
-  background = RupiUi.heroCard(context)
-  setPadding(dp(18), dp(20), dp(14), dp(14))
+  addView(label(context, "Mi perfil", 26f, RupiUi.FOREST, title = true))
+  setPadding(dp(6), 0, dp(6), 0)
  }
  val top = LinearLayout(context).apply {
   orientation = LinearLayout.HORIZONTAL
   gravity = Gravity.CENTER_VERTICAL
  }
  val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
- copy.addView(label(context, "MI PERFIL", 11.5f, RupiUi.SUN_DARK).apply { typeface = RupiUi.fontExtraBold(context) })
  copy.addView(label(context, summary.studentName.ifBlank { "Estudiante Rupi" }, 28f, RupiUi.FOREST, title = true))
  if (summary.schoolName.isNotBlank()) {
   copy.addView(label(context, summary.schoolName, 14f, RupiUi.MUTED).apply { setPadding(0, dp(4), 0, 0) })
@@ -157,7 +153,7 @@ private fun ScreenScaffold.buildIdentity(summary: ProfileSummary): LinearLayout 
    typeface = RupiUi.fontExtraBold(context)
    background = RupiUi.chip(context, RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE)
    setPadding(dp(12), dp(5), dp(12), dp(5))
-  }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+  }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(3) })
  }
  top.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
 
@@ -169,18 +165,18 @@ private fun ScreenScaffold.buildIdentity(summary: ProfileSummary): LinearLayout 
    setColor(Color.rgb(255, 236, 190))
    setStroke(dp(2), RupiUi.SUN)
   }
- }, FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER))
+ }, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
  podium.addView(ImageView(context).apply {
   setImageResource(R.drawable.ic_rupi_mascot)
   scaleType = ImageView.ScaleType.FIT_CENTER
   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
- }, FrameLayout.LayoutParams(dp(84), dp(92), Gravity.CENTER))
- top.addView(podium, LinearLayout.LayoutParams(dp(104), dp(104)).apply { leftMargin = dp(8) })
+ }, FrameLayout.LayoutParams(dp(60), dp(66), Gravity.CENTER))
+ top.addView(podium, 0, LinearLayout.LayoutParams(dp(74), dp(74)).apply { rightMargin = dp(10) })
  hero.addView(top)
 
  hero.addView(AndeanBand(context).apply {
   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
- }, LinearLayout.LayoutParams(-1, dp(10)).apply { topMargin = dp(14); bottomMargin = dp(8); rightMargin = dp(4) })
+ }, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(6) })
  return hero
 }
 
@@ -190,14 +186,13 @@ private fun ScreenScaffold.buildPath(summary: ProfileSummary, animate: Boolean):
  val card = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
   background = RupiUi.card(context)
-  setPadding(dp(18), dp(16), dp(18), dp(22))
-  contentDescription = "Has completado ${summary.completedLessons} de ${summary.enrolledLessons} lecciones, " +
-   "$percent por ciento. Te faltan ${summary.pendingLessons}."
+  setPadding(dp(14), dp(10), dp(14), dp(14))
+
  }
  val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
  header.addView(
   iconBox(context, R.drawable.ic_check, Color.rgb(43, 122, 75), Color.rgb(232, 245, 236), Color.rgb(188, 227, 202)),
-  LinearLayout.LayoutParams(dp(40), dp(40))
+  LinearLayout.LayoutParams(dp(32), dp(32))
  )
  header.addView(
   label(context, "Mi camino", 16f, RupiUi.FOREST).apply { typeface = RupiUi.fontExtraBold(context) },
@@ -206,13 +201,13 @@ private fun ScreenScaffold.buildPath(summary: ProfileSummary, animate: Boolean):
  card.addView(header)
 
  val big = LinearLayout(context).apply { gravity = Gravity.BOTTOM }
- val percentView = label(context, "$percent%", 44f, RupiUi.FOREST, title = true)
+ val percentView = label(context, "$percent%", 34f, RupiUi.FOREST, title = true)
  big.addView(percentView)
  big.addView(
   label(context, "${summary.completedLessons} de ${summary.enrolledLessons} lecciones", 15f, RupiUi.FOREST),
   LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(10); bottomMargin = dp(10) }
  )
- card.addView(big, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+ card.addView(big, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
 
  // Barra de dos tramos; Rupi viaja sobre ella hasta el avance actual.
  val markerW = dp(30)
@@ -232,7 +227,15 @@ private fun ScreenScaffold.buildPath(summary: ProfileSummary, animate: Boolean):
   scaleType = ImageView.ScaleType.FIT_CENTER
  }
  lane.addView(marker, FrameLayout.LayoutParams(markerW, dp(32), Gravity.TOP or Gravity.START))
- card.addView(lane, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(2) })
+ val progressRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+ progressRow.addView(lane, LinearLayout.LayoutParams(0, dp(32), 1f))
+ if (summary.lessonsCompletedToday > 0) {
+  progressRow.addView(label(context, "+${summary.lessonsCompletedToday} hoy", 14f, RupiUi.FOREST).apply {
+   background = RupiUi.chip(context, RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE)
+   setPadding(dp(8), dp(3), dp(8), dp(3))
+  }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+ }
+ card.addView(progressRow)
 
  fun setProgress(p: Float) {
   (fill.layoutParams as LinearLayout.LayoutParams).weight = p.coerceAtLeast(0.01f)
@@ -257,60 +260,28 @@ private fun ScreenScaffold.buildPath(summary: ProfileSummary, animate: Boolean):
  }
  countUp(percentView, percent, animate) { "$it%" }
 
- val today = if (summary.lessonsCompletedToday > 0) "  ·  +${summary.lessonsCompletedToday} hoy" else ""
- card.addView(
-  label(context, "Te faltan ${summary.pendingLessons}. ¡Cada paso cuenta!$today", 14f, RupiUi.MUTED),
-  LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) }
- )
- return card
-}
-
-private fun ScreenScaffold.buildStatRow(summary: ProfileSummary, animate: Boolean): LinearLayout {
- val context = currentContainer().context
- val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
- val streakTile = statTile(
-  context, R.drawable.ic_flame, Color.rgb(231, 111, 81), Color.rgb(255, 237, 232), Color.rgb(252, 203, 192),
-  summary.streakDays, if (summary.streakDays == 1) "día de racha" else "días de racha",
-  Color.rgb(184, 73, 47),
-  if (summary.streakDays > 0) "¡Sigue así!" else "Haz una lección hoy", animate, pulse = summary.streakDays > 0
- )
- val xpTile = statTile(
-  context, R.drawable.ic_gem, Color.rgb(184, 134, 11), Color.rgb(255, 249, 230), Color.rgb(254, 233, 166),
-  summary.totalXp, "puntos XP", Color.rgb(133, 95, 0), "Con tus aciertos", animate, pulse = false
- )
- row.addView(streakTile, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(7) })
- row.addView(xpTile, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(7) })
- return row
-}
-
-private fun ScreenScaffold.statTile(
- context: Context, iconRes: Int, tint: Int, boxFill: Int, boxBorder: Int,
- value: Int, caption: String, captionColor: Int, hint: String, animate: Boolean, pulse: Boolean
-): LinearLayout = LinearLayout(context).apply {
- orientation = LinearLayout.VERTICAL
- background = RupiUi.card(context)
- setPadding(dp(16), dp(14), dp(12), dp(20))
- contentDescription = "$value $caption. $hint"
- val box = iconBox(context, iconRes, tint, boxFill, boxBorder)
- addView(box, LinearLayout.LayoutParams(dp(44), dp(44)))
- if (pulse) {
-  val animator = ObjectAnimator.ofPropertyValuesHolder(
-   box,
-   PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f),
-   PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)
-  ).apply {
-   duration = 900
-   repeatCount = ValueAnimator.INFINITE
-   repeatMode = ValueAnimator.REVERSE
+ val metrics = LinearLayout(context).apply {
+  gravity = Gravity.CENTER_VERTICAL
+  showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+  dividerDrawable = android.graphics.drawable.GradientDrawable().apply {
+   setColor(RupiUi.LINE)
+   setSize(dp(1), dp(32))
   }
-  box.cancelOnDetach(animator)
-  animator.start()
  }
- val number = label(context, "$value", 38f, RupiUi.FOREST, title = true)
- addView(number, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
- countUp(number, value, animate) { "$it" }
- addView(label(context, caption, 14f, captionColor).apply { typeface = RupiUi.fontExtraBold(context) })
- addView(label(context, hint, 13f, RupiUi.MUTED).apply { setPadding(0, dp(2), 0, 0) })
+ fun metric(icon: Int, value: Int, caption: String, tint: Int) {
+  val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+  row.addView(iconBox(context, icon, tint, RupiUi.PAPER_DEEP, RupiUi.LINE),
+   LinearLayout.LayoutParams(dp(34), dp(34)))
+  val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+  copy.addView(label(context, value.toString(), 22f, RupiUi.FOREST, title = true))
+  copy.addView(label(context, caption, 14f, RupiUi.FOREST))
+  row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
+  metrics.addView(row, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+ }
+ metric(R.drawable.ic_flame, summary.streakDays, if (summary.streakDays == 1) "día de racha" else "días de racha", RupiUi.ORANGE)
+ metric(R.drawable.ic_gem, summary.totalXp, "XP", RupiUi.SUN_DARK)
+ card.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+ return card
 }
 
 /** Accesos del perfil como botones táctiles nativos (antes eran imágenes). */
@@ -326,7 +297,7 @@ fun renderProfileActions(
    this.text = text
    isAllCaps = false
    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-   minHeight = scaffold.dp(56)
+   minHeight = scaffold.dp(48)
    stateListAnimator = null
    typeface = RupiUi.fontExtraBold(context)
    textSize = 15f
@@ -339,10 +310,10 @@ fun renderProfileActions(
    setPadding(scaffold.dp(16), scaffold.dp(8), scaffold.dp(14), scaffold.dp(12))
    setOnClickListener { onClick() }
   }
-  scaffold.addView(button, LinearLayout.LayoutParams(-1, scaffold.dp(60)).apply { topMargin = scaffold.dp(10) })
+  scaffold.addView(button, LinearLayout.LayoutParams(-1, -2).apply { topMargin = scaffold.dp(5) })
  }
- action("Mi ritmo de estudio", R.drawable.ic_bell, RupiUi.Kind.SKY, onOpenNotifications)
- action("Resúmenes para estudiar sin internet", R.drawable.ic_download, RupiUi.Kind.SUN, onOpenSavedSummaries)
+ action("Mi ritmo de estudio", R.drawable.ic_book, RupiUi.Kind.LEAF, onOpenNotifications)
+ action("Resúmenes sin internet", R.drawable.ic_download, RupiUi.Kind.SUN, onOpenSavedSummaries)
  action("Cerrar sesión escolar", R.drawable.ic_log_out, RupiUi.Kind.QUIET, onLogout)
 }
 

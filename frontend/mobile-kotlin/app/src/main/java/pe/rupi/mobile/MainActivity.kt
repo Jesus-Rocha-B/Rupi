@@ -911,7 +911,6 @@ class MainActivity : ComponentActivity() {
    scaffold = scaffold,
    host = host,
    state = state,
-   onMarkAsRead = { id -> notificationsVm.markAsRead(id) },
    onOpenAll = {
     notificationsVm.load(force = true)
     navigationVm.navigateTo(NavDestination.Notifications)

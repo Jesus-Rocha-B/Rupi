@@ -137,8 +137,8 @@ fun renderProfileBadges(
   val card = LinearLayout(context).apply {
    orientation = LinearLayout.VERTICAL
    background = RupiUi.stickerCard(context, RupiUi.FLASHCARD_FRONT)
-   setPadding(dp(16), dp(14), dp(14), dp(20))
-   minimumHeight = dp(96)
+   setPadding(dp(12), dp(5), dp(12), dp(9))
+   minimumHeight = dp(52)
    isClickable = true
    isFocusable = true
    contentDescription = if (badges == null) "Mis insignias. Toca para ver tus medallas."
@@ -155,14 +155,6 @@ fun renderProfileBadges(
   )
   val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
   titles.addView(label(context, "Mis insignias", 20f, RupiUi.FOREST, title = true))
-  titles.addView(
-   label(
-    context,
-    if (badges == null) "Toca para ver tus medallas" else "$earned de ${badges.size} ganadas",
-    14f,
-    Color.rgb(133, 95, 0)
-   ).apply { typeface = RupiUi.fontExtraBold(context) }
-  )
   head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
   head.addView(ImageView(context).apply {
    setImageDrawable(context.getDrawable(R.drawable.ic_chevron_right)?.mutate()?.apply { setTint(RupiUi.FOREST) })
@@ -170,36 +162,6 @@ fun renderProfileBadges(
   }, LinearLayout.LayoutParams(dp(24), dp(24)))
   card.addView(head)
 
-  if (!badges.isNullOrEmpty()) {
-   val medals = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-   badges.forEach { badge ->
-    val medal = FrameLayout(context).apply {
-     background = GradientDrawable().apply {
-      shape = GradientDrawable.OVAL
-      if (badge.earned) {
-       setColor(Color.rgb(255, 236, 190))
-       setStroke(dp(3), RupiUi.SUN)
-      } else {
-       setColor(RupiUi.PAPER_DEEP)
-       setStroke(dp(3), RupiUi.LINE)
-      }
-     }
-     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-    medal.addView(ImageView(context).apply {
-     setImageDrawable(
-      context.getDrawable(if (badge.earned) R.drawable.ic_award else R.drawable.ic_lock)?.mutate()?.apply {
-       setTint(if (badge.earned) Color.rgb(184, 134, 11) else Color.rgb(150, 140, 120))
-      }
-     )
-    }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-    // Cada medalla es un círculo de 48 dp centrado en su porción, para que no se estiren.
-    val slot = FrameLayout(context)
-    slot.addView(medal, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
-    medals.addView(slot, LinearLayout.LayoutParams(0, dp(52), 1f))
-   }
-   card.addView(medals, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-  }
   addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
  }
 }
