@@ -345,3 +345,27 @@ fun renderProfileActions(
  action("Resúmenes para estudiar sin internet", R.drawable.ic_download, RupiUi.Kind.SUN, onOpenSavedSummaries)
  action("Cerrar sesión escolar", R.drawable.ic_log_out, RupiUi.Kind.QUIET, onLogout)
 }
+
+/**
+ * Nombre y grado reales del estudiante que inició sesión (vienen del resumen del panel). Los
+ * textos de saludo, el tutor y el agrupado de rutas lo usan en vez de valores escritos a mano.
+ */
+internal object StudentIdentity {
+ var firstName: String? = null
+  private set
+ var gradeName: String? = null
+  private set
+
+ fun update(summary: ProfileSummary?) {
+  firstName = summary?.studentName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
+  gradeName = summary?.gradeName?.takeIf { it.isNotBlank() }
+ }
+
+ fun clear() = update(null)
+
+ /** ", Mateo" cuando se conoce el nombre; vacío si todavía no. */
+ fun greetingSuffix(): String = firstName?.let { ", $it" } ?: ""
+
+ /** Número del grado ("3" en "3.° de primaria"), para comparar rutas con el grado del estudiante. */
+ fun gradeNumber(text: String?): String? = text?.let { Regex("\\d+").find(it)?.value }
+}

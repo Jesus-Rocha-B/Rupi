@@ -53,7 +53,8 @@ class DailyGoalRing(
 
  override fun onMeasure(widthSpec: Int, heightSpec: Int) {
   val size = (168 * density).toInt()
-  setMeasuredDimension(resolveSize(size, widthSpec), size)
+  // Respeta la altura que le dan (p. ej. 96 dp en Misiones); con altura libre mantiene los 168 dp de siempre.
+  setMeasuredDimension(resolveSize(size, widthSpec), resolveSize(size, heightSpec))
  }
 
  override fun onDraw(canvas: Canvas) {

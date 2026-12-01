@@ -112,7 +112,6 @@ class ScreenScaffold(
  fun mountDuolingoShell(
   streakDays: Int = -1,
   xpPoints: Int = -1,
-  hearts: Int = 5,
   activeTab: Int = 0,
  hideTopBarTabs: Set<Int> = emptySet(),
   onTabSelected: (Int) -> Unit
@@ -190,7 +189,6 @@ class ScreenScaffold(
   shellXpLabel = xpItem.getChildAt(1) as TextView
   topBar.addView(streakItem, statParams())
   topBar.addView(xpItem, statParams())
-  topBar.addView(statItem(R.drawable.ic_heart, "$hearts", Color.rgb(222, 118, 24)), statParams())
   frame.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
   // SCROLLVIEW (Contenido en medio)

@@ -28,7 +28,10 @@ import pe.rupi.mobile.ui.screens.mountLoginScreen
 import pe.rupi.mobile.ui.screens.mountTopicsScreen
 import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
+import pe.rupi.mobile.ui.screens.StudentIdentity
+import pe.rupi.mobile.ui.screens.refreshStudentGreetings
 import pe.rupi.mobile.ui.screens.renderProfileBadges
+import pe.rupi.mobile.ui.screens.renderQuestsLive
 import pe.rupi.mobile.ui.screens.renderProfileNotices
 import pe.rupi.mobile.ui.screens.renderProfileSummary
 import pe.rupi.mobile.ui.screens.renderDailyChallengeBody
@@ -77,6 +80,7 @@ class MainActivity : ComponentActivity() {
  private var topicsTab: Int = 0
  private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileBadgesHost: android.widget.LinearLayout? = null
+ private var questsHost: android.widget.LinearLayout? = null
  private var profileSummaryHost: android.widget.LinearLayout? = null
  private var lastRenderedRoutesLoaded: Boolean = false
  private var lastRenderedRoutes: Any? = null
@@ -280,6 +284,14 @@ class MainActivity : ComponentActivity() {
     }
 
     launch {
+     gamificationVm.dailyGoalState.collect { state ->
+      if (navigationVm.current is NavDestination.Topics) {
+       questsHost?.let { renderQuestsCard(it, state) }
+      }
+     }
+    }
+
+    launch {
      gamificationVm.achievementsState.collect { state ->
       if (navigationVm.current is NavDestination.Topics) {
        profileBadgesHost?.let { renderBadgesCard(it, state) }
@@ -308,9 +320,16 @@ class MainActivity : ComponentActivity() {
 
     launch {
      gamificationVm.profileState.collect { state ->
+      // Nombre y grado reales del estudiante: saludos, tutor y agrupado de rutas dependen de ellos.
+      val gradeBefore = StudentIdentity.gradeName
+      state.summary?.let { StudentIdentity.update(it) }
       if (navigationVm.current is NavDestination.Topics) {
        profileSummaryHost?.let { renderProfileSummary(scaffold, it, state) }
        state.summary?.let { scaffold.updateShellStats(it.gradeName, it.streakDays, it.totalXp) }
+       if (state.summary != null) {
+        refreshStudentGreetings()
+        if (gradeBefore != StudentIdentity.gradeName) renderTopicsRoutes()
+       }
       }
      }
     }
@@ -593,6 +612,11 @@ class MainActivity : ComponentActivity() {
       gamificationVm.loadAchievements(force = true)
       notificationsVm.load(force = true)
      },
+     onQuestsReady = { host ->
+      questsHost = host
+      renderQuestsCard(host, gamificationVm.dailyGoalState.value)
+     },
+     onQuestsSelected = { gamificationVm.loadDailyGoal(force = true) },
      onBadgesReady = { host ->
       profileBadgesHost = host
       renderBadgesCard(host, gamificationVm.achievementsState.value)
@@ -606,6 +630,7 @@ class MainActivity : ComponentActivity() {
     )
     gamificationVm.loadProfile()
     gamificationVm.loadAchievements()
+    gamificationVm.loadDailyGoal()
     notificationsVm.load()
     val tState = topicsVm.uiState.value
     if (!tState.routesLoaded && !tState.isLoading) {
@@ -835,6 +860,29 @@ class MainActivity : ComponentActivity() {
   }
  }
 
+ private fun renderTopicsRoutes() {
+  val container = topicsRoutesContainer ?: return
+  val state = topicsVm.uiState.value
+  if (!state.routesLoaded) return
+  renderTopicsRoutesList(scaffold, container, state) { route ->
+   routeLessonVm.loadRouteDetail(route, force = true)
+   navigationVm.navigateTo(NavDestination.RouteDetail(route))
+  }
+ }
+
+ private fun renderQuestsCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.DailyGoalUiState) {
+  renderQuestsLive(
+   scaffold = scaffold,
+   host = host,
+   state = state,
+   onOpenGoal = {
+    gamificationVm.loadDailyGoal(force = true)
+    navigationVm.navigateTo(NavDestination.DailyGoal)
+   },
+   onRetry = { gamificationVm.loadDailyGoal(force = true) }
+  )
+ }
+
  private fun renderBadgesCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.AchievementsUiState) {
   renderProfileBadges(scaffold, host, state) {
    gamificationVm.loadAchievements(force = true)
@@ -858,6 +906,7 @@ class MainActivity : ComponentActivity() {
 
  private fun clearAllFeatureViewModels() {
   topicsTab = 0
+  StudentIdentity.clear()
   topicsVm.clear()
   routeLessonVm.clear()
   gamificationVm.clear()

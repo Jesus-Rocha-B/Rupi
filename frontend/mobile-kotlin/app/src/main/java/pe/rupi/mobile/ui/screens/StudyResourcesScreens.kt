@@ -524,24 +524,6 @@ fun renderFlashcardsBody(
    rightMargin = dp(12)
   })
 
-  val heartsBadge = LinearLayout(context).apply {
-   orientation = LinearLayout.HORIZONTAL
-   gravity = Gravity.CENTER_VERTICAL
-   setPadding(dp(8), dp(4), dp(8), dp(4))
-   addView(ImageView(context).apply {
-    setImageResource(R.drawable.ic_heart)
-    val d = drawable.mutate()
-    d.setTint(Color.rgb(234, 43, 43))
-    setImageDrawable(d)
-   }, LinearLayout.LayoutParams(dp(20), dp(20)))
-   addView(TextView(context).apply {
-    text = " 5"
-    typeface = RupiUi.fontExtraBold(context)
-    textSize = 15f
-    setTextColor(Color.rgb(234, 43, 43))
-   })
-  }
-  topBar.addView(heartsBadge, LinearLayout.LayoutParams(-2, -2))
 
   addView(topBar, LinearLayout.LayoutParams(-1, -2))
 

@@ -35,6 +35,15 @@ private fun isEmulator(): Boolean {
 		hw.contains("ranchu") || prod.contains("sdk") || prod.contains("google_sdk")
 }
 
+private var heroGreetingView: TextView? = null
+private var tutorGreetingView: TextView? = null
+
+/** Actualiza los saludos ya dibujados cuando llega el nombre real del estudiante. */
+internal fun refreshStudentGreetings() {
+	heroGreetingView?.text = "¡Aprende jugando${StudentIdentity.greetingSuffix()}!"
+	tutorGreetingView?.text = "¡Hola${StudentIdentity.greetingSuffix()}! ¿Qué practicamos hoy?"
+}
+
 private fun generateOfflineTutorResponse(question: String): String {
 	val q = question.lowercase()
 	return when {
@@ -47,7 +56,7 @@ private fun generateOfflineTutorResponse(question: String): String {
 		q.contains("reto") || q.contains("meta") || q.contains("consejo") || q.contains("estudiar") ->
 			"Vamos paso a paso. Mi recomendacion es avanzar una parada escolar a la vez con calma. Lee con atencion cada pregunta: equivocarse es parte normal de aprender."
 		else ->
-			"Hola, Mateo. Como tu tutor Rupi estoy aqui para acompanarte. Cuentame sobre que leccion o tarea de tu aula deseas consultar hoy."
+			"Hola${StudentIdentity.greetingSuffix()}. Como tu tutor Rupi estoy aqui para acompanarte. Cuentame sobre que leccion o tarea de tu aula deseas consultar hoy."
 	}
 }
 
@@ -259,7 +268,9 @@ fun mountTopicsScreen(
 	initialTab: Int = 0,
 	onTabChanged: (Int) -> Unit = {},
 	onNoticesReady: (LinearLayout) -> Unit = {},
-	onBadgesReady: (LinearLayout) -> Unit = {}
+	onBadgesReady: (LinearLayout) -> Unit = {},
+	onQuestsReady: (LinearLayout) -> Unit = {},
+	onQuestsSelected: () -> Unit = {}
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -281,13 +292,13 @@ fun mountTopicsScreen(
 	fun switchTab(index: Int) {
 		applyTab(index)
 		onTabChanged(index)
+		if (index == 2) onQuestsSelected()
 		if (index == 4) onProfileSelected()
 	}
 
 	scaffold.mountDuolingoShell(
 		streakDays = -1,
 		xpPoints = -1,
-		hearts = 5,
 		activeTab = initialTab,
 		hideTopBarTabs = setOf(2, 3, 4),
 		onTabSelected = { index -> switchTab(index) }
@@ -345,10 +356,11 @@ fun mountTopicsScreen(
 				setTextColor(RupiUi.SUN_DARK)
 			})
 			exploreCopy.addView(TextView(context).apply {
-				text = "¡Aprende jugando, Mateo!"
+				text = "¡Aprende jugando${StudentIdentity.greetingSuffix()}!"
 				typeface = RupiUi.fontTitle(context)
 				textSize = 19f
 				setTextColor(RupiUi.FOREST)
+				heroGreetingView = this
 			})
 			exploreCopy.addView(TextView(context).apply {
 				text = "Elige una aventura escolar para avanzar en tu camino."
@@ -510,7 +522,7 @@ fun mountTopicsScreen(
 			lateinit var chatInput: EditText
 			lateinit var askQuestion: (String) -> Unit
 
-			fun appendMessage(text: String, isUser: Boolean) {
+			fun appendMessage(text: String, isUser: Boolean): TextView {
 				val bubbleRow = LinearLayout(context).apply {
 					orientation = LinearLayout.HORIZONTAL
 					gravity = if (isUser) Gravity.END else Gravity.START
@@ -558,9 +570,10 @@ fun mountTopicsScreen(
 				bubbleRow.translationY = dp(8).toFloat()
 				chatHistoryLayout.addView(bubbleRow)
 				bubbleRow.animate().alpha(1f).translationY(0f).setDuration(160).start()
+				return bubble.getChildAt(0) as TextView
 			}
 
-			appendMessage("¡Hola, Mateo! ¿Qué practicamos hoy?", isUser = false)
+			tutorGreetingView = appendMessage("¡Hola${StudentIdentity.greetingSuffix()}! ¿Qué practicamos hoy?", isUser = false)
 			val conversation = FrameLayout(context)
             conversation.addView(ImageView(context).apply {
                 setImageResource(R.drawable.tutor_landscape)
@@ -600,7 +613,7 @@ fun mountTopicsScreen(
 							val body = org.json.JSONObject()
 								.put("message", qText)
 								.put("context", org.json.JSONObject()
-									.put("currentGrade", "3.° de primaria")
+									.put("currentGrade", StudentIdentity.gradeName ?: "primaria")
 									.put("currentSubject", "Primaria Peru")
 									.put("roadmapTitle", "Aventura Rupi")
 								)
@@ -714,7 +727,9 @@ fun mountTopicsScreen(
 				addView(panel, LinearLayout.LayoutParams(-1, -2))
 			}
 			missionPanel(R.drawable.mission_welcome, "Misiones de hoy. Completa retos y gana puntos para tu aventura.")
-			missionPanel(R.drawable.mission_progress, "Misión del día: gana 20 XP. 14 de 20 XP completados hoy.")
+			val liveHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+			addView(liveHost, LinearLayout.LayoutParams(-1, -2))
+			onQuestsReady(liveHost)
 			val eventCard = android.view.LayoutInflater.from(context)
                 .inflate(R.layout.inca_event_banner, questsSection, false)
             eventCard.setOnClickListener {
@@ -722,7 +737,6 @@ fun mountTopicsScreen(
             }
             addView(eventCard)
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
-			missionPanel(R.drawable.mission_goal, "Ver meta de hoy. Dos de tres paradas completadas.", onOpenDailyGoal)
 		}
 		addView(questsSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -861,9 +875,14 @@ fun renderTopicsRoutesList(
 			return@into
 		}
 
-		// Agrupar con jerarquia visual: Rutas del grado de Mateo (3.° de primaria) vs Otras rutas
-		val myGradeRoutes = displayedRoutes.filter { it.gradeName.contains("3", ignoreCase = true) }
-		val otherRoutes = displayedRoutes.filterNot { it.gradeName.contains("3", ignoreCase = true) }
+		// Agrupar con jerarquia visual: rutas del grado real del estudiante vs otras rutas.
+		// Mientras no se conoce su grado, todas se muestran juntas.
+		val myGradeNumber = StudentIdentity.gradeNumber(StudentIdentity.gradeName)
+		val isMyGrade = { route: LearningRouteSummary ->
+			myGradeNumber == null || StudentIdentity.gradeNumber(route.gradeName) == myGradeNumber
+		}
+		val myGradeRoutes = displayedRoutes.filter(isMyGrade)
+		val otherRoutes = displayedRoutes.filterNot(isMyGrade)
 
 		fun renderRouteCard(route: LearningRouteSummary, isPriority: Boolean) {
 			val cardLayout = LinearLayout(context).apply {
@@ -968,7 +987,7 @@ fun renderTopicsRoutesList(
 		}
 
 		if (myGradeRoutes.isNotEmpty()) {
-			section("Mis Rutas de Aula · 3.° de primaria")
+			section(StudentIdentity.gradeName?.let { "Mis Rutas de Aula · $it" } ?: "Mis Rutas de Aula")
 			myGradeRoutes.forEach { route -> renderRouteCard(route, isPriority = true) }
 		}
 
