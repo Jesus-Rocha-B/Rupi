@@ -156,11 +156,11 @@ export const RupiCustomizerModal: React.FC<Props> = ({
     setPreviewAccessories((prev) => tryOnPreview(prev, item))
   }
 
-  // «Restablecer probador»: Rupi queda sin ningún accesorio en la vista previa. No desequipa ni borra compras:
-  // lo guardado sigue marcado como «Equipado» y se conserva al cerrar con «Listo» o la X.
+  // «Restablecer»: Rupi queda sin ningún accesorio en la vista previa. No desequipa ni borra compras:
+  // lo guardado sigue marcado como «Equipado» y se conserva al cerrar con la X, Escape o un clic fuera.
   const handleResetPreview = () => {
     setPreviewAccessories(resetPreview())
-    setPreviewNote('Probador restablecido: Rupi está sin accesorios en la vista previa.')
+    setPreviewNote('Vista previa restablecida: Rupi está sin accesorios.')
   }
   const previewEmpty = isPreviewEmpty(previewAccessories)
 
@@ -245,18 +245,18 @@ export const RupiCustomizerModal: React.FC<Props> = ({
 
             <div className="customizer-stage-info">
               <p className="stage-info-text">
-                Toca cualquier accesorio para probárselo a Rupi antes de comprarlo o equiparlo. «Restablecer probador» quita todo de la vista previa.
+                Toca cualquier accesorio para probárselo a Rupi antes de comprarlo o equiparlo. «Restablecer» quita todo de la vista previa.
               </p>
               <button
                 type="button"
                 className="stage-reset-btn"
                 onClick={handleResetPreview}
                 disabled={previewEmpty}
-                aria-label="Restablecer probador: quitar todos los accesorios de la vista previa de Rupi"
+                aria-label="Restablecer: quitar todos los accesorios de la vista previa de Rupi"
                 title={previewEmpty ? 'Rupi ya está sin accesorios en la vista previa' : 'Quitar todos los accesorios de la vista previa'}
               >
                 <RotateCcw size={14} aria-hidden="true" />
-                <span>Restablecer probador</span>
+                <span>Restablecer</span>
               </button>
               <p className="route-stage-status" role="status" aria-live="polite">{previewNote}</p>
             </div>
@@ -398,10 +398,6 @@ export const RupiCustomizerModal: React.FC<Props> = ({
               <strong>Tip escolar:</strong> Cada parada completada en tus rutas didácticas te otorga <strong>+50 XP</strong>. ¡Supera tus retos diarios para desbloquear todos los atuendos!
             </span>
           </div>
-          <button type="button" className="customizer-done-btn" onClick={onClose}>
-            <Check size={18} />
-            <span>Listo</span>
-          </button>
         </footer>
       </div>
     </div>
