@@ -1,6 +1,6 @@
 import { ReviewLibrary } from './features/roadmap/ReviewLibrary'
 import { DailyChallengeCard } from './features/dashboard/DailyChallengeCard'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -62,8 +62,17 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
+import { buildAppPath, parseAppPath } from './routing/appPaths'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
+
+// Ruta con la que se abrió la app (ver src/routing/appPaths.ts). Se lee una sola vez al cargar.
+const INITIAL_PATH = typeof window !== 'undefined' ? parseAppPath(window.location.pathname) : null
+// Compatibilidad: ?route=<id> de los enlaces viejos se trata igual que /mi-camino/<id>.
+const LEGACY_ROUTE_PARAM = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('route') ?? '' : ''
+const INITIAL_ROUTE_ID = INITIAL_PATH?.routeId || LEGACY_ROUTE_PARAM
+const INITIAL_VIEW: AppView = INITIAL_PATH && INITIAL_PATH.view !== 'leccion' ? INITIAL_PATH.view : 'camino'
+const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
 
 
 const guideMessages = [
@@ -118,7 +127,9 @@ function App() {
   const [routes, setRoutes] = useState<RouteSummary[]>([])
   const [badges, setBadges] = useState<BadgeDto[]>([])
   const [ledgerXp, setLedgerXp] = useState<number | null>(null)
-  const [routeId, setRouteId] = useState('')
+  const [routeId, setRouteId] = useState(INITIAL_ROUTE_ID)
+  // Parada pedida por la URL que aún no se puede abrir porque su ruta no ha cargado.
+  const [pendingNode, setPendingNode] = useState<{ routeId: string; nodeId: string } | null>(INITIAL_PENDING_NODE)
   const [selectedRoute, setSelectedRoute] = useState<RouteDetail | null>(null)
   const [selectedNode, setSelectedNode] = useState<RouteNode | null>(null)
   const [activity, setActivity] = useState<ActivityContent | null>(null)
@@ -130,7 +141,7 @@ function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [loading, setLoading] = useState(true)
   const [slowLoading, setSlowLoading] = useState(false)
-  const [currentView, setCurrentView] = useState<AppView>('camino')
+  const [currentView, setCurrentView] = useState<AppView>(INITIAL_VIEW)
   const [dailyGoalRefreshKey, setDailyGoalRefreshKey] = useState(0)
   const [teacherViewMode, setTeacherViewMode] = useState<'authoring' | 'student_preview' | 'reports'>('authoring')
   const [reportsTarget, setReportsTarget] = useState<{ routeId?: string; grade?: number }>({})
@@ -440,6 +451,68 @@ function App() {
       controller?.abort()
     }
   }, [studentId])
+
+  // Abrir la parada de la URL (/mi-camino/:routeId/parada/:nodeId) cuando su ruta ya cargó.
+  useEffect(() => {
+    if (!pendingNode || !selectedRoute || selectedRoute.versionRouteId !== pendingNode.routeId) return
+    const node = selectedRoute.nodes.find(n => n.id === pendingNode.nodeId)
+    setPendingNode(null)
+    if (node) {
+      void handleOpenNode(node)
+    } else {
+      setCurrentView('camino')
+    }
+    // Solo interesa cuando llega la ruta o cambia la parada pendiente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRoute, pendingNode])
+
+  // La URL refleja la pantalla. Un cambio de pantalla hecho por la persona agrega una entrada al historial
+  // (así funcionan atrás y adelante); un cambio automático, como cargar la ruta por defecto, solo reemplaza.
+  const lastSyncedKey = useRef(`${currentView}|`)
+  useEffect(() => {
+    if (pendingNode) return
+    if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
+
+    const target = currentView === 'leccion' && selectedNode && selectedRoute
+      ? buildAppPath('leccion', selectedRoute.versionRouteId, selectedNode.id)
+      : buildAppPath(currentView, currentView === 'camino' ? (routeId || selectedRoute?.versionRouteId || '') : '')
+
+    const params = new URLSearchParams(window.location.search)
+    params.delete('route')
+    const search = params.toString()
+    const next = `${target}${search ? `?${search}` : ''}${window.location.hash}`
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+
+    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : ''}`
+    if (next !== current) {
+      if (key !== lastSyncedKey.current) {
+        window.history.pushState(null, '', next)
+      } else {
+        window.history.replaceState(null, '', next)
+      }
+    }
+    lastSyncedKey.current = key
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode])
+
+  // Botón atrás o adelante: la URL manda sobre la pantalla.
+  useEffect(() => {
+    function handlePopState() {
+      const parsed = parseAppPath(window.location.pathname)
+      if (!parsed) return
+      if (parsed.view === 'leccion') {
+        setRouteId(parsed.routeId)
+        setCurrentView('camino')
+        setPendingNode({ routeId: parsed.routeId, nodeId: parsed.nodeId })
+        return
+      }
+      setPendingNode(null)
+      setSelectedNode(null)
+      if (parsed.view === 'camino') setRouteId(parsed.routeId)
+      setCurrentView(parsed.view)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   // Roadmap disponible si la ruta seleccionada tiene paradas cargadas para interactuar
   const isRoadmapAvailable = Boolean(selectedRoute && selectedRoute.nodes && selectedRoute.nodes.length > 0)
