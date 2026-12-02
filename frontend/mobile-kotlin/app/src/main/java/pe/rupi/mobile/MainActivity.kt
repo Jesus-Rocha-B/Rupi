@@ -96,6 +96,8 @@ class MainActivity : ComponentActivity() {
  private var lastRenderedRoutes: Any? = null
  private var lastRenderedRouteDetail: Any? = null
  private var lastRenderedLessonSignature: Any? = null
+ private var lessonStepIndex: Int = 0
+ private var lessonStepKey: String? = null
  private var lastRenderedAchievements: Any? = null
  private var lastRenderedDailyGoal: Any? = null
  private var lastRenderedChallengeSignature: Any? = null
@@ -296,44 +298,7 @@ class MainActivity : ComponentActivity() {
        val signature = Triple(state.lesson, state.answers, state.completionResult)
        if (lastRenderedLessonSignature != signature) {
         lastRenderedLessonSignature = signature
-        renderLessonBody(
-         context = this@MainActivity,
-         scaffold = scaffold,
-         state = state,
-         onBackToRoute = { route ->
-          routeLessonVm.loadRouteDetail(route, force = false)
-          if (!navigationVm.popTo { it is NavDestination.RouteDetail }) {
-           navigationVm.popTo { it is NavDestination.Topics }
-          }
-         },
-         onOpenExternalLink = { link -> openExternalLink(link) },
-         onSubmitAnswer = { activityId, questionId, optionId ->
-          val r = state.route ?: return@renderLessonBody
-          val n = state.node ?: return@renderLessonBody
-          routeLessonVm.submitLessonAnswer(r, n, activityId, questionId, optionId)
-         },
-         onCompleteNode = {
-          val r = state.route ?: return@renderLessonBody
-          val n = state.node ?: return@renderLessonBody
-          routeLessonVm.completeLessonNode(r, n) { topicsVm.invalidateCache() }
-         },
-         onOpenNextNode = { route, next ->
-          routeLessonVm.openLesson(route, next, force = true)
-          navigationVm.replaceTop(NavDestination.Lesson(route, next))
-         },
-         onOpenAiPractice = { topic ->
-          studyResourcesVm.loadAiPractice(topic, force = true)
-          navigationVm.navigateTo(NavDestination.AiPractice(topic))
-         },
-         onOpenFlashcards = { topic ->
-          studyResourcesVm.loadFlashcards(topic, force = true)
-          navigationVm.navigateTo(NavDestination.Flashcards(topic))
-         },
-         onOpenVisualSummary = { topic ->
-          studyResourcesVm.loadVisualSummary(topic, force = true)
-          navigationVm.navigateTo(NavDestination.VisualSummary(topic))
-         }
-        )
+        renderLessonScreen(state)
        }
       }
      }
@@ -857,38 +822,7 @@ class MainActivity : ComponentActivity() {
     routeLessonVm.openLesson(destination.route, destination.node)
     val state = routeLessonVm.lessonState.value
     lastRenderedLessonSignature = Triple(state.lesson, state.answers, state.completionResult)
-    renderLessonBody(
-     context = this,
-     scaffold = scaffold,
-     state = state,
-     onBackToRoute = { route ->
-      routeLessonVm.loadRouteDetail(route, force = false)
-      navigationVm.popTo { it is NavDestination.RouteDetail }
-     },
-     onOpenExternalLink = { link -> openExternalLink(link) },
-     onSubmitAnswer = { activityId, questionId, optionId ->
-      routeLessonVm.submitLessonAnswer(destination.route, destination.node, activityId, questionId, optionId)
-     },
-     onCompleteNode = {
-      routeLessonVm.completeLessonNode(destination.route, destination.node) { topicsVm.invalidateCache() }
-     },
-     onOpenNextNode = { route, next ->
-      routeLessonVm.openLesson(route, next, force = true)
-      navigationVm.replaceTop(NavDestination.Lesson(route, next))
-     },
-     onOpenAiPractice = { topic ->
-      studyResourcesVm.loadAiPractice(topic, force = true)
-      navigationVm.navigateTo(NavDestination.AiPractice(topic))
-     },
-     onOpenFlashcards = { topic ->
-      studyResourcesVm.loadFlashcards(topic, force = true)
-      navigationVm.navigateTo(NavDestination.Flashcards(topic))
-     },
-     onOpenVisualSummary = { topic ->
-      studyResourcesVm.loadVisualSummary(topic, force = true)
-      navigationVm.navigateTo(NavDestination.VisualSummary(topic))
-     }
-    )
+    renderLessonScreen(state)
     scaffold.updateNotice(state.notice)
    }
 
@@ -1013,6 +947,59 @@ class MainActivity : ComponentActivity() {
     navigationVm.navigateTo(NavDestination.Lesson(route, node))
    },
    onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+  )
+ }
+
+ private fun renderLessonScreen(state: pe.rupi.mobile.ui.state.LessonUiState) {
+  val key = "${state.route?.versionRouteId}:${state.node?.id}"
+  if (lessonStepKey != key) {
+   lessonStepKey = key
+   lessonStepIndex = 0
+  }
+  renderLessonBody(
+   context = this,
+   scaffold = scaffold,
+   state = state,
+   stepIndex = lessonStepIndex,
+   onStepChange = { newStep ->
+    lessonStepIndex = newStep
+    renderLessonScreen(routeLessonVm.lessonState.value)
+   },
+   onBackToRoute = { route ->
+    routeLessonVm.loadRouteDetail(route, force = false)
+    if (!navigationVm.popTo { it is NavDestination.RouteDetail }) {
+     navigationVm.popTo { it is NavDestination.Topics }
+    }
+   },
+   onOpenExternalLink = { link -> openExternalLink(link) },
+   onSubmitAnswer = { activityId, questionId, optionId ->
+    val r = state.route ?: return@renderLessonBody
+    val n = state.node ?: return@renderLessonBody
+    routeLessonVm.submitLessonAnswer(r, n, activityId, questionId, optionId)
+   },
+   onCompleteNode = {
+    val r = state.route ?: return@renderLessonBody
+    val n = state.node ?: return@renderLessonBody
+    routeLessonVm.completeLessonNode(r, n) { topicsVm.invalidateCache() }
+   },
+   onOpenNextNode = { route, next ->
+    lessonStepKey = null
+    lessonStepIndex = 0
+    routeLessonVm.openLesson(route, next, force = true)
+    navigationVm.replaceTop(NavDestination.Lesson(route, next))
+   },
+   onOpenAiPractice = { topic ->
+    studyResourcesVm.loadAiPractice(topic, force = true)
+    navigationVm.navigateTo(NavDestination.AiPractice(topic))
+   },
+   onOpenFlashcards = { topic ->
+    studyResourcesVm.loadFlashcards(topic, force = true)
+    navigationVm.navigateTo(NavDestination.Flashcards(topic))
+   },
+   onOpenVisualSummary = { topic ->
+    studyResourcesVm.loadVisualSummary(topic, force = true)
+    navigationVm.navigateTo(NavDestination.VisualSummary(topic))
+   }
   )
  }
 

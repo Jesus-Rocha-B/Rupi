@@ -40,6 +40,7 @@ class AuthViewModel(
    val candidates = linkedSetOf(
     serverUrl.trim().trimEnd('/'),
     "http://127.0.0.1:8081",
+    "http://192.168.0.11:8081",
     "http://192.168.0.9:8081",
     "http://10.0.2.2:8081"
    )

@@ -513,6 +513,8 @@ fun renderLessonBody(
 	context: Context,
 	scaffold: ScreenScaffold,
 	state: LessonUiState,
+	stepIndex: Int = 0,
+	onStepChange: (Int) -> Unit = {},
 	onBackToRoute: (LearningRouteSummary) -> Unit,
 	onOpenExternalLink: (String) -> Unit,
 	onSubmitAnswer: (activityId: String, questionId: String, optionId: String) -> Unit,
@@ -526,178 +528,124 @@ fun renderLessonBody(
 	val node = state.node ?: return
 	val dp = { n: Int -> scaffold.dp(n) }
 
-	scaffold.rebuildBody(preserveScroll = true) {
+	scaffold.rebuildBody(preserveScroll = false) {
 		val lesson = state.lesson ?: return@rebuildBody
 
 		val totalQ = lesson.questions.size
 		val answeredQ = lesson.questions.count { state.answers.containsKey(it.id) }
-		val totalSteps = totalQ + 1
-		val currentStep = (answeredQ + 1).coerceAtMost(totalSteps)
-		val hasVideo = lesson.blocks.any { it.type == LessonBlockType.VIDEO && it.resourceUrl != null }
+		val videoBlocks = lesson.blocks.filter { it.type == LessonBlockType.VIDEO && it.resourceUrl != null }
+		val hasVideo = videoBlocks.isNotEmpty()
+		val otherBlocks = lesson.blocks.filterNot { it.type == LessonBlockType.VIDEO && it.resourceUrl != null }
+
+		// Pasos del flujo: Intro (0), [Video (1)], Preguntas (0..totalQ-1), Final
+		val videoStepIdx = if (hasVideo) 1 else -1
+		val firstQuestionStepIdx = if (hasVideo) 2 else 1
+		val finalStepIdx = firstQuestionStepIdx + totalQ
+		val totalWizardSteps = finalStepIdx + 1
+		val activeStep = if (state.completionResult != null) {
+			finalStepIdx
+		} else {
+			stepIndex.coerceIn(0, finalStepIdx)
+		}
+
 		val lessonSearchText = listOf(route.title, route.areaName, node.title, lesson.title)
 			.joinToString(" ").lowercase()
 		val isHeatMaterialsLesson = lessonSearchText.contains("calor") &&
 			(lessonSearchText.contains("conductor") || lessonSearchText.contains("aislante"))
 
-		val lessonHero = stickerCard(fill = Color.rgb(255, 251, 240)) {
-			val paradaLabel = listOf("Parada ${node.sequence}", route.areaName.ifBlank { route.title })
-				.filter { it.isNotBlank() }
-				.joinToString(" · ")
-			chip(
-				paradaLabel,
-				RupiUi.LEAF_SOFT,
-				RupiUi.SOFT_LINE,
-				RupiUi.LEAF_DARK
-			)
-			text(lesson.title.ifBlank { node.title }, 20)
-
-			if (totalQ > 0) {
-				val stepLabel = TextView(context).apply {
-					text = "PASO $currentStep DE $totalSteps"
-					typeface = RupiUi.fontExtraBold(context)
-					textSize = 13f
-					gravity = Gravity.CENTER
-					setTextColor(RupiUi.FOREST)
-					background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(22).toFloat())
-					setPadding(dp(16), dp(5), dp(16), dp(5))
-				}
-				addView(stepLabel, LinearLayout.LayoutParams(-2, -2).apply {
-					gravity = Gravity.CENTER_HORIZONTAL
-					topMargin = dp(2)
-					bottomMargin = dp(5)
-				})
-
-				val progressStrip = LinearLayout(context).apply {
-					orientation = LinearLayout.HORIZONTAL
-					gravity = Gravity.CENTER_VERTICAL
-					setPadding(dp(4), dp(2), dp(4), dp(2))
-				}
-				for (stepIndex in 0 until totalSteps) {
-					if (stepIndex > 0) {
-						progressStrip.addView(View(context).apply {
-							background = RupiUi.rounded(
-								if (stepIndex <= answeredQ) RupiUi.LEAF else RupiUi.SOFT_LINE,
-								dp(6).toFloat()
-							)
-						}, LinearLayout.LayoutParams(0, dp(4), 1f).apply {
-							leftMargin = dp(2)
-							rightMargin = dp(2)
-						})
-					}
-					val isVideoStep = stepIndex == 0
-					val question = lesson.questions.getOrNull(stepIndex - 1)
-					val savedAnswer = question?.let { state.answers[it.id] }
-					val activeStep = stepIndex == currentStep - 1
-					val doneStep = if (isVideoStep) answeredQ > 0 else savedAnswer != null
-					val marker = FrameLayout(context).apply {
-						background = RupiUi.rounded(
-							when {
-								doneStep && (isVideoStep || savedAnswer?.isCorrect == true) -> RupiUi.LEAF
-								activeStep -> RupiUi.SUN
-								else -> Color.WHITE
-							},
-							dp(22).toFloat(),
-							dp(2),
-							when {
-								doneStep && (isVideoStep || savedAnswer?.isCorrect == true) -> RupiUi.LEAF_DARK
-								activeStep -> RupiUi.SUN_DARK
-								else -> RupiUi.LINE
-							}
-						)
-						contentDescription = if (isVideoStep) "Paso de la lección" else "Pregunta $stepIndex"
-						val markerText = when {
-							doneStep && (isVideoStep || savedAnswer?.isCorrect == true) -> "✓"
-							isVideoStep -> "▶"
-							else -> "$stepIndex"
-						}
-						addView(TextView(context).apply {
-							text = markerText
-							typeface = RupiUi.fontExtraBold(context)
-							textSize = if (isVideoStep && !doneStep) 11f else 13f
-							gravity = Gravity.CENTER
-							setTextColor(
-								if (doneStep && (isVideoStep || savedAnswer?.isCorrect == true)) Color.WHITE
-								else RupiUi.FOREST
-							)
-						}, FrameLayout.LayoutParams(-1, -1))
-						if (activeStep && !doneStep) pulseWhenVisible(this, 1.06f, 1050L)
-					}
-					progressStrip.addView(marker, LinearLayout.LayoutParams(dp(31), dp(31)))
-				}
-				val progressScroll = HorizontalScrollView(context).apply {
-					isHorizontalScrollBarEnabled = false
-					addView(progressStrip, ViewGroup.LayoutParams(-2, dp(35)))
-				}
-				addView(progressScroll, LinearLayout.LayoutParams(-1, dp(35)).apply {
-					bottomMargin = dp(3)
-				})
-			}
-
-			val guideRow = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-				setPadding(0, dp(1), 0, dp(4))
-			}
-			val guideMascot = ImageView(context).apply {
-				setImageResource(R.drawable.rupi_explorer)
-				scaleType = ImageView.ScaleType.FIT_CENTER
-				contentDescription = "Rupi, el gallito de las rocas explorador"
-			}
-			guideRow.addView(guideMascot, LinearLayout.LayoutParams(dp(68), dp(70)).apply {
-				rightMargin = dp(8)
-			})
-			floatWhenVisible(guideMascot, 3)
-			val guideBubble = LinearLayout(context).apply {
-				orientation = LinearLayout.VERTICAL
-				gravity = Gravity.CENTER_VERTICAL
-				background = RupiUi.speechBalloon(context, RupiUi.LEAF, RupiUi.LEAF_DARK)
-				setPadding(dp(12), dp(8), dp(12), dp(10))
-			}
-			guideBubble.addView(TextView(context).apply {
-				text = if (hasVideo && answeredQ == 0) "¡Mira con atención!" else "¡Rupi te acompaña!"
+		// Indicador compacto en una línea: solo el chip verde "PASO X DE Y"
+		if (activeStep < finalStepIdx) {
+			val stepLabel = TextView(context).apply {
+				text = "PASO ${activeStep + 1} DE $totalWizardSteps"
 				typeface = RupiUi.fontExtraBold(context)
-				textSize = 14f
+				textSize = 12f
+				gravity = Gravity.CENTER
 				setTextColor(RupiUi.FOREST)
+				background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(20).toFloat(), dp(1), RupiUi.SOFT_LINE)
+				setPadding(dp(14), dp(4), dp(14), dp(4))
+			}
+			addView(stepLabel, LinearLayout.LayoutParams(-2, -2).apply {
+				gravity = Gravity.CENTER_HORIZONTAL
+				bottomMargin = dp(8)
 			})
-			lesson.instructions?.takeIf { it.isNotBlank() }?.let { instructions ->
-				guideBubble.addView(TextView(context).apply {
-					text = instructions
-					typeface = RupiUi.fontBody(context)
-					textSize = 11.5f
-					maxLines = 2
-					ellipsize = android.text.TextUtils.TruncateAt.END
-					setTextColor(RupiUi.MUTED)
-					setPadding(0, dp(2), 0, 0)
-				})
-			}
-			guideRow.addView(guideBubble, LinearLayout.LayoutParams(0, -2, 1f))
-			addView(guideRow, LinearLayout.LayoutParams(-1, -2))
+		}
 
-			val audioButton = listen("la lección", kind = RupiUi.Kind.TANGERINE) {
-				(listOf(lesson.title) +
-					listOfNotNull(lesson.instructions) +
-					lesson.blocks.mapNotNull { it.text }).joinToString(". ")
-			}
-			audioButton.apply {
-				minimumHeight = dp(46)
-				textSize = 14.5f
-				setPadding(dp(10), dp(7), dp(10), dp(10))
-				(layoutParams as? LinearLayout.LayoutParams)?.let { params ->
-					params.topMargin = dp(4)
-					params.bottomMargin = dp(2)
-					layoutParams = params
+		when {
+			// PANTALLA 1: De qué trata la lección
+			activeStep == 0 -> {
+				val introCard = stickerCard(fill = Color.WHITE) {
+					val guideRow = LinearLayout(context).apply {
+						orientation = LinearLayout.HORIZONTAL
+						gravity = Gravity.CENTER_VERTICAL
+						setPadding(0, dp(2), 0, dp(6))
+					}
+					val guideMascot = ImageView(context).apply {
+						setImageResource(R.drawable.rupi_explorer)
+						scaleType = ImageView.ScaleType.FIT_CENTER
+						contentDescription = "Rupi, el gallito de las rocas explorador"
+					}
+					guideRow.addView(guideMascot, LinearLayout.LayoutParams(dp(68), dp(70)).apply {
+						rightMargin = dp(8)
+					})
+					floatWhenVisible(guideMascot, 3)
+					val guideBubble = LinearLayout(context).apply {
+						orientation = LinearLayout.VERTICAL
+						gravity = Gravity.CENTER_VERTICAL
+						background = RupiUi.speechBalloon(context, RupiUi.LEAF, RupiUi.LEAF_DARK)
+						setPadding(dp(12), dp(8), dp(12), dp(10))
+					}
+					guideBubble.addView(TextView(context).apply {
+						text = "¿De qué trata esta parada?"
+						typeface = RupiUi.fontExtraBold(context)
+						textSize = 14f
+						setTextColor(RupiUi.FOREST)
+					})
+					val introText = lesson.instructions?.takeIf { it.isNotBlank() }
+						?: otherBlocks.firstNotNullOfOrNull { it.text?.takeIf { t -> t.isNotBlank() } }
+						?: "Descubre los conceptos clave de esta lección y ponlos en práctica."
+					guideBubble.addView(TextView(context).apply {
+						text = introText
+						typeface = RupiUi.fontBody(context)
+						textSize = 13f
+						setTextColor(RupiUi.INK)
+						setPadding(0, dp(3), 0, 0)
+					})
+					guideRow.addView(guideBubble, LinearLayout.LayoutParams(0, -2, 1f))
+					addView(guideRow, LinearLayout.LayoutParams(-1, -2))
+
+					listen("la lección", kind = RupiUi.Kind.TANGERINE) {
+						(listOf(lesson.title) +
+							listOfNotNull(lesson.instructions) +
+							lesson.blocks.mapNotNull { it.text }).joinToString(". ")
+					}
+				}
+				animatePopIn(introCard)
+
+				otherBlocks.forEach { block ->
+					val link = block.resourceUrl
+					val body = block.text
+					when {
+						link != null || block.type == LessonBlockType.ADJUNTO -> card {
+							chip("Material del profesor", Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5))
+							text(body ?: "Material de clase", 18)
+							block.accessibleText?.let { muted(it) }
+							if (link != null) button("Abrir material", kind = RupiUi.Kind.QUIET) { onOpenExternalLink(link) }
+						}
+						block.type == LessonBlockType.DESTACADO && body != null -> feedback(body, NoticeTone.INFO)
+						body != null -> card { body.split("\n\n").forEach { text(it, 17) } }
+					}
+				}
+
+				button("Siguiente", kind = RupiUi.Kind.LEAF, iconRes = RupiUi.Kind.LEAF.let { R.drawable.ic_chevron_right }) {
+					onStepChange(1)
 				}
 			}
-			pulseWhenVisible(audioButton, 1.012f, 1250L)
-		}
-		animatePopIn(lessonHero)
 
-		// Destaca el video antes de la lectura, manteniendo el orden original del resto de materiales.
-		lesson.blocks.sortedBy { if (it.type == LessonBlockType.VIDEO) 0 else 1 }.forEach { block ->
-			val link = block.resourceUrl
-			val body = block.text
-			when {
-				block.type == LessonBlockType.VIDEO && link != null -> stickerCard(fill = Color.rgb(255, 251, 240)) {
+			// PANTALLA 2: Video de la lección (YouTube)
+			hasVideo && activeStep == videoStepIdx -> {
+				val block = videoBlocks.first()
+				val link = block.resourceUrl!!
+				stickerCard(fill = Color.rgb(255, 251, 240)) {
 					val videoHeading = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.CENTER
@@ -730,8 +678,6 @@ fun renderLessonBody(
 					}
 					muted(videoCaption)
 
-					// Portada reutilizable: usa la ruta real, el paisaje ilustrado y la mascota de Rupi.
-					// La portada y el botón CTA abren el mismo enlace del recurso asignado.
 					val preview = FrameLayout(context).apply {
 						background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(18).toFloat(), dp(2), RupiUi.LEAF)
 						clipToOutline = true
@@ -777,12 +723,12 @@ fun renderLessonBody(
 							background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(24).toFloat())
 							setPadding(dp(12), dp(8), dp(12), dp(8))
 						}
-							afterVideo.addView(ImageView(context).apply {
-								setImageResource(R.drawable.ic_message_circle)
+						afterVideo.addView(ImageView(context).apply {
+							setImageResource(R.drawable.ic_message_circle)
 							setColorFilter(RupiUi.LEAF_DARK)
 						}, LinearLayout.LayoutParams(dp(19), dp(19)).apply { rightMargin = dp(8) })
 						afterVideo.addView(TextView(context).apply {
-							text = "Después, responde $totalQ ${if (totalQ == 1) "pregunta" else "preguntas"}."
+							text = "Después, responde las preguntas."
 							typeface = RupiUi.fontBold(context)
 							textSize = 14f
 							setTextColor(RupiUi.LEAF_DARK)
@@ -790,177 +736,266 @@ fun renderLessonBody(
 						addView(afterVideo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 					}
 				}
-				link != null || block.type == LessonBlockType.ADJUNTO -> card {
-					chip("Material del profesor", Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5))
-					text(body ?: "Material de clase", 18)
-					block.accessibleText?.let { muted(it) }
-					if (link != null) button("Abrir material", kind = RupiUi.Kind.QUIET) { onOpenExternalLink(link) }
+
+				val videoNavRow = LinearLayout(context).apply {
+					orientation = LinearLayout.HORIZONTAL
+					gravity = Gravity.CENTER_VERTICAL
 				}
-				block.type == LessonBlockType.DESTACADO && body != null -> feedback(body, NoticeTone.INFO)
-				body != null -> card { body.split("\n\n").forEach { text(it, 17) } }
+				into(videoNavRow) {
+					val backBtn = button("Volver", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_arrow_left) {
+						onStepChange(0)
+					}
+					(backBtn.layoutParams as? LinearLayout.LayoutParams)?.apply {
+						width = 0
+						weight = 1f
+						rightMargin = dp(8)
+					}
+					val nextBtn = button("Siguiente", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_chevron_right) {
+						if (totalQ == 0 && lesson.state != "COMPLETADO" && node.state != RouteNodeState.COMPLETADO) {
+							onCompleteNode()
+						}
+						onStepChange(activeStep + 1)
+					}
+					(nextBtn.layoutParams as? LinearLayout.LayoutParams)?.apply {
+						width = 0
+						weight = 1f
+					}
+				}
+				currentContainer().addView(videoNavRow, LinearLayout.LayoutParams(-1, -2).apply {
+					topMargin = dp(6)
+				})
 			}
-		}
 
-		if (lesson.questions.isNotEmpty()) {
-			section("Preguntas", "Responde para comprobar lo que aprendiste. No cambia tus notas si te equivocas.")
-		}
-
-		lesson.questions.forEachIndexed { index, q ->
-			val answer = state.answers[q.id]
-			val questionCard = stickerCard(fill = when {
-				answer?.isCorrect == true -> Color.rgb(248, 253, 246)
-				answer != null -> Color.rgb(255, 251, 240)
-				else -> Color.WHITE
-			}) {
-				chip(
-					"PREGUNTA ${index + 1} DE $totalQ",
-					if (answer?.isCorrect == true) RupiUi.LEAF_SOFT else Color.rgb(255, 246, 218),
-					if (answer?.isCorrect == true) RupiUi.LEAF else RupiUi.GOLD_STROKE,
-					if (answer?.isCorrect == true) RupiUi.LEAF_DARK else RupiUi.SUN_DARK
-				)
-				text(q.statement, 20)
-				listen("la pregunta ${index + 1}") { RupiVoice.question(q.statement, q.options.map { it.text }) }
-				val group = RadioGroup(context)
-				val ids = mutableMapOf<Int, String>()
-				q.options.forEachIndexed { j, option ->
-					val radio = RadioButton(context).apply {
-						id = j + 1
-						text = option.text
-						minWidth = dp(48)
-						minHeight = dp(62)
-						setSingleLine(false)
-						setHorizontallyScrolling(false)
-						setPadding(dp(14), dp(12), dp(14), dp(12))
-						isEnabled = answer == null
-						setTextColor(RupiUi.INK)
+			// PANTALLAS 3..K: Una pantalla por cada pregunta
+			activeStep in firstQuestionStepIdx until finalStepIdx -> {
+				val qIndex = activeStep - firstQuestionStepIdx
+				val q = lesson.questions[qIndex]
+				val answer = state.answers[q.id]
+				val questionCard = stickerCard(fill = when {
+					answer?.isCorrect == true -> Color.rgb(248, 253, 246)
+					answer != null -> Color.rgb(255, 251, 240)
+					else -> Color.WHITE
+				}) {
+					val qHeaderRow = LinearLayout(context).apply {
+						orientation = LinearLayout.HORIZONTAL
+						gravity = Gravity.CENTER_VERTICAL
 					}
-					styleOption(radio)
-					radio.background = lessonChoiceBackground(context)
-					ids[j + 1] = option.id
-					group.addView(radio)
-				}
-				if (answer != null) {
-					val correctIndex = q.options.indexOfFirst { it.id == answer.correctOptionId }
-					if (correctIndex >= 0) group.check(correctIndex + 1)
-				}
-				addView(group)
-				if (answer != null) {
-					val explanation = answer.explanation.ifBlank { q.explanation }
-					feedback(
-						(if (answer.isCorrect) "¡Muy bien! " else "¡Buen intento! La alternativa correcta está en verde. ") + explanation,
-						if (answer.isCorrect) NoticeTone.OK else NoticeTone.RETRY,
-						iconRes = if (answer.isCorrect) R.drawable.ic_check else R.drawable.ic_arrow_left
-					)
-					listen("la explicación ${index + 1}") { explanation }
-				} else {
-					val submit = button("Comprobar respuesta", kind = RupiUi.Kind.TANGERINE, enabled = false) {
-						val selected = ids[group.checkedRadioButtonId] ?: return@button
-						onSubmitAnswer(lesson.activityId, q.id, selected)
+					val qChip = TextView(context).apply {
+						text = "PREGUNTA ${qIndex + 1} DE $totalQ"
+						typeface = RupiUi.fontExtraBold(context)
+						textSize = 11.5f
+						setTextColor(if (answer?.isCorrect == true) RupiUi.LEAF_DARK else RupiUi.SUN_DARK)
+						background = RupiUi.rounded(
+							if (answer?.isCorrect == true) RupiUi.LEAF_SOFT else Color.rgb(255, 246, 218),
+							dp(14).toFloat(),
+							dp(1),
+							if (answer?.isCorrect == true) RupiUi.LEAF else RupiUi.GOLD_STROKE
+						)
+						setPadding(dp(10), dp(4), dp(10), dp(4))
 					}
-					group.setOnCheckedChangeListener { _, checked ->
-						submit.isEnabled = ids.containsKey(checked)
-						group.findViewById<RadioButton>(checked)?.let { selected ->
-							selected.animate().cancel()
-							selected.scaleX = 1f
-							selected.scaleY = 1f
-							selected.animate().scaleX(1.035f).scaleY(1.035f).setDuration(100)
-								.withEndAction {
-									selected.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
-								}.start()
+					qHeaderRow.addView(qChip, LinearLayout.LayoutParams(-2, -2))
+					qHeaderRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+					val audioIcon = ImageView(context).apply {
+						setImageResource(R.drawable.ic_volume_2)
+						drawable?.mutate()?.setTint(RupiUi.SUN_DARK)
+						scaleType = ImageView.ScaleType.CENTER_INSIDE
+						background = RupiUi.rounded(Color.rgb(255, 248, 225), dp(12).toFloat(), dp(1), RupiUi.GOLD_STROKE)
+						setPadding(dp(8), dp(8), dp(8), dp(8))
+						isClickable = true
+						isFocusable = true
+						contentDescription = "Escuchar la pregunta ${qIndex + 1}"
+						setOnClickListener { speak { RupiVoice.question(q.statement, q.options.map { it.text }) } }
+					}
+					qHeaderRow.addView(audioIcon, LinearLayout.LayoutParams(dp(38), dp(38)))
+					addView(qHeaderRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+					text(q.statement, 18)
+					val group = RadioGroup(context)
+					val ids = mutableMapOf<Int, String>()
+					q.options.forEachIndexed { j, option ->
+						val radio = RadioButton(context).apply {
+							id = j + 1
+							text = option.text
+							gravity = Gravity.CENTER_VERTICAL
+							minWidth = dp(48)
+							minHeight = dp(48)
+							setSingleLine(false)
+							setHorizontallyScrolling(false)
+							compoundDrawablePadding = 0
+							isEnabled = answer == null
+							setTextColor(RupiUi.INK)
+						}
+						styleOption(radio)
+						radio.background = lessonChoiceBackground(context)
+						radio.setPadding(dp(2), dp(8), dp(12), dp(8))
+						ids[j + 1] = option.id
+						group.addView(radio)
+					}
+					if (answer != null) {
+						val correctIndex = q.options.indexOfFirst { it.id == answer.correctOptionId }
+						if (correctIndex >= 0) group.check(correctIndex + 1)
+					}
+					addView(group)
+					if (answer != null) {
+						val explanation = answer.explanation.ifBlank { q.explanation }
+						val isOk = answer.isCorrect
+						val fillCol = if (isOk) Color.rgb(236, 249, 238) else Color.rgb(255, 246, 229)
+						val strokeCol = if (isOk) RupiUi.LEAF else RupiUi.SUN_DARK
+						val titleCol = if (isOk) RupiUi.LEAF_DARK else Color.rgb(168, 92, 0)
+						val alertBox = LinearLayout(context).apply {
+							orientation = LinearLayout.VERTICAL
+							background = RupiUi.rounded(fillCol, dp(14).toFloat(), dp(2), strokeCol)
+							setPadding(dp(12), dp(9), dp(12), dp(9))
+						}
+						val alertTop = LinearLayout(context).apply {
+							orientation = LinearLayout.HORIZONTAL
+							gravity = Gravity.CENTER_VERTICAL
+						}
+						if (isOk) {
+							alertTop.addView(ImageView(context).apply {
+								setImageResource(R.drawable.ic_check)
+								drawable?.mutate()?.setTint(titleCol)
+							}, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(6) })
+						}
+						alertTop.addView(TextView(context).apply {
+							text = if (isOk) "¡Muy bien!" else "💡 ¡Buen intento! La correcta está en verde"
+							typeface = RupiUi.fontExtraBold(context)
+							textSize = 13f
+							setTextColor(titleCol)
+						}, LinearLayout.LayoutParams(0, -2, 1f))
+						alertTop.addView(ImageView(context).apply {
+							setImageResource(R.drawable.ic_volume_2)
+							drawable?.mutate()?.setTint(titleCol)
+							scaleType = ImageView.ScaleType.CENTER_INSIDE
+							background = RupiUi.rounded(Color.WHITE, dp(10).toFloat(), dp(1), strokeCol)
+							setPadding(dp(6), dp(6), dp(6), dp(6))
+							isClickable = true
+							isFocusable = true
+							contentDescription = "Escuchar la explicación ${qIndex + 1}"
+							setOnClickListener { speak { explanation } }
+						}, LinearLayout.LayoutParams(dp(30), dp(30)))
+						alertBox.addView(alertTop, LinearLayout.LayoutParams(-1, -2))
+						if (explanation.isNotBlank()) {
+							alertBox.addView(TextView(context).apply {
+								text = explanation
+								typeface = RupiUi.fontBody(context)
+								textSize = 13f
+								setTextColor(RupiUi.INK)
+								setPadding(0, dp(4), 0, 0)
+							})
+						}
+						addView(alertBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+					} else {
+						val submit = button("Comprobar respuesta", kind = RupiUi.Kind.TANGERINE, enabled = false) {
+							val selected = ids[group.checkedRadioButtonId] ?: return@button
+							onSubmitAnswer(lesson.activityId, q.id, selected)
+						}
+						group.setOnCheckedChangeListener { _, checked ->
+							submit.isEnabled = ids.containsKey(checked)
+							group.findViewById<RadioButton>(checked)?.let { selected ->
+								selected.animate().cancel()
+								selected.scaleX = 1f
+								selected.scaleY = 1f
+								selected.animate().scaleX(1.035f).scaleY(1.035f).setDuration(100)
+									.withEndAction {
+										selected.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
+									}.start()
+							}
 						}
 					}
 				}
-			}
-			if (answer != null) animatePopIn(questionCard)
-		}
+				if (answer != null) animatePopIn(questionCard)
 
-		val result = state.completionResult
-		if (result != null) {
-			val xp = result.experienceEarned
-			val message = result.rupiMessage
-
-			// La API entrega premios, mensaje y siguiente parada; la vista solo los presenta con el diseño Rupi.
-			val completionCard = heroCard {
-				chip("¡PARADA COMPLETADA!", Color.rgb(255, 246, 218), RupiUi.GOLD_STROKE, RupiUi.SUN_DARK, iconRes = R.drawable.ic_award)
-				val mascotBox = LinearLayout(context).apply {
-					orientation = LinearLayout.VERTICAL
-					gravity = Gravity.CENTER_HORIZONTAL
-					setPadding(0, dp(8), 0, dp(10))
+				val isLastQuestion = qIndex == totalQ - 1
+				val completed = lesson.state == "COMPLETADO" || node.state == RouteNodeState.COMPLETADO
+				val nextEnabled = answer != null
+				val nextLabel = when {
+					!nextEnabled -> "Comprueba tu respuesta para continuar"
+					isLastQuestion && !completed -> "Finalizar y ver mi experiencia"
+					isLastQuestion -> "Ver resumen de la parada"
+					else -> "Siguiente pregunta"
 				}
-				val completionMascot = ImageView(context).apply {
+				button(
+					label = nextLabel,
+					kind = if (nextEnabled) RupiUi.Kind.LEAF else RupiUi.Kind.QUIET,
+					iconRes = if (nextEnabled) R.drawable.ic_chevron_right else null,
+					enabled = nextEnabled
+				) {
+					if (isLastQuestion && !completed && state.completionResult == null) {
+						onCompleteNode()
+					}
+					onStepChange(activeStep + 1)
+				}
+			}
+
+			// PANTALLA FINAL: Experiencia ganada (solo chip amarillo) + Más para repasar en una pantalla
+			else -> {
+				val result = state.completionResult
+				val xp = result?.experienceEarned ?: 0
+
+				val completionCard = heroCard {
+					val mascotBox = LinearLayout(context).apply {
+						orientation = LinearLayout.VERTICAL
+						gravity = Gravity.CENTER_HORIZONTAL
+						setPadding(0, dp(4), 0, dp(6))
+					}
+					val completionMascot = ImageView(context).apply {
 						setImageResource(R.drawable.ic_rupi_mascot)
 						scaleType = ImageView.ScaleType.FIT_CENTER
 						importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 					}
-				mascotBox.addView(completionMascot, LinearLayout.LayoutParams(dp(80), dp(84)))
-				animatePopIn(completionMascot, celebratory = true)
-				mascotBox.addView(
-					TextView(context).apply {
-						text = "¡Parada completada!"
-						typeface = RupiUi.fontTitle(context)
-						textSize = 24f
-						setTextColor(RupiUi.FOREST)
-						setPadding(0, dp(6), 0, 0)
+					mascotBox.addView(completionMascot, LinearLayout.LayoutParams(dp(68), dp(72)))
+					animatePopIn(completionMascot, celebratory = true)
+					mascotBox.addView(
+						TextView(context).apply {
+							text = "¡Parada completada!"
+							typeface = RupiUi.fontTitle(context)
+							textSize = 22f
+							gravity = Gravity.CENTER
+							setTextColor(RupiUi.FOREST)
+							setPadding(0, dp(4), 0, 0)
+						}
+					)
+					addView(mascotBox, LinearLayout.LayoutParams(-1, -2))
+
+					if (xp > 0) {
+						chip("+$xp XP Ganados", Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5), iconRes = R.drawable.ic_gem)
+						val lastChild = currentContainer().getChildAt(currentContainer().childCount - 1)
+						(lastChild?.layoutParams as? LinearLayout.LayoutParams)?.gravity = Gravity.CENTER_HORIZONTAL
+					} else if (result == null && lesson.state != "COMPLETADO" && node.state != RouteNodeState.COMPLETADO) {
+						muted("Calculando tu experiencia…")
 					}
+					result?.badgeName?.let { badge ->
+						chip("Insignia ganada: $badge", RupiUi.LEAF_SOFT, Color.rgb(148, 208, 161), RupiUi.LEAF_DARK, iconRes = R.drawable.ic_award)
+					}
+					if (result?.isRouteCompleted == true) {
+						val bonus = result.routeBonusExperience.takeIf { it > 0 }?.let { "+$it XP extra" } ?: ""
+						chip("¡Completaste toda la ruta escolar! $bonus", Color.rgb(227, 240, 248), Color.rgb(147, 196, 223), RupiUi.SKY_DARK, iconRes = R.drawable.ic_award)
+					}
+				}
+				animatePopIn(completionCard, celebratory = true)
+
+				text("Más para repasar", 16)
+				val topic = StudyTopic(
+					routeId = route.versionRouteId,
+					nodeId = node.id,
+					title = node.title,
+					routeTitle = route.title,
+					route = route
 				)
-				addView(mascotBox, LinearLayout.LayoutParams(-1, -2))
-				if (totalQ > 0) {
-					muted("$answeredQ de $totalQ preguntas respondidas")
-				}
+				button("Practicar con Rupi (IA)", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
+				button("Repasar con tarjetas", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_book) { onOpenFlashcards(topic) }
+				button("Ver resumen visual", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
 
-				if (xp > 0) {
-					chip("+$xp XP Ganados", Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5), iconRes = R.drawable.ic_gem)
+				result?.nextUnlockedNode?.let { next ->
+					button("Continuar a la siguiente parada", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) {
+						onOpenNextNode(route, next)
+					}
+				} ?: run {
+					button("Volver a la ruta", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_check) {
+						onBackToRoute(route)
+					}
 				}
-				muted(message)
-				result.badgeName?.let { badge ->
-					chip("Insignia ganada: $badge", RupiUi.LEAF_SOFT, Color.rgb(148, 208, 161), RupiUi.LEAF_DARK, iconRes = R.drawable.ic_award)
-				}
-				if (result.isRouteCompleted) {
-					val bonus = result.routeBonusExperience.takeIf { it > 0 }?.let { "+$it XP extra" } ?: ""
-					chip("¡Completaste toda la ruta escolar! $bonus", Color.rgb(227, 240, 248), Color.rgb(147, 196, 223), RupiUi.SKY_DARK, iconRes = R.drawable.ic_award)
-				}
-			}
-			animatePopIn(completionCard, celebratory = true)
-
-			result.nextUnlockedNode?.let { next ->
-				button("Continuar a la siguiente parada", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) {
-					onOpenNextNode(route, next)
-				}
-			} ?: run {
-				button("Volver a la ruta", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_check) {
-					onBackToRoute(route)
-				}
-			}
-		} else {
-			val answeredAll = lesson.questions.all { state.answers.containsKey(it.id) }
-			val completed = lesson.state == "COMPLETADO" || node.state == RouteNodeState.COMPLETADO
-			if (completed && !answeredAll) {
-				feedback("Ya completaste esta parada. Puedes repasarla cuando quieras.", NoticeTone.OK)
-			} else {
-				val buttonLabel = when {
-					answeredAll -> "¡Completar parada y ganar XP!"
-					lesson.questions.size == 1 -> "Responde la pregunta pendiente para terminar"
-					else -> "Responde las ${lesson.questions.size} preguntas para terminar"
-				}
-				button(
-					label = buttonLabel,
-					kind = if (answeredAll) RupiUi.Kind.TANGERINE else RupiUi.Kind.QUIET,
-					iconRes = if (answeredAll) R.drawable.ic_check else null,
-					enabled = answeredAll
-				) { onCompleteNode() }
 			}
 		}
-
-		section("Más para repasar", "Recursos extra de esta parada: aparecen cuando tu profe los prepara o la IA está activa.")
-		val topic = StudyTopic(
-			routeId = route.versionRouteId,
-			nodeId = node.id,
-			title = node.title,
-			routeTitle = route.title,
-			route = route
-		)
-		button("Practicar con Rupi (IA)", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
-		button("Repasar con tarjetas", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_book) { onOpenFlashcards(topic) }
-		button("Ver resumen visual", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
 	}
 }

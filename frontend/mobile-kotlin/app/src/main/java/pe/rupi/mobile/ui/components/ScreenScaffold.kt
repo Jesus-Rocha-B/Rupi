@@ -1006,14 +1006,18 @@ class ScreenScaffold(
   radio.layoutParams = RadioGroup.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(2) }
  }
 
+ fun speak(value: () -> String) {
+  if (voice?.speak(value()) != true) {
+   showLocalNotice("Para escuchar, instala o activa una voz en español en los ajustes de Android (Texto a voz).")
+  }
+ }
+
  fun listen(
   subject: String,
   kind: RupiUi.Kind = RupiUi.Kind.LISTEN,
   value: () -> String
  ): Button = button("Escuchar $subject", kind = kind, iconRes = R.drawable.ic_volume_2) {
-   if (voice?.speak(value()) != true) {
-    showLocalNotice("Para escuchar, instala o activa una voz en español en los ajustes de Android (Texto a voz).")
-   }
+   speak(value)
   }.apply { contentDescription = "Escuchar $subject" }
 
  fun backButton(label: String, action: () -> Unit): Button =
