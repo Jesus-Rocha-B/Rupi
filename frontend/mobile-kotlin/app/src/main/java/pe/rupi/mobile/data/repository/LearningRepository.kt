@@ -11,6 +11,9 @@ import pe.rupi.mobile.data.model.NodeReview
 import pe.rupi.mobile.data.model.ReviewSubjects
 import pe.rupi.mobile.data.model.ReviewTopic
 import pe.rupi.mobile.data.model.RouteNodeState
+import pe.rupi.mobile.data.model.Reinforcement
+import pe.rupi.mobile.data.model.EvaluationReminder
+import pe.rupi.mobile.data.model.RouteSchedule
 import pe.rupi.mobile.data.model.RouteSearchFilters
 import pe.rupi.mobile.data.model.RouteSearchResponse
 import pe.rupi.mobile.data.model.TutorConsent
@@ -29,6 +32,11 @@ interface LearningRepository {
  suspend fun getRouteDiploma(routeId: String): RouteDiploma
  suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview
  suspend fun getReviewTopics(routes: List<LearningRouteSummary>): List<ReviewTopic>
+ suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement
+ suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String)
+ suspend fun getReminders(routeId: String): List<EvaluationReminder>
+ suspend fun markReminderRead(routeId: String, reminderId: String)
+ suspend fun getStudentCalendar(routeId: String): RouteSchedule
  suspend fun startLesson(routeId: String, nodeId: String): LessonDetail
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -79,6 +87,18 @@ class DefaultLearningRepository(
   }
   return topics
  }
+
+ override suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement =
+  remote.refreshReinforcement(routeId, nodeId)
+
+ override suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String) =
+  remote.completeReinforcement(routeId, nodeId, resourceId)
+
+ override suspend fun getReminders(routeId: String): List<EvaluationReminder> = remote.getReminders(routeId)
+
+ override suspend fun markReminderRead(routeId: String, reminderId: String) = remote.markReminderRead(routeId, reminderId)
+
+ override suspend fun getStudentCalendar(routeId: String): RouteSchedule = remote.getStudentCalendar(routeId)
 
  override suspend fun startLesson(routeId: String, nodeId: String): LessonDetail =
   remote.startLessonNode(routeId, nodeId)

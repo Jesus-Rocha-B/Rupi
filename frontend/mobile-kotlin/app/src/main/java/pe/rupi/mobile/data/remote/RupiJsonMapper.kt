@@ -529,4 +529,67 @@ object RupiJsonMapper {
   }
   return NodeReview(parseLessonQuestions(json.optJSONArray("questions") ?: JSONArray()), answers)
  }
+
+ fun parseReinforcement(json: JSONObject): Reinforcement {
+  val practice = json.optJSONArray("practice") ?: JSONArray()
+  val resources = json.optJSONArray("resources") ?: JSONArray()
+  return Reinforcement(
+   status = json.optString("status"),
+   nodeTitle = json.optString("nodeTitle"),
+   answered = json.optInt("answered"),
+   correct = json.optInt("correct"),
+   threshold = json.optInt("threshold"),
+   practice = List(practice.length()) { i ->
+    val p = practice.getJSONObject(i)
+    ReinforcementPractice(p.optString("question"), optNonNullString(p, "hint"))
+   },
+   resources = List(resources.length()) { i ->
+    val r = resources.getJSONObject(i)
+    ReinforcementResource(
+     id = r.optString("id"),
+     title = r.optString("title"),
+     url = r.optString("url"),
+     publisher = optNonNullString(r, "publisher").orEmpty(),
+     completed = r.optBoolean("completed")
+    )
+   }
+  )
+ }
+
+ fun parseReminders(array: JSONArray): List<EvaluationReminder> = List(array.length()) { i ->
+  val r = array.getJSONObject(i)
+  EvaluationReminder(
+   id = r.optString("id"),
+   classroomId = r.optString("classroomId"),
+   classroomName = optNonNullString(r, "classroomName").orEmpty(),
+   title = r.optString("title"),
+   startsAt = r.optString("startsAt"),
+   read = r.optBoolean("read")
+  )
+ }
+
+ fun parseSchedule(json: JSONObject): RouteSchedule {
+  val rooms = json.optJSONArray("classrooms") ?: JSONArray()
+  val events = json.optJSONArray("events") ?: JSONArray()
+  return RouteSchedule(
+   classrooms = List(rooms.length()) { i ->
+    val r = rooms.getJSONObject(i)
+    CalendarClassroom(r.optString("id"), r.optString("name"))
+   },
+   events = List(events.length()) { i ->
+    val e = events.getJSONObject(i)
+    CalendarEvent(
+     id = e.optString("id"),
+     classroomId = e.optString("classroomId"),
+     classroomName = optNonNullString(e, "classroomName").orEmpty(),
+     type = e.optString("type"),
+     targetId = e.optString("targetId"),
+     title = e.optString("title"),
+     start = e.optString("start"),
+     end = e.optString("end"),
+     periodName = optNonNullString(e, "periodName")
+    )
+   }
+  )
+ }
 }

@@ -533,7 +533,8 @@ fun renderLessonBody(
 	onOpenAiPractice: (StudyTopic) -> Unit,
 	onOpenFlashcards: (StudyTopic) -> Unit,
 	onOpenVisualSummary: (StudyTopic) -> Unit,
-	onOpenDiploma: (LearningRouteSummary) -> Unit = {}
+	onOpenDiploma: (LearningRouteSummary) -> Unit = {},
+	onOpenReinforcement: (LearningRouteSummary, RouteNode) -> Unit = { _, _ -> }
 ) {
 	val route = state.route ?: return
 	val node = state.node ?: return
@@ -997,6 +998,7 @@ fun renderLessonBody(
 				button("Practicar con Rupi (IA)", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
 				button("Repasar con tarjetas", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_book) { onOpenFlashcards(topic) }
 				button("Ver resumen visual", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
+				button("Un ratito para practicar", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_target) { onOpenReinforcement(route, node) }
 
 				result?.nextUnlockedNode?.let { next ->
 					button("Continuar a la siguiente parada", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) {

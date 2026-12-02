@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
  private var exploreViews: pe.rupi.mobile.ui.screens.ExploreViews? = null
  private var reviewLibraryViews: pe.rupi.mobile.ui.screens.ReviewLibraryViews? = null
  private var reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
+ private var calendarSelection = pe.rupi.mobile.ui.screens.CalendarSelection()
 
  private var voice: RupiVoice? = null
  private lateinit var scaffold: ScreenScaffold
@@ -340,6 +341,29 @@ class MainActivity : ComponentActivity() {
      routeToolsVm.review.collect {
       val dest = navigationVm.current
       if (dest is NavDestination.Review) showReview(dest.topic)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.reinforcement, routeToolsVm.savingResource) { a, b -> a to b }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Reinforcement) showReinforcement(dest.route, dest.node)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.calendar, routeToolsVm.reminders, routeToolsVm.readingReminder) { a, b, c -> Triple(a, b, c) }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Calendar) showCalendar(dest.route)
+     }
+    }
+
+    // Como la web, los recordatorios se vuelven a consultar cada minuto mientras el calendario está abierto.
+    launch {
+     while (true) {
+      kotlinx.coroutines.delay(60_000)
+      val dest = navigationVm.current
+      if (dest is NavDestination.Calendar) routeToolsVm.loadReminders(dest.route.versionRouteId)
      }
     }
 
@@ -842,6 +866,21 @@ class MainActivity : ComponentActivity() {
     showReview(destination.topic)
    }
 
+   is NavDestination.Reinforcement -> {
+    scaffold.mountPage("Un ratito para practicar")
+    if (routeToolsVm.reinforcement.value.key != "${destination.route.versionRouteId}:${destination.node.id}") {
+     routeToolsVm.loadReinforcement(destination.route.versionRouteId, destination.node.id)
+    }
+    showReinforcement(destination.route, destination.node)
+   }
+
+   is NavDestination.Calendar -> {
+    scaffold.mountPage("Calendario")
+    routeToolsVm.loadCalendar(destination.route.versionRouteId)
+    routeToolsVm.loadReminders(destination.route.versionRouteId)
+    showCalendar(destination.route)
+   }
+
    NavDestination.Explore -> {
     exploreViews = pe.rupi.mobile.ui.screens.mountExploreScreen(scaffold, exploreVm.uiState.value, exploreActions())
     exploreVm.open(roadmapsCommunity)
@@ -1046,6 +1085,52 @@ class MainActivity : ComponentActivity() {
   if (summary.completedNodes > 0) {
    button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) { openReviewLibrary() }
   }
+  button("Calendario y evaluaciones", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_clock) { openCalendar(route) }
+ }
+
+ private fun openReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
+  routeToolsVm.loadReinforcement(route.versionRouteId, node.id)
+  navigationVm.navigateTo(NavDestination.Reinforcement(route, node))
+ }
+
+ private fun showReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
+  val key = "${route.versionRouteId}:${node.id}"
+  val state = routeToolsVm.reinforcement.value.takeIf { it.key == key } ?: pe.rupi.mobile.ui.viewmodel.LoadState()
+  scaffold.isBusy = state.isLoading
+  pe.rupi.mobile.ui.screens.renderReinforcementBody(
+   scaffold = scaffold,
+   node = node,
+   state = state,
+   saving = routeToolsVm.savingResource.value,
+   onRetry = { routeToolsVm.loadReinforcement(route.versionRouteId, node.id) },
+   onOpenResource = { url -> openExternalLink(url) },
+   onComplete = { id -> routeToolsVm.completeReinforcement(route.versionRouteId, node.id, id) },
+   onBack = { navigationVm.navigateUp() }
+  )
+ }
+
+ private fun openCalendar(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  calendarSelection = pe.rupi.mobile.ui.screens.CalendarSelection()
+  routeToolsVm.loadCalendar(route.versionRouteId, force = true)
+  routeToolsVm.loadReminders(route.versionRouteId)
+  navigationVm.navigateTo(NavDestination.Calendar(route))
+ }
+
+ private fun showCalendar(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  val id = route.versionRouteId
+  val calendar = routeToolsVm.calendar.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState()
+  scaffold.isBusy = calendar.isLoading && calendar.data == null
+  pe.rupi.mobile.ui.screens.renderCalendarBody(
+   scaffold = scaffold,
+   route = route,
+   calendar = calendar,
+   reminders = routeToolsVm.reminders.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   reading = routeToolsVm.readingReminder.value,
+   selection = calendarSelection,
+   onRetry = { routeToolsVm.loadCalendar(id, force = true); routeToolsVm.loadReminders(id) },
+   onMarkRead = { reminderId -> routeToolsVm.markReminderRead(id, reminderId) },
+   onChanged = { showCalendar(route) }
+  )
  }
 
  private fun openReviewLibrary() {
@@ -1140,7 +1225,8 @@ class MainActivity : ComponentActivity() {
     studyResourcesVm.loadVisualSummary(topic, force = true)
     navigationVm.navigateTo(NavDestination.VisualSummary(topic))
    },
-   onOpenDiploma = { route -> openDiploma(route) }
+   onOpenDiploma = { route -> openDiploma(route) },
+   onOpenReinforcement = { route, node -> openReinforcement(route, node) }
   )
  }
 

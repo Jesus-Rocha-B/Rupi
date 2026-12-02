@@ -45,6 +45,11 @@ interface RupiRemoteDataSource {
  suspend fun enrollInRoute(routeId: String): RouteDetail
  suspend fun getRouteDiploma(routeId: String): RouteDiploma
  suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview
+ suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement
+ suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String)
+ suspend fun getReminders(routeId: String): List<EvaluationReminder>
+ suspend fun markReminderRead(routeId: String, reminderId: String)
+ suspend fun getStudentCalendar(routeId: String): RouteSchedule
  suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail
  suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -172,6 +177,42 @@ class DefaultRupiRemoteDataSource(
 
  override suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview = withContext(ioDispatcher) {
   RupiJsonMapper.parseNodeReview(JSONObject(sessionHolder.require().request(nodePath(routeId, nodeId, "review"))))
+ }
+
+ override suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement = withContext(ioDispatcher) {
+  RupiJsonMapper.parseReinforcement(
+   JSONObject(sessionHolder.require().request("${nodePath(routeId, nodeId, "reinforcements")}/refresh", "POST"))
+  )
+ }
+
+ override suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String) {
+  withContext(ioDispatcher) {
+   val safeResource = safePathSegment(resourceId)
+   sessionHolder.require().request("${nodePath(routeId, nodeId, "reinforcements")}/$safeResource/complete", "PUT")
+  }
+ }
+
+ override suspend fun getReminders(routeId: String): List<EvaluationReminder> = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseReminders(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/reminders")))
+ }
+
+ override suspend fun markReminderRead(routeId: String, reminderId: String) {
+  withContext(ioDispatcher) {
+   val safeRoute = safePathSegment(routeId)
+   val safeReminder = safePathSegment(reminderId)
+   sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/reminders/$safeReminder/read", "PUT")
+  }
+ }
+
+ /** Como RouteCalendar.tsx: 404 o 403 significan "sin aula con fechas", no un error. */
+ override suspend fun getStudentCalendar(routeId: String): RouteSchedule = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  try {
+   RupiJsonMapper.parseSchedule(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/calendar")))
+  } catch (e: RupiHttpException) {
+   if (e.status == 404 || e.status == 403) RouteSchedule.EMPTY else throw e
+  }
  }
 
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail = withContext(ioDispatcher) {

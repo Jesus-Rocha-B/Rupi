@@ -142,6 +142,23 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
    "2026-11-30T15:00:00Z", "Gran Gallito de Oro", "Completaste la ruta", listOf("Resuelve problemas de cantidad"), "¡Felicitaciones!")
  }
  override suspend fun getRouteDiploma(routeId: String): RouteDiploma = diplomaHandler(routeId)
+ var reinforcementHandler: suspend (String, String) -> Reinforcement = { _, _ ->
+  Reinforcement("REFUERZO", "Sumas", 2, 0, 70, listOf(ReinforcementPractice("¿2+2?", "Cuenta con los dedos")),
+   listOf(ReinforcementResource("res-1", "Cuadernillo 3", "https://repositorio.minedu.gob.pe/x", "MINEDU", false)))
+ }
+ val completedResources = mutableListOf<String>()
+ var completeReinforcementError: Exception? = null
+ override suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement = reinforcementHandler(routeId, nodeId)
+ override suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String) {
+  completeReinforcementError?.let { throw it }
+  completedResources.add(resourceId)
+ }
+ var reminders: List<EvaluationReminder> = emptyList()
+ val readReminders = mutableListOf<String>()
+ override suspend fun getReminders(routeId: String): List<EvaluationReminder> = reminders
+ override suspend fun markReminderRead(routeId: String, reminderId: String) { readReminders.add(reminderId) }
+ var schedule: RouteSchedule = RouteSchedule.EMPTY
+ override suspend fun getStudentCalendar(routeId: String): RouteSchedule = schedule
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail =
   startLessonHandler(routeId, nodeId)
  override suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback =

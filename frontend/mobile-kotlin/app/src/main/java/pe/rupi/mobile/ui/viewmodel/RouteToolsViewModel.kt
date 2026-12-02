@@ -10,6 +10,9 @@ import pe.rupi.mobile.data.model.NodeReview
 import pe.rupi.mobile.data.model.ReviewSubjects
 import pe.rupi.mobile.data.model.ReviewTopic
 import pe.rupi.mobile.data.model.RouteDiploma
+import pe.rupi.mobile.data.model.EvaluationReminder
+import pe.rupi.mobile.data.model.Reinforcement
+import pe.rupi.mobile.data.model.RouteSchedule
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.data.repository.LearningRepository
 
@@ -69,6 +72,88 @@ class RouteToolsViewModel(
   }
  }
 
+ private val _reinforcement = MutableStateFlow(LoadState<Reinforcement>())
+ val reinforcement: StateFlow<LoadState<Reinforcement>> = _reinforcement.asStateFlow()
+ private val _savingResource = MutableStateFlow<String?>(null)
+ val savingResource: StateFlow<String?> = _savingResource.asStateFlow()
+
+ /** Consulta el refuerzo de la parada; lo ya marcado como practicado se conserva, como en la web. */
+ fun loadReinforcement(routeId: String, nodeId: String) {
+  val key = "$routeId:$nodeId"
+  val previous = _reinforcement.value.takeIf { it.key == key }?.data
+  load("reinforcement", _reinforcement, key, true, Reinforcement.LOAD_ERROR) {
+   val fresh = learningRepository.refreshReinforcement(routeId, nodeId)
+   fresh.copy(resources = fresh.resources.map { r ->
+    r.copy(completed = r.completed || previous?.resources?.any { it.id == r.id && it.completed } == true)
+   })
+  }
+ }
+
+ fun completeReinforcement(routeId: String, nodeId: String, resourceId: String) {
+  if (_savingResource.value != null) return
+  val key = "$routeId:$nodeId"
+  _savingResource.value = resourceId
+  jobs["reinforcementSave"]?.cancel()
+  jobs["reinforcementSave"] = launchSessionAware(
+   authRepository = authRepository,
+   onError = {
+    _savingResource.value = null
+    if (_reinforcement.value.key == key) _reinforcement.value = _reinforcement.value.copy(error = Reinforcement.SAVE_ERROR)
+   }
+  ) {
+   learningRepository.completeReinforcement(routeId, nodeId, resourceId)
+   _savingResource.value = null
+   val state = _reinforcement.value
+   if (state.key == key) {
+    _reinforcement.value = state.copy(
+     error = null,
+     data = state.data?.copy(resources = state.data.resources.map { if (it.id == resourceId) it.copy(completed = true) else it })
+    )
+   }
+  }
+ }
+
+ private val _calendar = MutableStateFlow(LoadState<RouteSchedule>())
+ val calendar: StateFlow<LoadState<RouteSchedule>> = _calendar.asStateFlow()
+ private val _reminders = MutableStateFlow(LoadState<List<EvaluationReminder>>())
+ val reminders: StateFlow<LoadState<List<EvaluationReminder>>> = _reminders.asStateFlow()
+ private val _readingReminder = MutableStateFlow<String?>(null)
+ val readingReminder: StateFlow<String?> = _readingReminder.asStateFlow()
+
+ fun loadCalendar(routeId: String, force: Boolean = false) =
+  load("calendar", _calendar, routeId, force, RouteSchedule.LOAD_ERROR) { learningRepository.getStudentCalendar(routeId) }
+
+ /** Recordatorios de evaluaciones. Un aviso que ya marcaste como leído no vuelve a aparecer como nuevo. */
+ fun loadReminders(routeId: String) {
+  val previous = _reminders.value.takeIf { it.key == routeId }?.data
+  load("reminders", _reminders, routeId, true, EvaluationReminder.LOAD_ERROR) {
+   learningRepository.getReminders(routeId).map { item ->
+    item.copy(read = item.read || previous?.any { it.id == item.id && it.read } == true)
+   }
+  }
+ }
+
+ fun markReminderRead(routeId: String, reminderId: String) {
+  if (_readingReminder.value != null) return
+  _readingReminder.value = reminderId
+  jobs["reminderRead"]?.cancel()
+  jobs["reminderRead"] = launchSessionAware(
+   authRepository = authRepository,
+   onError = {
+    _readingReminder.value = null
+    if (_reminders.value.key == routeId) _reminders.value = _reminders.value.copy(error = EvaluationReminder.READ_ERROR)
+    loadReminders(routeId)
+   }
+  ) {
+   learningRepository.markReminderRead(routeId, reminderId)
+   _readingReminder.value = null
+   val state = _reminders.value
+   if (state.key == routeId) {
+    _reminders.value = state.copy(error = null, data = state.data?.map { if (it.id == reminderId) it.copy(read = true) else it })
+   }
+  }
+ }
+
  internal fun <T> load(
   name: String,
   flow: MutableStateFlow<LoadState<T>>,
@@ -97,5 +182,10 @@ class RouteToolsViewModel(
   _reviewTopics.value = LoadState()
   _review.value = LoadState()
   reviewRounds.clear()
+  _reinforcement.value = LoadState()
+  _savingResource.value = null
+  _calendar.value = LoadState()
+  _reminders.value = LoadState()
+  _readingReminder.value = null
  }
 }

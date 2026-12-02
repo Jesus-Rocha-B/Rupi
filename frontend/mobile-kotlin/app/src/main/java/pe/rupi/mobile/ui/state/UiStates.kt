@@ -31,6 +31,8 @@ sealed interface NavDestination : Serializable {
  data class Diploma(val route: LearningRouteSummary) : NavDestination
  data object ReviewLibrary : NavDestination
  data class Review(val topic: ReviewTopic) : NavDestination
+ data class Reinforcement(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
+ data class Calendar(val route: LearningRouteSummary) : NavDestination
  data class RouteDetail(val route: LearningRouteSummary) : NavDestination
  data class Lesson(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
  data class AiPractice(val topic: StudyTopic) : NavDestination
