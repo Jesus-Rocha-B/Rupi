@@ -49,7 +49,7 @@ import pe.rupi.mobile.ui.screens.renderRoadmapsBody
 import pe.rupi.mobile.ui.screens.IncaEventCard
 import pe.rupi.mobile.ui.screens.IncaEventStatus
 import pe.rupi.mobile.ui.screens.renderSavedSummaryDetailBody
-import pe.rupi.mobile.ui.screens.renderTopicsRoutesList
+import pe.rupi.mobile.ui.screens.renderCaminoRoadmap
 import pe.rupi.mobile.ui.screens.renderVisualSummaryBody
 import pe.rupi.mobile.ui.screens.showHintDialog
 import pe.rupi.mobile.ui.state.NavDestination
@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
  private var lastRenderedSavedSummaries: Any? = null
  // Si la skin del evento inca cambió desde el último dibujo del perfil, hay que redibujarlo al volver.
  private var lastProfileSkinEquipped: Boolean? = null
+ private var pendingAutoResumeRoute: Boolean = false
 
  private var networkLostDuringView = false
  private var connectivityRegistered = false
@@ -153,6 +154,7 @@ class MainActivity : ComponentActivity() {
 
   val authenticated = authVm.restoreSession()
   val openNotifications = intent.getBooleanExtra("notifications", false)
+  pendingAutoResumeRoute = savedInstanceState == null && !openNotifications
   navigationVm.initialize(authenticated = authenticated, openNotifications = openNotifications)
 
   observeState()
@@ -194,6 +196,7 @@ class MainActivity : ComponentActivity() {
     launch {
      authVm.sessionState.collect { session ->
       if (session is SessionState.Unauthenticated) {
+       pendingAutoResumeRoute = true
        val current = navigationVm.current
        if (current !is NavDestination.Login &&
         current !is NavDestination.SavedSummaries &&
@@ -225,43 +228,62 @@ class MainActivity : ComponentActivity() {
 
     launch {
      topicsVm.uiState.collect { state ->
-      if (navigationVm.current is NavDestination.Topics) {
-       scaffold.isBusy = state.isLoading
-       scaffold.updateNotice(state.notice)
-       val containerLayout = topicsRoutesContainer
-       if (containerLayout != null &&
-        (lastRenderedRoutesLoaded != state.routesLoaded || lastRenderedRoutes != state.routes)
-       ) {
-        lastRenderedRoutesLoaded = state.routesLoaded
-        lastRenderedRoutes = state.routes
-        renderTopicsRoutesList(scaffold, containerLayout, state) { route ->
-         routeLessonVm.loadRouteDetail(route, force = true)
-         navigationVm.navigateTo(NavDestination.RouteDetail(route))
+      when (navigationVm.current) {
+       is NavDestination.Topics -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
+        val containerLayout = topicsRoutesContainer
+        if (containerLayout != null &&
+         (lastRenderedRoutesLoaded != state.routesLoaded || lastRenderedRoutes != state.routes)
+        ) {
+         lastRenderedRoutesLoaded = state.routesLoaded
+         lastRenderedRoutes = state.routes
+         renderTopicsRoutes()
         }
        }
+       NavDestination.Roadmaps -> {
+        scaffold.isBusy = false
+        showRoadmaps()
+       }
+       NavDestination.Completed -> {
+        scaffold.isBusy = false
+        showCompleted()
+       }
+       else -> Unit
       }
      }
     }
 
     launch {
      routeLessonVm.routeDetailState.collect { state ->
-      if (navigationVm.current is NavDestination.RouteDetail) {
-       scaffold.isBusy = state.isLoading
-       scaffold.updateNotice(state.notice)
-       if (lastRenderedRouteDetail !== state.detail) {
-        lastRenderedRouteDetail = state.detail
-        renderRouteDetailBody(
-         context = this@MainActivity,
-         scaffold = scaffold,
-         state = state,
-         onBackToTopics = { backToTopics() },
-         onOpenNode = { route, node ->
-          routeLessonVm.openLesson(route, node, force = true)
-          navigationVm.navigateTo(NavDestination.Lesson(route, node))
-         },
-         onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
-        )
+      when (navigationVm.current) {
+       is NavDestination.Topics -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
+        if (lastRenderedRouteDetail !== state.detail) {
+         lastRenderedRouteDetail = state.detail
+         renderTopicsRoutes()
+        }
        }
+       is NavDestination.RouteDetail -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
+        if (lastRenderedRouteDetail !== state.detail) {
+         lastRenderedRouteDetail = state.detail
+         renderRouteDetailBody(
+          context = this@MainActivity,
+          scaffold = scaffold,
+          state = state,
+          onBackToTopics = { backToTopics() },
+          onOpenNode = { route, node ->
+           routeLessonVm.openLesson(route, node, force = true)
+           navigationVm.navigateTo(NavDestination.Lesson(route, node))
+          },
+          onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+         )
+        }
+       }
+       else -> Unit
       }
      }
     }
@@ -280,7 +302,9 @@ class MainActivity : ComponentActivity() {
          state = state,
          onBackToRoute = { route ->
           routeLessonVm.loadRouteDetail(route, force = false)
-          navigationVm.popTo { it is NavDestination.RouteDetail }
+          if (!navigationVm.popTo { it is NavDestination.RouteDetail }) {
+           navigationVm.popTo { it is NavDestination.Topics }
+          }
          },
          onOpenExternalLink = { link -> openExternalLink(link) },
          onSubmitAnswer = { activityId, questionId, optionId ->
@@ -400,13 +424,20 @@ class MainActivity : ComponentActivity() {
 
     launch {
      gamificationVm.achievementsState.collect { state ->
-      if (navigationVm.current is NavDestination.Achievements) {
-       scaffold.isBusy = state.isLoading
-       scaffold.updateNotice(state.notice)
-       if (lastRenderedAchievements !== state.overview) {
-        lastRenderedAchievements = state.overview
-        renderAchievementsBody(scaffold, state) { backToTopics() }
+      when (navigationVm.current) {
+       is NavDestination.Achievements -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
+        if (lastRenderedAchievements !== state.overview) {
+         lastRenderedAchievements = state.overview
+         renderAchievementsBody(scaffold, state) { backToTopics() }
+        }
        }
+       NavDestination.Completed -> {
+        scaffold.isBusy = false
+        showCompleted()
+       }
+       else -> Unit
       }
      }
     }
@@ -711,13 +742,10 @@ class MainActivity : ComponentActivity() {
     if (!tState.routesLoaded && !tState.isLoading) {
      topicsVm.loadRoutes()
     } else if (tState.routesLoaded) {
-     topicsRoutesContainer?.let { containerLayout ->
+     topicsRoutesContainer?.let {
       lastRenderedRoutesLoaded = tState.routesLoaded
       lastRenderedRoutes = tState.routes
-      renderTopicsRoutesList(scaffold, containerLayout, tState) { route ->
-       routeLessonVm.loadRouteDetail(route, force = true)
-       navigationVm.navigateTo(NavDestination.RouteDetail(route))
-      }
+      renderTopicsRoutes()
      }
     }
     scaffold.updateNotice(tState.notice)
@@ -805,6 +833,7 @@ class MainActivity : ComponentActivity() {
    }
 
    is NavDestination.RouteDetail -> {
+    saveLastRouteId(destination.route.versionRouteId)
     scaffold.mountPage(destination.route.title)
     routeLessonVm.loadRouteDetail(destination.route)
     val state = routeLessonVm.routeDetailState.value
@@ -961,10 +990,37 @@ class MainActivity : ComponentActivity() {
   val container = topicsRoutesContainer ?: return
   val state = topicsVm.uiState.value
   if (!state.routesLoaded) return
-  renderTopicsRoutesList(scaffold, container, state) { route ->
-   routeLessonVm.loadRouteDetail(route, force = true)
-   navigationVm.navigateTo(NavDestination.RouteDetail(route))
+  val activeRoute = pickLastOrActiveRoute(state.routes) ?: state.routes.firstOrNull()
+  val detailState = routeLessonVm.routeDetailState.value
+  if (activeRoute != null) {
+   saveLastRouteId(activeRoute.versionRouteId)
+   val loadedForActive = detailState.detail != null &&
+    (detailState.route?.versionRouteId == activeRoute.versionRouteId ||
+     detailState.detail.route.versionRouteId == activeRoute.versionRouteId)
+   if (!loadedForActive && !detailState.isLoading) {
+    routeLessonVm.loadRouteDetail(activeRoute)
+   }
   }
+  renderCaminoRoadmap(
+   scaffold = scaffold,
+   routesContainer = container,
+   topicsState = state,
+   routeDetailState = detailState,
+   activeRoute = activeRoute,
+   onOpenRoadmaps = { community -> openRoadmaps(community) },
+   onOpenNode = { route, node: pe.rupi.mobile.data.model.RouteNode ->
+    routeLessonVm.openLesson(route, node, force = true)
+    navigationVm.navigateTo(NavDestination.Lesson(route, node))
+   },
+   onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+  )
+ }
+
+ private fun selectActiveRoute(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  saveLastRouteId(route.versionRouteId)
+  topicsTab = 0
+  routeLessonVm.loadRouteDetail(route, force = true)
+  navigationVm.popTo { it is NavDestination.Topics }
  }
 
  private fun renderQuestsCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.DailyGoalUiState) {
@@ -1014,14 +1070,29 @@ class MainActivity : ComponentActivity() {
    community = roadmapsCommunity,
    onBack = { navigationVm.navigateUp() },
    onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
-   onOpenRoute = { route -> navigationVm.navigateTo(NavDestination.RouteDetail(route)) }
+   onOpenRoute = { route -> selectActiveRoute(route) }
   )
  }
 
  private fun openCompleted() {
+  navigationVm.navigateTo(NavDestination.Completed)
   topicsVm.loadRoutes(force = true)
   gamificationVm.loadAchievements(force = true)
-  navigationVm.navigateTo(NavDestination.Completed)
+ }
+
+ private fun saveLastRouteId(routeId: String) {
+  getSharedPreferences("rupi_last_route", MODE_PRIVATE)
+   .edit()
+   .putString("last_route_id", routeId)
+   .apply()
+ }
+
+ private fun pickLastOrActiveRoute(routes: List<pe.rupi.mobile.data.model.LearningRouteSummary>): pe.rupi.mobile.data.model.LearningRouteSummary? {
+  val savedId = getSharedPreferences("rupi_last_route", MODE_PRIVATE).getString("last_route_id", null)
+  if (!savedId.isNullOrBlank()) {
+   routes.firstOrNull { it.versionRouteId == savedId }?.let { return it }
+  }
+  return routes.firstOrNull { it.completedNodes > 0 && !it.isCompleted }
  }
 
  private fun showCompleted() {
@@ -1033,7 +1104,7 @@ class MainActivity : ComponentActivity() {
    badges = gamificationVm.achievementsState.value.overview?.badges,
    onBack = { navigationVm.navigateUp() },
    onOpenEvent = { startActivity(android.content.Intent(this, pe.rupi.mobile.ui.screens.IncaEventActivity::class.java)) },
-   onOpenRoute = { route -> navigationVm.navigateTo(NavDestination.RouteDetail(route)) },
+   onOpenRoute = { route -> selectActiveRoute(route) },
    onOpenBadges = {
     gamificationVm.loadAchievements(force = true)
     navigationVm.navigateTo(NavDestination.Achievements)

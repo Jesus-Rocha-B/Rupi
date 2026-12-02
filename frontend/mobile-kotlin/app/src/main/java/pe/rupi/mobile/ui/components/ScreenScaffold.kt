@@ -61,6 +61,7 @@ class ScreenScaffold(
  fun dp(n: Int): Int = RupiUi.dp(activity, n)
 
  fun mountLoginPage(): LinearLayout {
+  isBusy = false
   voice?.stop()
   val frame = LinearLayout(activity).apply {
    orientation = LinearLayout.VERTICAL
@@ -114,6 +115,7 @@ class ScreenScaffold(
  hideTopBarTabs: Set<Int> = emptySet(),
   onTabSelected: (Int) -> Unit
  ): LinearLayout {
+  isBusy = false
   voice?.stop()
   val frame = LinearLayout(activity).apply {
    orientation = LinearLayout.VERTICAL
@@ -313,6 +315,7 @@ class ScreenScaffold(
  }
 
  fun mountPage(title: String): LinearLayout {
+  isBusy = false
   voice?.stop()
   val frame = LinearLayout(activity).apply {
    orientation = LinearLayout.VERTICAL

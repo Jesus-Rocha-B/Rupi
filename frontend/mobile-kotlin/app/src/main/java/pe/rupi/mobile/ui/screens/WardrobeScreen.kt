@@ -38,7 +38,6 @@ fun renderWardrobeBody(
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
-  backButton("Volver al perfil") { onBack() }
 
   val wardrobe = state.wardrobe
   val worn = wardrobe?.equippedByType.orEmpty()

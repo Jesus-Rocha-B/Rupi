@@ -222,9 +222,31 @@ fun renderRouteDetailBody(
  onBlockedNode: () -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
-  val detail = state.detail ?: return@rebuildBody
-  val route = state.route ?: detail.route
-  val summary = detail.route
+  renderRouteDetailContent(
+   context = context,
+   state = state,
+   onOpenNode = onOpenNode,
+   onBlockedNode = onBlockedNode
+  )
+ }
+}
+
+fun ScreenScaffold.renderRouteDetailContent(
+ context: Context,
+ state: RouteDetailUiState,
+ onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
+ onBlockedNode: () -> Unit,
+ onChangeRoadmap: (() -> Unit)? = null
+) {
+ val detail = state.detail ?: return
+ val route = state.route ?: detail.route
+ val summary = detail.route
+
+ if (onChangeRoadmap != null) {
+  button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {
+   onChangeRoadmap()
+  }
+ }
 
   // Resumen de ruta con materialidad de cuaderno, el avance real y la mascota original.
   val unitBanner = LinearLayout(context).apply {
@@ -317,7 +339,7 @@ fun renderRouteDetailBody(
    group.nodes.forEach { node ->
     val isActive = !activeFound && node.state != RouteNodeState.COMPLETADO && node.state != RouteNodeState.BLOQUEADO
     if (isActive) activeFound = true
-    renderWindingStopNode(context, scaffold, trailLayout, route, node, overallIndex, isActive, onOpenNode, onBlockedNode)
+    renderWindingStopNode(context, this, trailLayout, route, node, overallIndex, isActive, onOpenNode, onBlockedNode)
     overallIndex++
    }
   }
@@ -325,13 +347,12 @@ fun renderRouteDetailBody(
    detail.ungroupedNodes.forEach { node ->
     val isActive = !activeFound && node.state != RouteNodeState.COMPLETADO && node.state != RouteNodeState.BLOQUEADO
     if (isActive) activeFound = true
-    renderWindingStopNode(context, scaffold, trailLayout, route, node, overallIndex, isActive, onOpenNode, onBlockedNode)
+    renderWindingStopNode(context, this, trailLayout, route, node, overallIndex, isActive, onOpenNode, onBlockedNode)
     overallIndex++
    }
   }
 
   addView(trailLayout, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
- }
 }
 
 private fun renderWindingStopNode(

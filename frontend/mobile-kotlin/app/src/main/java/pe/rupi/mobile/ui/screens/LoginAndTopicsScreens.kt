@@ -22,7 +22,9 @@ import pe.rupi.mobile.BuildConfig
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
+import pe.rupi.mobile.data.model.RouteNode
 import pe.rupi.mobile.ui.components.ScreenScaffold
+import pe.rupi.mobile.ui.state.RouteDetailUiState
 import pe.rupi.mobile.ui.state.TopicsUiState
 
 private fun isEmulator(): Boolean {
@@ -342,130 +344,11 @@ fun mountTopicsScreen(
 		}
 
 		// -----------------------------------------------------------------
-		// TAB 0: CAMINO DE APRENDIZAJE (Exploración escolar de Ayacucho)
+		// TAB 0: CAMINO DE APRENDIZAJE (Roadmap activo directo + Cambiar roadmap)
 		// -----------------------------------------------------------------
 		scaffold.into(routesSection) {
-			// Cabecera de exploración escolar con la mascota Rupi y ambientación de Ayacucho
-			val exploreHero = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-				background = RupiUi.ayacuchoCard(context)
-				setPadding(dp(16), dp(14), dp(16), dp(16))
-			}
-			exploreHero.addView(
-				ImageView(context).apply {
-					setImageResource(R.drawable.ic_rupi_mascot)
-					scaleType = ImageView.ScaleType.FIT_CENTER
-					importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-				},
-				LinearLayout.LayoutParams(dp(58), dp(62)).apply { rightMargin = dp(12) }
-			)
-			val exploreCopy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-			exploreCopy.addView(TextView(context).apply {
-				text = "AYACUCHO · RUTAS ESCOLARES"
-				typeface = RupiUi.fontExtraBold(context)
-				textSize = 11.5f
-				setTextColor(RupiUi.SUN_DARK)
-			})
-			exploreCopy.addView(TextView(context).apply {
-				text = "¡Aprende jugando${StudentIdentity.greetingSuffix()}!"
-				typeface = RupiUi.fontTitle(context)
-				textSize = 19f
-				setTextColor(RupiUi.FOREST)
-				heroGreetingView = this
-			})
-			exploreCopy.addView(TextView(context).apply {
-				text = "Elige una aventura escolar para avanzar en tu camino."
-				typeface = RupiUi.fontBody(context)
-				textSize = 13f
-				setTextColor(RupiUi.MUTED)
-			})
-			exploreHero.addView(exploreCopy, LinearLayout.LayoutParams(0, -2, 1f))
-			addView(exploreHero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
-			// Filtros de navegación: Rutas de Escuela vs Rutas de la Comunidad
-			val filterLayout = LinearLayout(context).apply {
-				orientation = LinearLayout.HORIZONTAL
-				gravity = Gravity.CENTER_VERTICAL
-				setPadding(0, 0, 0, dp(12))
-			}
-			val filters = listOf("🏫  Escuela", "🏘️  Comunidad").mapIndexed { index, title ->
-				android.widget.Button(context).apply {
-					text = title
-					contentDescription = title.substringAfter("  ")
-					isAllCaps = false
-					typeface = RupiUi.fontExtraBold(context)
-					textSize = 16f
-					minHeight = dp(52)
-					minWidth = 0
-					stateListAnimator = null
-					backgroundTintList = null
-					setPadding(dp(6), dp(6), dp(6), dp(10))
-					filterLayout.addView(this, LinearLayout.LayoutParams(0, -2, 1f).apply {
-						if (index > 0) marginStart = dp(8)
-					})
-				}
-			}
-			fun updateFilterChips() {
-				filters.forEachIndexed { index, button ->
-					button.isSelected = selectedRouteFilter == index
-					val kind = when {
-						!button.isSelected -> RupiUi.Kind.QUIET
-						index == 0 -> RupiUi.Kind.LEAF
-						else -> RupiUi.Kind.TANGERINE
-					}
-					button.background = RupiUi.tactile(context, kind)
-					button.setTextColor(kind.text)
-				}
-			}
-			var refreshCompass: () -> Unit = {}
-			filters.forEachIndexed { index, button ->
-				button.setOnClickListener {
-					if (selectedRouteFilter == index) return@setOnClickListener
-					selectedRouteFilter = index
-					routesContainer.tag = null
-					updateFilterChips()
-					refreshCompass()
-					val state = lastTopicsStateCache
-					val openRoute = lastOnOpenRouteCache
-					if (state != null && openRoute != null) {
-						renderTopicsRoutesList(scaffold, routesContainer, state, openRoute)
-					}
-				}
-			}
-			addView(filterLayout, LinearLayout.LayoutParams(-1, -2))
-
-			// Brújula: abre la lista de roadmaps de la sección elegida (Escuela o Comunidad).
-			val compass = Button(context).apply {
-				isAllCaps = false
-				gravity = Gravity.START or Gravity.CENTER_VERTICAL
-				minHeight = dp(56)
-				stateListAnimator = null
-				typeface = RupiUi.fontExtraBold(context)
-				textSize = 15f
-				setPadding(dp(16), dp(8), dp(14), dp(12))
-				compoundDrawablePadding = dp(12)
-				setOnClickListener { onOpenRoadmaps(selectedRouteFilter == 1) }
-			}
-			fun updateCompass() {
-				val kind = RupiUi.Kind.SKY
-				compass.text = if (selectedRouteFilter == 1) "Roadmaps de la comunidad" else "Roadmaps de la escuela"
-				compass.contentDescription = "Abrir el mapa con los " + compass.text.toString().lowercase()
-				compass.background = RupiUi.tactile(context, kind, radiusDp = 16)
-				compass.setTextColor(RupiUi.tactileText(kind))
-				val start = context.getDrawable(R.drawable.ic_compass)?.mutate()?.apply { setTint(kind.text) }
-				val end = context.getDrawable(R.drawable.ic_chevron_right)?.mutate()?.apply { setTint(kind.text) }
-				compass.setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, end, null)
-			}
-			addView(compass, LinearLayout.LayoutParams(-1, dp(60)).apply { bottomMargin = dp(10) })
-			refreshCompass = ::updateCompass
-			updateCompass()
-			updateFilterChips()
-
-			// Contenedor dinámico de rutas escolares
 			routesContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(routesContainer, LinearLayout.LayoutParams(-1, -2))
-
 		}
 		addView(routesSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -597,6 +480,56 @@ fun mountTopicsScreen(
 
 private data class CaminoPage(val subject: String, val index: Int)
 
+fun renderCaminoRoadmap(
+	scaffold: ScreenScaffold,
+	routesContainer: LinearLayout,
+	topicsState: TopicsUiState,
+	routeDetailState: RouteDetailUiState,
+	activeRoute: LearningRouteSummary?,
+	onOpenRoadmaps: (community: Boolean) -> Unit,
+	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
+	onBlockedNode: () -> Unit
+) {
+	routesContainer.removeAllViews()
+	if (!topicsState.routesLoaded) return
+	val context = routesContainer.context
+
+	scaffold.into(routesContainer) {
+		if (activeRoute == null) {
+			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {
+				onOpenRoadmaps(false)
+			}
+			card {
+				text("¡Aprende jugando${StudentIdentity.greetingSuffix()}!", 19)
+				muted("Todavía no estás en ningún roadmap. Pídele a tu profe el código de clase o explora Roadmaps RUPI.")
+			}
+			return@into
+		}
+
+		val loadedForActive = routeDetailState.detail != null &&
+			(routeDetailState.route?.versionRouteId == activeRoute.versionRouteId ||
+				routeDetailState.detail.route.versionRouteId == activeRoute.versionRouteId)
+
+		if (loadedForActive) {
+			renderRouteDetailContent(
+				context = context,
+				state = routeDetailState,
+				onOpenNode = onOpenNode,
+				onBlockedNode = onBlockedNode,
+				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) }
+			)
+		} else {
+			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {
+				onOpenRoadmaps(activeRoute.isCommunity)
+			}
+			card {
+				text(activeRoute.title, 18)
+				muted("Abriendo tu roadmap…")
+			}
+		}
+	}
+}
+
 fun renderTopicsRoutesList(
 	scaffold: ScreenScaffold,
 	routesContainer: LinearLayout,
@@ -621,8 +554,8 @@ fun renderTopicsRoutesList(
 		if (displayedRoutes.isEmpty()) {
 			if (selectedRouteFilter == 1) {
 				card {
-					text("Rutas de la Comunidad", 16)
-					muted("Aún no tienes rutas comunitarias registradas. ¡Tu docente o tutor compartirá nuevos proyectos comunitarios muy pronto!")
+					text("Comunidad y Profesores", 16)
+					muted("Rutas de tus docentes a las que te has unido con código. Cuando tu docente comparta una ruta, aparecerá aquí.")
 				}
 			} else {
 				card { muted("Todavia no estas en ninguna ruta. Pidele a tu profe el codigo de clase para unirte.") }

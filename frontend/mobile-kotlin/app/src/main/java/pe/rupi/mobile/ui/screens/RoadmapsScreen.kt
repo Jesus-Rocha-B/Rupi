@@ -26,19 +26,18 @@ fun renderRoadmapsBody(
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
-  backButton("Volver a Camino") { onBack() }
 
   val mine = routes?.filter { it.isCommunity == community }.orEmpty()
   val others = routes?.count { it.isCommunity != community } ?: 0
 
   heroCard {
-   chip(if (community) "ROADMAPS · COMUNIDAD" else "ROADMAPS · ESCUELA", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_compass)
-   text(if (community) "Roadmaps de la comunidad" else "Roadmaps de la escuela", 22)
+   chip(if (community) "COMUNIDAD Y PROFESORES" else "ROADMAPS RUPI", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_compass)
+   text(if (community) "Comunidad y Profesores" else "Roadmaps RUPI", 22)
    muted(
     when {
      routes == null -> "Buscando tus roadmaps…"
-     community -> "Creados por docentes. Cada uno es un camino de paradas para avanzar paso a paso."
-     else -> "Los caminos oficiales de RUPI para tu grado. Sigue las paradas en orden."
+     community -> "Rutas de tus docentes a las que te has unido con código."
+     else -> "Rutas oficiales de 1.° a 6.° de primaria según el Currículo Nacional."
     }
    )
   }
@@ -48,12 +47,12 @@ fun renderRoadmapsBody(
   when {
    routes == null -> card { muted("Un momento, estamos abriendo tu mapa…") }
    mine.isEmpty() -> card {
-    text(if (community) "Aún no tienes roadmaps de la comunidad" else "Todavía no estás en ningún roadmap", 18)
+    text(if (community) "Aún no tienes roadmaps de Comunidad / Profesores" else "Todavía no estás en ningún roadmap", 18)
     muted(
-     if (community) "Cuando tu docente comparta un proyecto, aparecerá aquí."
+     if (community) "Rutas de tus docentes a las que te has unido con código."
      else "Pídele a tu profe el código de clase para unirte."
     )
-    if (others > 0) button(if (community) "Ver los de la escuela ($others)" else "Ver los de la comunidad ($others)", kind = RupiUi.Kind.QUIET) { onSection(!community) }
+    if (others > 0) button(if (community) "Ver Roadmaps RUPI ($others)" else "Ver Comunidad / Profesores ($others)", kind = RupiUi.Kind.QUIET) { onSection(!community) }
    }
    else -> {
     val done = mine.count { it.isCompleted }
@@ -72,12 +71,13 @@ fun renderRoadmapsBody(
 private fun ScreenScaffold.sectionTabs(community: Boolean, onSection: (Boolean) -> Unit) {
  val context = currentContainer().context
  val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
- listOf("🏫  Escuela" to false, "🏘️  Comunidad" to true).forEachIndexed { index, (title, isCommunity) ->
+ listOf("🎓  Roadmaps RUPI" to false, "👥  Comunidad / Profesores" to true).forEachIndexed { index, (title, isCommunity) ->
   val on = community == isCommunity
   row.addView(TextView(context).apply {
    text = title
    gravity = Gravity.CENTER
-   textSize = 15f
+   textSize = 13.5f
+   setPadding(dp(8), dp(4), dp(8), dp(4))
    typeface = RupiUi.fontExtraBold(context)
    val kind = if (!on) RupiUi.Kind.QUIET else if (!isCommunity) RupiUi.Kind.LEAF else RupiUi.Kind.TANGERINE
    setTextColor(kind.text)

@@ -30,7 +30,6 @@ fun renderFlashcardsBody(
  val topic = state.topic ?: return
  scaffold.rebuildBody(preserveScroll = false) {
   val context = currentContainer().context
-  backButton("Volver a la parada") { onBackToTopic(topic) }
 
   heroCard {
    chip("REPASO DE LA PARADA", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_book)

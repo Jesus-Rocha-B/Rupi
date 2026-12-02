@@ -23,8 +23,6 @@ fun renderCompletedBody(
  onOpenBadges: () -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver al perfil") { onBack() }
-
   val doneRoutes = routes?.filter { it.isCompleted }.orEmpty()
   val earned = badges?.filter { it.earned }.orEmpty()
   val total = (if (event.completed) 1 else 0) + doneRoutes.size + earned.size

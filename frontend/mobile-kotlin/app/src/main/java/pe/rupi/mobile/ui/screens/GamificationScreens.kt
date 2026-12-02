@@ -26,7 +26,6 @@ fun renderAchievementsBody(
  onBackToTopics: () -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver a mis temas") { onBackToTopics() }
   val overview = state.overview ?: return@rebuildBody
 
   heroCard {
@@ -81,7 +80,6 @@ fun renderDailyGoalBody(
  onSelectTarget: (Int) -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver a mis temas") { onBackToTopics() }
   button("Actualizar mi avance", kind = RupiUi.Kind.LEAF) { onRefresh() }
   val dashboard = state.dashboard ?: return@rebuildBody
   val today = dashboard.overview
@@ -198,7 +196,6 @@ fun renderDailyChallengeBody(
  onCompleteChallenge: (challengeId: String) -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver a mis temas") { onBackToTopics() }
   val challenge = state.challenge ?: return@rebuildBody
 
   accentCard(if (challenge.skill == "COMPRENSION_LECTORA") RupiUi.SKY else RupiUi.ORANGE) {

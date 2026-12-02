@@ -47,7 +47,6 @@ fun renderAiPracticeBody(
 ) {
  val topic = state.topic ?: return
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver a la lección") { onBackToLesson(topic) }
   button("Consultar mi práctica", kind = RupiUi.Kind.QUIET) { onRefresh(topic) }
   button("Repasar con tarjetas", kind = RupiUi.Kind.LEAF) { onOpenFlashcards(topic) }
 
@@ -191,7 +190,6 @@ fun renderVisualSummaryBody(
 ) {
  val topic = state.topic ?: return
  scaffold.rebuildBody(preserveScroll = true) {
-  backButton("Volver al tema") { onBackToTopic(topic) }
   button("Comprobar versión y revisión", kind = RupiUi.Kind.QUIET) { onRefresh(topic) }
   val lookup = state.lookup ?: return@rebuildBody
   val resource = lookup.resource
@@ -220,7 +218,6 @@ fun renderSavedSummariesBody(
 ) {
  scaffold.rebuildBody(preserveScroll = false) {
   muted("Copias guardadas en este dispositivo. Pueden estar desactualizadas; vuelve al tema con conexión para comprobar su vigencia.")
-  backButton("Volver") { onBack() }
   val items = state.result.items
   if (items.isEmpty() && state.result.unreadableCount == 0) {
    text("Todavía no guardaste resúmenes.")
@@ -243,7 +240,6 @@ fun renderSavedSummaryDetailBody(
  onVerifyOnline: (StudyTopic) -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = false) {
-  backButton("Volver a mis descargas") { onBackToSavedList() }
   if (isAuthenticated) {
    button("Comprobar vigencia", kind = RupiUi.Kind.QUIET) { onVerifyOnline(saved.topic) }
   }
