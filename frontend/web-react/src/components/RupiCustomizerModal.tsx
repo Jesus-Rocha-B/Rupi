@@ -244,9 +244,6 @@ export const RupiCustomizerModal: React.FC<Props> = ({
             </div>
 
             <div className="customizer-stage-info">
-              <p className="stage-info-text">
-                Toca cualquier accesorio para probárselo a Rupi antes de comprarlo o equiparlo. «Restablecer» quita todo de la vista previa.
-              </p>
               <button
                 type="button"
                 className="stage-reset-btn"
@@ -393,8 +390,8 @@ export const RupiCustomizerModal: React.FC<Props> = ({
         {/* Pie del modal */}
         <footer className="customizer-footer">
           <div className="customizer-footer-tip">
-            <Award size={16} className="tip-icon" />
-            <span>
+            <Award size={16} className="tip-icon" aria-hidden="true" />
+            <span title="Tip escolar: Cada parada completada en tus rutas didácticas te otorga +50 XP. ¡Supera tus retos diarios para desbloquear todos los atuendos!">
               <strong>Tip escolar:</strong> Cada parada completada en tus rutas didácticas te otorga <strong>+50 XP</strong>. ¡Supera tus retos diarios para desbloquear todos los atuendos!
             </span>
           </div>

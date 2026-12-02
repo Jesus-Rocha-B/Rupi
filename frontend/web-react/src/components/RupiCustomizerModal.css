@@ -229,13 +229,6 @@
   gap: 8px;
 }
 
-.stage-info-text {
-  margin: 0;
-  font-size: 0.78rem;
-  color: #556b61;
-  line-height: 1.35;
-}
-
 .stage-reset-btn {
   background-color: #ffffff;
   border: 2px solid #31724b;
@@ -538,13 +531,22 @@
   flex-wrap: wrap;
 }
 
+/* El tip va en una sola línea; si la pantalla es angosta, se corta con «…» (el texto completo queda en el title). */
 .customizer-footer-tip {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: #556b61;
-  max-width: 600px;
+  flex: 1;
+  min-width: 0;
+}
+
+.customizer-footer-tip > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tip-icon {
