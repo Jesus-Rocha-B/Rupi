@@ -4,6 +4,8 @@
    ========================================================================== */
 
 .unit-downloads {
+  position: relative;
+  z-index: 2;
   margin-top: 28px;
   padding: 24px;
   border: 2.5px solid var(--ink, #173e30);
@@ -84,6 +86,7 @@
 }
 
 .scope-switch-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -97,12 +100,14 @@
   font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.1s ease;
+  transition: background 0.24s ease, color 0.24s ease, border-color 0.24s ease,
+    box-shadow 0.24s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .scope-switch-tab:hover {
   color: #173e30;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.55);
+  transform: translateY(-1px);
 }
 
 .scope-switch-tab.active {
@@ -110,6 +115,43 @@
   color: #173e30;
   border-color: #173e30;
   box-shadow: 0 3px 0 #173e30;
+  animation: rupiTabPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rupiTabPop {
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+.unit-downloads-container {
+  animation: rupiScopeReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.unit-downloads-container .unit-download-card {
+  animation: rupiCardEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rupiScopeReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rupiCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .scope-tab-pill {
@@ -258,6 +300,29 @@
   border-color: #31724b;
   color: #173e30;
   box-shadow: 0 4px 0 #31724b;
+  animation: rupiDownloadPop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.unit-download-action-btn.done .done-check {
+  animation: rupiCheckScale 0.35s ease-out;
+}
+
+@keyframes rupiDownloadPop {
+  0% { transform: scale(0.95); }
+  55% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes rupiCheckScale {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.official-study-row-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
 }
 
 .unit-download-action-btn:disabled {

@@ -518,8 +518,8 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
 
 
   return (
-
-    <section className="map-panel" id="explorar" aria-labelledby="roadmap-title">
+    <div className="roadmap-column">
+      <section className="map-panel" id="explorar" aria-labelledby="roadmap-title">
 
       <header className="unit-heading" role="region" aria-label="Unidad escolar y avance de paradas">
 
@@ -907,8 +907,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
         </div>
 
       </div>
-
-
+      </section>
 
       <UnitDownloadPanel key={route.versionRouteId} route={route} />
 
@@ -923,9 +922,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
         lessonContent={activeNode ? `${activeNode.title} (${activeNode.activityType})` : undefined}
         accessories={equippedAccessories}
       />
-
-      </section>
-
+    </div>
   )
 
 }

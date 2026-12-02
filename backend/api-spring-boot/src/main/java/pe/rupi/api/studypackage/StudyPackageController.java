@@ -43,6 +43,7 @@ public class StudyPackageController {
 
     private ResponseEntity<Resource> response(StudyPackageService.StudyPackage pack) {
         return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .contentLength(pack.sizeBytes())
                 .header(HttpHeaders.CONTENT_DISPOSITION,

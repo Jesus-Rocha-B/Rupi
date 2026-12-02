@@ -53,12 +53,11 @@ export function OfficialStudyResources({ routeId }: { routeId: string }) {
         <ul>
           {state.resources.map((resource) => (
             <li key={resource.sourceUrl}>
-              <div>
+              <div className="official-study-row-info">
                 <strong>{resource.title}</strong>
                 <span>
                   {resource.grade}.° de primaria · {resource.year} · MINEDU
                 </span>
-                {resource.note && <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#43614c' }}>{resource.note}</p>}
               </div>
 
               <a

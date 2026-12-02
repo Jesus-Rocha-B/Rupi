@@ -53,7 +53,7 @@ import pe.rupi.api.studypackage.StudyPackageModel.Unit;
 /** Arma el zip de una unidad: guía PDF imprimible, materiales del docente, contenido.json y manifest.json. */
 public class StudyPackageBuilder {
     /** Subirlo cuando cambie la plantilla del PDF o la estructura del zip, para invalidar la caché. */
-    public static final int FORMAT_VERSION = 3;
+    public static final int FORMAT_VERSION = 5;
 
     public static final String GUIDE_ENTRY = "guia-de-estudio.pdf";
     public static final String CONTENT_ENTRY = "contenido.json";
@@ -122,24 +122,10 @@ public class StudyPackageBuilder {
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             zip.setComment("Paquete de estudio de Rupi");
             putEntry(zip, GUIDE_ENTRY, renderPdf(unit, packagedNames, generatedAt), entries);
-            if (!unit.supplementaryResources().isEmpty()) {
-                putEntry(zip, "repaso-rupi.pdf", new PrimaryStudyHandout().render(unit), entries);
-                putEntry(zip, "fuentes-minedu.html", PrimaryStudyHandout.sources(unit).getBytes(StandardCharsets.UTF_8), entries);
-            }
+            putEntry(zip, "repaso-rupi.pdf", new PrimaryStudyHandout().render(unit), entries);
             for (var file : packagedBytes.entrySet()) {
                 putEntry(zip, file.getKey(), file.getValue(), entries);
             }
-            byte[] content = JSON.writeValueAsBytes(new Content(FORMAT_VERSION, generatedAt.toString(), unit, packagedNames));
-            putEntry(zip, CONTENT_ENTRY, content, entries);
-            putEntry(zip, "ABRIR.html", OfflineStudyPage.render(unit, packagedNames, missing).getBytes(StandardCharsets.UTF_8), entries);
-            putEntry(zip, README_ENTRY, (readme(unit) + "\r\nMateriales no incluidos: " + (missing.isEmpty() ? "ninguno" : String.join("; ", missing))).getBytes(StandardCharsets.UTF_8), entries);
-
-            var manifest = new Manifest("rupi-paquete-unidad", FORMAT_VERSION, generatedAt.toString(),
-                    unit.routeTitle(), unit.gradeName(), unit.areaName(), unit.unitTitle(), entries, missing);
-            byte[] manifestBytes = JSON.writeValueAsBytes(manifest);
-            zip.putNextEntry(new ZipEntry(MANIFEST_ENTRY));
-            zip.write(manifestBytes);
-            zip.closeEntry();
         }
     }
 
@@ -234,7 +220,7 @@ public class StudyPackageBuilder {
 
             writeCover(document, unit, generatedAt);
             for (Stop stop : unit.stops()) {
-                writeStop(document, stop, packagedNames);
+                writeStop(document, unit, stop, packagedNames);
             }
             writeAnswerKey(document, unit);
             document.close();
@@ -259,12 +245,51 @@ public class StudyPackageBuilder {
     private static final Font BODY_BOLD = font(FontFactory.HELVETICA_BOLD, 12, INK);
     private static final Font NOTE = font(FontFactory.HELVETICA_OBLIQUE, 10, FOREST);
 
+    private static final Color CARD_MINT = new Color(0xEAF6EE);
+    private static final Color CARD_SKY = new Color(0xE8F4FA);
+    private static final Color CARD_WARM = new Color(0xFFF9EC);
+
+    static com.lowagie.text.Image loadStudyImage(String fileName, float maxW, float maxH) {
+        try (var in = StudyPackageBuilder.class.getResourceAsStream("/study/images/" + fileName)) {
+            if (in == null) return null;
+            var img = com.lowagie.text.Image.getInstance(in.readAllBytes());
+            img.scaleToFit(maxW, maxH);
+            return img;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static void writeCover(Document document, Unit unit, Instant generatedAt) throws DocumentException {
-        document.add(new Paragraph("RUPI · GUÍA PARA ESTUDIAR SIN CONEXIÓN", KICKER));
+        PdfPTable hero = new PdfPTable(new float[]{1.1f, 4.2f});
+        hero.setWidthPercentage(100);
+        hero.setSpacingAfter(10);
+        PdfPCell logoCell = new PdfPCell();
+        logoCell.setBackgroundColor(CARD_MINT);
+        logoCell.setBorderColor(FOREST);
+        logoCell.setBorderWidth(1.5f);
+        logoCell.setBorderWidthRight(0);
+        logoCell.setPadding(10);
+        logoCell.setHorizontalAlignment(Element.ALIGN_CENTER);
+        logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        var logo = loadStudyImage("rupi-logo.jpg", 64, 64);
+        if (logo != null) logoCell.addElement(logo);
+        hero.addCell(logoCell);
+
+        PdfPCell titleCell = new PdfPCell();
+        titleCell.setBackgroundColor(CARD_MINT);
+        titleCell.setBorderColor(FOREST);
+        titleCell.setBorderWidth(1.5f);
+        titleCell.setBorderWidthLeft(0);
+        titleCell.setPadding(12);
+        titleCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        titleCell.addElement(new Paragraph("RUPI · TU GUÍA DE AVENTURA SIN CONEXIÓN", KICKER));
         Paragraph title = new Paragraph(unit.routeTitle(), TITLE);
-        title.setSpacingBefore(6);
-        document.add(title);
-        document.add(new Paragraph(unit.gradeName() + " · " + unit.areaName(), SUBTITLE));
+        title.setSpacingBefore(4);
+        titleCell.addElement(title);
+        titleCell.addElement(new Paragraph(unit.gradeName() + " · " + unit.areaName(), SUBTITLE));
+        hero.addCell(titleCell);
+        document.add(hero);
 
         PdfPTable band = new PdfPTable(1);
         band.setWidthPercentage(100);
@@ -285,10 +310,53 @@ public class StudyPackageBuilder {
             competencies.setSpacingBefore(4);
             cell.addElement(competencies);
         }
+        if (!unit.stops().isEmpty()) {
+            String levels = unit.stops().stream()
+                    .map(s -> "Parada " + s.sequence() + " (" + s.title() + ")")
+                    .collect(java.util.stream.Collectors.joining(" · "));
+            Paragraph levelLine = new Paragraph("Niveles del roadmap: " + levels, SMALL);
+            levelLine.setSpacingBefore(4);
+            cell.addElement(levelLine);
+        }
         band.addCell(cell);
         document.add(band);
 
-        document.add(new Paragraph("Cómo usar esta guía", LABEL));
+        if (!unit.supplementaryResources().isEmpty()) {
+            for (var ref : unit.supplementaryResources()) {
+                PdfPTable bookCard = new PdfPTable(new float[]{0.9f, 4.5f});
+                bookCard.setWidthPercentage(100);
+                bookCard.setSpacingBefore(6);
+                PdfPCell imgCell = new PdfPCell();
+                imgCell.setBackgroundColor(CARD_SKY);
+                imgCell.setBorderColor(SKY);
+                imgCell.setBorderWidth(1.2f);
+                imgCell.setBorderWidthRight(0);
+                imgCell.setPadding(8);
+                imgCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+                var exp1 = loadStudyImage("explorador-1.png", 44, 44);
+                if (exp1 != null) imgCell.addElement(exp1);
+                bookCard.addCell(imgCell);
+
+                PdfPCell infoCell = new PdfPCell();
+                infoCell.setBackgroundColor(CARD_SKY);
+                infoCell.setBorderColor(SKY);
+                infoCell.setBorderWidth(1.2f);
+                infoCell.setBorderWidthLeft(0);
+                infoCell.setPadding(10);
+                infoCell.addElement(new Paragraph("Tu libro de referencia MINEDU (repositorio oficial)", LABEL));
+                infoCell.addElement(new Paragraph(ref.title() + " (" + ref.year() + " · " + ref.publisher() + ")", BODY_BOLD));
+                if (hasText(ref.suggestedPages())) {
+                    infoCell.addElement(new Paragraph("Páginas sugeridas: " + ref.suggestedPages(), SMALL));
+                }
+                infoCell.addElement(new Paragraph("Enlace oficial: " + ref.sourceUrl(), NOTE));
+                bookCard.addCell(infoCell);
+                document.add(bookCard);
+            }
+        }
+
+        Paragraph howToLabel = new Paragraph("Cómo usar esta guía", LABEL);
+        howToLabel.setSpacingBefore(10);
+        document.add(howToLabel);
         Paragraph howTo = new Paragraph(
                 "Lee cada parada con calma. Responde en tu cuaderno o en esta misma hoja. "
                         + "Al final están las claves para que revises tus respuestas cuando termines.", BODY);
@@ -299,18 +367,38 @@ public class StudyPackageBuilder {
                 + unit.stops().size() + (unit.stops().size() == 1 ? " parada." : " paradas."), NOTE));
     }
 
-    private static void writeStop(Document document, Stop stop, Map<String, String> packagedNames) throws DocumentException {
+    private static void writeStop(Document document, Unit unit, Stop stop, Map<String, String> packagedNames) throws DocumentException {
+        PdfPTable stopBanner = new PdfPTable(new float[]{0.8f, 4.6f});
+        stopBanner.setWidthPercentage(100);
+        stopBanner.setSpacingBefore(16);
+        stopBanner.setKeepTogether(true);
+        PdfPCell iconCell = new PdfPCell();
+        iconCell.setBackgroundColor(CARD_MINT);
+        iconCell.setBorderColor(LEAF);
+        iconCell.setBorderWidth(1.2f);
+        iconCell.setBorderWidthRight(0);
+        iconCell.setPadding(8);
+        iconCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        var exp0 = loadStudyImage("explorador-0.png", 40, 40);
+        if (exp0 != null) iconCell.addElement(exp0);
+        stopBanner.addCell(iconCell);
+
+        PdfPCell headCell = new PdfPCell();
+        headCell.setBackgroundColor(CARD_MINT);
+        headCell.setBorderColor(LEAF);
+        headCell.setBorderWidth(1.2f);
+        headCell.setBorderWidthLeft(0);
+        headCell.setPadding(10);
         Paragraph heading = new Paragraph();
-        heading.setSpacingBefore(20);
-        heading.add(new Chunk("Parada " + stop.sequence() + " · ", STOP));
+        heading.add(new Chunk("Nivel del roadmap · Parada " + stop.sequence() + ": ", STOP));
         heading.add(new Chunk(stop.title(), STOP));
         if (stop.optional()) heading.add(new Chunk("  (opcional)", NOTE));
-        heading.setKeepTogether(true);
-        document.add(heading);
-        document.add(rule());
+        headCell.addElement(heading);
         if (stop.minutes() != null) {
-            document.add(new Paragraph("Tiempo aproximado: " + stop.minutes() + " minutos", NOTE));
+            headCell.addElement(new Paragraph("Tiempo aproximado: " + stop.minutes() + " minutos", NOTE));
         }
+        stopBanner.addCell(headCell);
+        document.add(stopBanner);
 
         if (hasText(stop.instructions())) {
             document.add(bodyParagraph(stop.instructions(), BODY_BOLD, 8));
@@ -319,10 +407,43 @@ public class StudyPackageBuilder {
             writeBlock(document, block, packagedNames);
         }
 
+        if (!unit.supplementaryResources().isEmpty()) {
+            var ref = unit.supplementaryResources().getFirst();
+            String refPages = hasText(ref.suggestedPages()) ? " · " + ref.suggestedPages() : "";
+            PdfPTable sourceBox = new PdfPTable(1);
+            sourceBox.setWidthPercentage(100);
+            sourceBox.setSpacingBefore(8);
+            PdfPCell scell = new PdfPCell(new Phrase(
+                    "Hoja de referencia MINEDU: " + ref.title() + " (" + ref.year() + ")" + refPages
+                            + "\nEnlace oficial: " + ref.sourceUrl(), SMALL));
+            scell.setBackgroundColor(SUN);
+            scell.setBorderColor(FOREST);
+            scell.setBorderWidth(1f);
+            scell.setPadding(8);
+            scell.setLeading(0, 1.35f);
+            sourceBox.addCell(scell);
+            document.add(sourceBox);
+        }
+
         if (!stop.questions().isEmpty()) {
-            Paragraph practice = new Paragraph("Practica", LABEL);
-            practice.setSpacingBefore(12);
-            document.add(practice);
+            PdfPTable pracBanner = new PdfPTable(new float[]{0.6f, 4.8f});
+            pracBanner.setWidthPercentage(100);
+            pracBanner.setSpacingBefore(14);
+            pracBanner.setKeepTogether(true);
+            PdfPCell pImg = new PdfPCell();
+            pImg.setBorder(Rectangle.NO_BORDER);
+            pImg.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            var exp2 = loadStudyImage("explorador-2.png", 34, 34);
+            if (exp2 != null) pImg.addElement(exp2);
+            pracBanner.addCell(pImg);
+
+            PdfPCell pTxt = new PdfPCell();
+            pTxt.setBorder(Rectangle.NO_BORDER);
+            pTxt.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            pTxt.addElement(new Paragraph("¡Hora de practicar!", STOP));
+            pTxt.addElement(new Paragraph("Marca o escribe tu respuesta. Las claves y explicación están al final.", NOTE));
+            pracBanner.addCell(pTxt);
+            document.add(pracBanner);
             for (Question question : stop.questions()) {
                 writeQuestion(document, question);
             }
@@ -355,6 +476,23 @@ public class StudyPackageBuilder {
             document.add(box);
             return;
         }
+        if ("VIDEO".equals(type)) {
+            PdfPTable vBox = new PdfPTable(1);
+            vBox.setWidthPercentage(100);
+            vBox.setSpacingBefore(8);
+            vBox.setKeepTogether(true);
+            PdfPCell vCell = new PdfPCell();
+            vCell.setBackgroundColor(CARD_SKY);
+            vCell.setBorderColor(SKY);
+            vCell.setBorderWidth(1f);
+            vCell.setPadding(10);
+            String videoTitle = hasText(block.text()) ? block.text() : "Video educativo de la parada";
+            vCell.addElement(new Paragraph("Video de apoyo en Rupi: " + videoTitle, BODY_BOLD));
+            vCell.addElement(new Paragraph("Recuerda verlo en Rupi cuando tengas conexión a internet para reforzar este tema.", NOTE));
+            vBox.addCell(vCell);
+            document.add(vBox);
+            return;
+        }
         if (hasText(block.text())) {
             document.add(bodyParagraph(block.text(), BODY, 8));
         }
@@ -362,7 +500,6 @@ public class StudyPackageBuilder {
             String label = switch (type) {
                 case "IMAGEN" -> "Imagen";
                 case "AUDIO" -> "Audio";
-                case "VIDEO" -> "Video";
                 case "ADJUNTO" -> "Archivo";
                 default -> null;
             };
@@ -376,31 +513,62 @@ public class StudyPackageBuilder {
     }
 
     private static void writeQuestion(Document document, Question question) throws DocumentException {
-        Paragraph statement = bodyParagraph(question.sequence() + ".  " + question.statement(), BODY_BOLD, 8);
-        statement.setKeepTogether(true);
-        document.add(statement);
+        PdfPTable qCard = new PdfPTable(1);
+        qCard.setWidthPercentage(100);
+        qCard.setSpacingBefore(8);
+        qCard.setKeepTogether(true);
+        PdfPCell cell = new PdfPCell();
+        cell.setBackgroundColor(CARD_WARM);
+        cell.setBorderColor(ORANGE);
+        cell.setBorderWidth(1f);
+        cell.setPadding(10);
+
+        cell.addElement(bodyParagraph(question.sequence() + ".  " + question.statement(), BODY_BOLD, 0));
         if ("OPCION_MULTIPLE".equals(question.type())) {
-            document.add(indented(new Paragraph("Puedes marcar más de una respuesta.", NOTE)));
+            cell.addElement(new Paragraph("Puedes marcar más de una respuesta.", NOTE));
         }
         if (question.options().isEmpty()) {
-            document.add(indented(bodyParagraph("Tu respuesta: ____________________________________________", BODY, 6)));
-            document.add(indented(bodyParagraph("_______________________________________________________", BODY, 6)));
-            return;
+            cell.addElement(bodyParagraph("Tu respuesta: ____________________________________________", BODY, 6));
+            cell.addElement(bodyParagraph("_______________________________________________________", BODY, 6));
+        } else {
+            for (int i = 0; i < question.options().size(); i++) {
+                Option option = question.options().get(i);
+                cell.addElement(bodyParagraph("(   )  " + letter(i) + ")  " + option.text(), BODY, 4));
+            }
         }
-        for (int i = 0; i < question.options().size(); i++) {
-            Option option = question.options().get(i);
-            document.add(indented(bodyParagraph("(   )  " + letter(i) + ")  " + option.text(), BODY, 3)));
-        }
+        qCard.addCell(cell);
+        document.add(qCard);
     }
 
     private static void writeAnswerKey(Document document, Unit unit) throws DocumentException {
         boolean anyQuestion = unit.stops().stream().anyMatch(stop -> !stop.questions().isEmpty());
         if (!anyQuestion) return;
         document.newPage();
-        document.add(new Paragraph("CLAVES PARA REVISAR", KICKER));
-        Paragraph title = new Paragraph("¿Cómo te fue?", TITLE);
-        title.setSpacingBefore(4);
-        document.add(title);
+        PdfPTable keyHero = new PdfPTable(new float[]{0.8f, 4.6f});
+        keyHero.setWidthPercentage(100);
+        keyHero.setSpacingAfter(8);
+        PdfPCell kImg = new PdfPCell();
+        kImg.setBackgroundColor(CARD_MINT);
+        kImg.setBorderColor(FOREST);
+        kImg.setBorderWidth(1.2f);
+        kImg.setBorderWidthRight(0);
+        kImg.setPadding(8);
+        kImg.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        var exp3 = loadStudyImage("explorador-3.png", 44, 44);
+        if (exp3 != null) kImg.addElement(exp3);
+        keyHero.addCell(kImg);
+
+        PdfPCell kTxt = new PdfPCell();
+        kTxt.setBackgroundColor(CARD_MINT);
+        kTxt.setBorderColor(FOREST);
+        kTxt.setBorderWidth(1.2f);
+        kTxt.setBorderWidthLeft(0);
+        kTxt.setPadding(10);
+        kTxt.addElement(new Paragraph("CLAVES PARA REVISAR", KICKER));
+        kTxt.addElement(new Paragraph("¿Cómo te fue?", TITLE));
+        keyHero.addCell(kTxt);
+        document.add(keyHero);
+
         document.add(bodyParagraph("Primero intenta resolver todo tú. Después compara aquí. "
                 + "Si te equivocaste, lee la explicación y vuelve a intentarlo: así se aprende.", BODY, 6));
 

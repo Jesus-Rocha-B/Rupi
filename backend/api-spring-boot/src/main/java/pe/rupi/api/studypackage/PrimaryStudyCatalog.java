@@ -9,9 +9,18 @@ import java.util.Locale;
 
 /** Referencias verificadas por grado. No descarga ni reproduce libros externos. */
 public final class PrimaryStudyCatalog {
-    public record Exercise(String prompt, String answer) {}
+    public record Exercise(String prompt, String answer, String pages) {
+        public Exercise(String prompt, String answer) {
+            this(prompt, answer, null);
+        }
+    }
     public record Entry(int grade, String areaCode, String title, String publisher, int year,
-                        String sourceUrl, String checkedOn, String note, List<Exercise> exercises) {}
+                        String sourceUrl, String checkedOn, String note, String suggestedPages, List<Exercise> exercises) {
+        public Entry(int grade, String areaCode, String title, String publisher, int year,
+                     String sourceUrl, String checkedOn, String note, List<Exercise> exercises) {
+            this(grade, areaCode, title, publisher, year, sourceUrl, checkedOn, note, null, exercises);
+        }
+    }
     private static final List<Entry> ENTRIES = load();
     private PrimaryStudyCatalog() {}
 

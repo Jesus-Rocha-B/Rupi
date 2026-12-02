@@ -11,13 +11,31 @@
     "exercises": [
       {
         "prompt": "Ana tiene 6 tunas y recibe 3 más. ¿Cuántas tiene ahora?",
-        "answer": "9 tunas: 6 + 3 = 9."
+        "answer": "9 tunas: 6 + 3 = 9.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Completa: 2, 4, 6, __, __.",
-        "answer": "8 y 10. Se suma 2 cada vez."
+        "answer": "8 y 10. Se suma 2 cada vez.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Cuenta 4 semillas rojas y 5 semillas blancas. ¿Cuántas semillas reuniste en total?",
+        "answer": "9 semillas: 4 + 5 = 9.",
+        "pages": "Págs. 10–12"
+      },
+      {
+        "prompt": "En una fila hay 8 lápices y guardas 3 en la cartuchera. ¿Cuántos quedan sobre la mesa?",
+        "answer": "5 lápices: 8 - 3 = 5.",
+        "pages": "Págs. 15–18"
+      },
+      {
+        "prompt": "Dibuja o nombra una figura que tenga 3 lados y 3 esquinas.",
+        "answer": "El triángulo.",
+        "pages": "Págs. 21–24"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Conteo, sumas hasta 10 y secuencias (págs. 7–24)"
   },
   {
     "grade": 2,
@@ -31,13 +49,31 @@
     "exercises": [
       {
         "prompt": "Hay 27 cuentos y llegan 15 nuevos. ¿Cuántos hay en total?",
-        "answer": "42 cuentos: 27 + 15 = 42."
+        "answer": "42 cuentos: 27 + 15 = 42.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Descompón 64 en decenas y unidades.",
-        "answer": "6 decenas y 4 unidades: 60 + 4 = 64."
+        "answer": "6 decenas y 4 unidades: 60 + 4 = 64.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "En una caja hay 43 tizas y en otra 25. ¿Cuántas tizas hay en total?",
+        "answer": "68 tizas: 43 + 25 = 68.",
+        "pages": "Págs. 14–17"
+      },
+      {
+        "prompt": "Tenías 52 hojas de colores y usaste 18 en tu retablo. ¿Cuántas hojas te quedan?",
+        "answer": "34 hojas: 52 - 18 = 34.",
+        "pages": "Págs. 19–22"
+      },
+      {
+        "prompt": "Continúa el patrón numérico: 5, 10, 15, ___, 25, ___.",
+        "answer": "20 y 30 (aumenta de 5 en 5).",
+        "pages": "Págs. 26–30"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 5 · Valor posicional, sumas, restas y figuras (págs. 9–30)"
   },
   {
     "grade": 3,
@@ -51,13 +87,31 @@
     "exercises": [
       {
         "prompt": "Hay 7 bolsas con 6 papas cada una. ¿Cuántas papas hay?",
-        "answer": "42 papas: 7 x 6 = 42."
+        "answer": "42 papas: 7 x 6 = 42.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Reparte 36 lápices entre 4 equipos por igual. ¿Cuántos recibe cada equipo?",
-        "answer": "9 lápices: 36 dividido entre 4 es 9."
+        "answer": "9 lápices: 36 dividido entre 4 es 9.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Un terreno rectangular mide 6 m de largo y 4 m de ancho. ¿Cuál es su perímetro?",
+        "answer": "20 m: 6 + 4 + 6 + 4 = 20.",
+        "pages": "Págs. 20–23"
+      },
+      {
+        "prompt": "Si 1 kilo de papa cuesta 3 soles, ¿cuánto cuestan 8 kilos?",
+        "answer": "24 soles: 3 x 8 = 24.",
+        "pages": "Págs. 24–27"
+      },
+      {
+        "prompt": "Completa la secuencia: 120, 140, 160, ___, ___.",
+        "answer": "180 y 200 (suma 20 cada vez).",
+        "pages": "Págs. 29–34"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 5 · Multiplicación, reparto y perímetros (págs. 11–34)"
   },
   {
     "grade": 4,
@@ -71,13 +125,31 @@
     "exercises": [
       {
         "prompt": "Un huerto rectangular mide 8 m de largo y 5 m de ancho. ¿Cuál es su perímetro?",
-        "answer": "26 m: 8 + 5 + 8 + 5 = 26."
+        "answer": "26 m: 8 + 5 + 8 + 5 = 26.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Una tortilla se divide en 8 partes iguales. Se comen 3. ¿Qué fracción queda?",
-        "answer": "Quedan 5 de las 8 partes: 5/8."
+        "answer": "Quedan 5 de las 8 partes: 5/8.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Escribe dos fracciones equivalentes a 1/2.",
+        "answer": "2/4 y 4/8 (entre otras equivalentes).",
+        "pages": "Págs. 18–21"
+      },
+      {
+        "prompt": "Un telar cuadrado tiene 9 cm por lado. ¿Cuál es su área?",
+        "answer": "81 cm²: 9 x 9 = 81.",
+        "pages": "Págs. 25–28"
+      },
+      {
+        "prompt": "Una jarra tiene 3/4 de litro de chicha y se sirve 1/4 de litro. ¿Cuánto queda?",
+        "answer": "Queda 2/4 de litro (equivalente a 1/2 litro).",
+        "pages": "Págs. 31–36"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 6 · Fracciones, perímetro, área y equivalencias (págs. 12–38)"
   },
   {
     "grade": 5,
@@ -91,13 +163,31 @@
     "exercises": [
       {
         "prompt": "Lucía usa 3/4 de litro de agua y luego 1/2 litro. ¿Cuánto usa en total?",
-        "answer": "5/4 de litro: 3/4 + 2/4 = 5/4. Es 1 litro y 1/4."
+        "answer": "5/4 de litro: 3/4 + 2/4 = 5/4. Es 1 litro y 1/4.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Un cuaderno cuesta S/ 4,50. ¿Cuánto cuestan 3?",
-        "answer": "S/ 13,50: 4,50 x 3 = 13,50."
+        "answer": "S/ 13,50: 4,50 x 3 = 13,50.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Suma 14,50 + 6,75 soles de una compra en la feria.",
+        "answer": "21,25 soles.",
+        "pages": "Págs. 14–18"
+      },
+      {
+        "prompt": "Una chompa cuesta 80 soles y tiene 25% de descuento. ¿Cuánto descuentan?",
+        "answer": "20 soles (25% es la cuarta parte de 80).",
+        "pages": "Págs. 22–26"
+      },
+      {
+        "prompt": "Multiplica 3,45 x 100.",
+        "answer": "345 (la coma avanza dos posiciones a la derecha).",
+        "pages": "Págs. 29–33"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 6 · Decimales, porcentajes y tablas de datos (págs. 10–40)"
   },
   {
     "grade": 6,
@@ -111,13 +201,31 @@
     "exercises": [
       {
         "prompt": "Un libro cuesta S/ 80 y tiene 25 % de descuento. ¿Cuánto se paga?",
-        "answer": "S/ 60. Se descuentan S/ 20: 80 x 25/100 = 20."
+        "answer": "S/ 60. Se descuentan S/ 20: 80 x 25/100 = 20.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Se recolectan 12, 16 y 20 botellas en tres días. Calcula el promedio diario.",
-        "answer": "16 botellas: (12 + 16 + 20) dividido entre 3 = 16."
+        "answer": "16 botellas: (12 + 16 + 20) dividido entre 3 = 16.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Si 3 cuadernos cuestan 18 soles, ¿cuánto costarán 7 cuadernos iguales?",
+        "answer": "42 soles (cada cuaderno cuesta 6 soles: 6 x 7 = 42).",
+        "pages": "Págs. 12–16"
+      },
+      {
+        "prompt": "Resuelve la ecuación: 2x + 5 = 19.",
+        "answer": "x = 7 (2x = 14, entonces x = 7).",
+        "pages": "Págs. 20–24"
+      },
+      {
+        "prompt": "Las notas de Lucía son 14, 16, 18 y 16. ¿Cuál es su promedio?",
+        "answer": "16: (14 + 16 + 18 + 16) / 4 = 64 / 4 = 16.",
+        "pages": "Págs. 32–38"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 6 · Proporcionalidad, ecuaciones, volumen y promedios (págs. 10–42)"
   },
   {
     "grade": 1,
@@ -131,13 +239,31 @@
     "exercises": [
       {
         "prompt": "Lee: Ana cuida una planta. Cada mañana la riega. ¿Qué cuida Ana?",
-        "answer": "Ana cuida una planta."
+        "answer": "Ana cuida una planta.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Escribe el nombre de una persona y una oración corta sobre ella.",
-        "answer": "Respuesta libre. El nombre empieza con mayúscula y la oración comunica una idea."
+        "answer": "Respuesta libre. El nombre empieza con mayúscula y la oración comunica una idea.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Escribe tres palabras que empiecen con la vocal A.",
+        "answer": "Ejemplo: árbol, águila, agua (cualquier palabra válida con A).",
+        "pages": "Págs. 8–11"
+      },
+      {
+        "prompt": "Une o menciona dos palabras que rimen con 'luna'.",
+        "answer": "Ejemplo: cuna, tuna, laguna.",
+        "pages": "Págs. 14–18"
+      },
+      {
+        "prompt": "Lee en voz alta: 'El zorro corre por el cerro'. ¿Quién corre?",
+        "answer": "El zorro.",
+        "pages": "Págs. 20–26"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 3 · Vocales, rimas y lectura de palabras (págs. 8–26)"
   },
   {
     "grade": 2,
@@ -151,13 +277,31 @@
     "exercises": [
       {
         "prompt": "Lee: Inti llevó una botella reutilizable al colegio para usar menos envases. ¿Para qué la llevó?",
-        "answer": "Para usar menos envases."
+        "answer": "Para usar menos envases.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Ordena y escribe una oración: lee / Rosa / un cuento.",
-        "answer": "Rosa lee un cuento."
+        "answer": "Rosa lee un cuento.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "¿Qué diferencia hay entre el inicio y el desenlace de un cuento?",
+        "answer": "El inicio presenta a los personajes y el lugar; el desenlace cuenta cómo se resuelve la historia.",
+        "pages": "Págs. 12–16"
+      },
+      {
+        "prompt": "Escribe una adivinanza corta sobre un animal de tu comunidad.",
+        "answer": "Respuesta abierta: debe dar pistas sin decir el nombre del animal.",
+        "pages": "Págs. 20–24"
+      },
+      {
+        "prompt": "Lee un párrafo corto y subraya dos sustantivos y dos adjetivos.",
+        "answer": "Sustantivos nombran personas, animales o cosas; adjetivos dicen cómo son.",
+        "pages": "Págs. 27–32"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 4 · Fábulas, leyendas y comprensión lectora (págs. 10–32)"
   },
   {
     "grade": 3,
@@ -171,13 +315,31 @@
     "exercises": [
       {
         "prompt": "Lee: La biblioteca abrió el sábado. Julia terminó sus tareas el viernes para visitarla temprano. ¿Por qué terminó sus tareas el viernes?",
-        "answer": "Para tener tiempo de visitar la biblioteca temprano el sábado."
+        "answer": "Para tener tiempo de visitar la biblioteca temprano el sábado.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Escribe una invitación a una feria de libros. Incluye destinatario, lugar, día y hora.",
-        "answer": "Respuesta libre. Comprueba que aparezcan a quién invitas, el motivo, el lugar, el día y la hora."
+        "answer": "Respuesta libre. Comprueba que aparezcan a quién invitas, el motivo, el lugar, el día y la hora.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Escribe un sinónimo y un antónimo de la palabra 'alegre'.",
+        "answer": "Sinónimo: feliz/contento; antónimo: triste.",
+        "pages": "Págs. 14–17"
+      },
+      {
+        "prompt": "¿Cuándo usamos el punto aparte al escribir una narración?",
+        "answer": "Cuando terminamos un párrafo y pasamos a tratar otro aspecto o escena.",
+        "pages": "Págs. 22–25"
+      },
+      {
+        "prompt": "Explica con tus palabras la moraleja de una fábula que hayas leído.",
+        "answer": "Es la enseñanza o consejo que deja la historia al final.",
+        "pages": "Págs. 28–34"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 4 · Mitos, sinónimos, antónimos y puntuación (págs. 10–34)"
   },
   {
     "grade": 4,
@@ -191,13 +353,31 @@
     "exercises": [
       {
         "prompt": "Lee: El aula separó papel y plástico durante un mes. Así pudo entregar los residuos clasificados al recolector. Escribe la idea principal.",
-        "answer": "El aula clasificó sus residuos para entregarlos separados. Se aceptan otras formulaciones equivalentes."
+        "answer": "El aula clasificó sus residuos para entregarlos separados. Se aceptan otras formulaciones equivalentes.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Describe un lugar de tu comunidad en cuatro oraciones. Usa dos características y un conector.",
-        "answer": "Respuesta libre. Las características deben ser claras y el conector debe unir las ideas."
+        "answer": "Respuesta libre. Las características deben ser claras y el conector debe unir las ideas.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Menciona tres elementos que no pueden faltar en un afiche escolar.",
+        "answer": "Título llamativo, imagen, mensaje claro y datos del evento (lugar/fecha).",
+        "pages": "Págs. 12–16"
+      },
+      {
+        "prompt": "Escribe dos conectores de tiempo para ordenar los pasos de una receta.",
+        "answer": "Ejemplo: primero, luego, después, finalmente.",
+        "pages": "Págs. 20–24"
+      },
+      {
+        "prompt": "¿Por qué 'canción' lleva tilde y 'reloj' no, si ambas son agudas?",
+        "answer": "Las agudas llevan tilde cuando terminan en n, s o vocal ('canción' termina en n; 'reloj' en j).",
+        "pages": "Págs. 29–34"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 4 · Afiches, instructivos, conectores y agudas (págs. 12–36)"
   },
   {
     "grade": 5,
@@ -211,13 +391,31 @@
     "exercises": [
       {
         "prompt": "Un cartel recomienda usar ambas caras del papel para reducir el desperdicio. Propón una razón que apoye esa recomendación.",
-        "answer": "Ejemplo: se aprovecha cada hoja y se necesitan menos hojas para escribir lo mismo."
+        "answer": "Ejemplo: se aprovecha cada hoja y se necesitan menos hojas para escribir lo mismo.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Propón una mejora para la biblioteca escolar en un párrafo. Incluye propuesta, razón y beneficio.",
-        "answer": "Respuesta libre. Debe aparecer una propuesta concreta con una razón y un beneficio coherentes."
+        "answer": "Respuesta libre. Debe aparecer una propuesta concreta con una razón y un beneficio coherentes.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Distingue cuál es un hecho y cuál una opinión: 'El huayno es música andina' / 'El huayno es el mejor baile'.",
+        "answer": "El primero es un hecho comprobable; el segundo es una opinión personal.",
+        "pages": "Págs. 14–19"
+      },
+      {
+        "prompt": "¿Para qué sirven las comillas al citar la frase de un autor?",
+        "answer": "Para indicar que se reproducen exactamente las palabras de otra persona o fuente.",
+        "pages": "Págs. 23–27"
+      },
+      {
+        "prompt": "Redacta una tesis breve sobre por qué cuidar el patrimonio arqueológico.",
+        "answer": "Ejemplo: Debemos proteger los sitios arqueológicos porque guardan nuestra historia e identidad.",
+        "pages": "Págs. 30–38"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 4 · Argumentación, hecho vs. opinión y citas (págs. 12–38)"
   },
   {
     "grade": 6,
@@ -231,13 +429,31 @@
     "exercises": [
       {
         "prompt": "Compara: A dice que la feria será el viernes a las 10. B dice que será muy divertida. ¿Cuál presenta un dato comprobable y cuál una opinión?",
-        "answer": "A presenta fecha y hora comprobables. B expresa una opinión."
+        "answer": "A presenta fecha y hora comprobables. B expresa una opinión.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Escribe un texto a favor de cuidar un área verde. Incluye dos argumentos y una conclusión.",
-        "answer": "Respuesta libre. Los argumentos deben apoyar la postura y la conclusión debe retomar la idea principal."
+        "answer": "Respuesta libre. Los argumentos deben apoyar la postura y la conclusión debe retomar la idea principal.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Da un ejemplo de metáfora y otro de símil.",
+        "answer": "Símil usa 'como' ('sus ojos brillan como estrellas'); metáfora identifica directo ('las perlas de tu boca').",
+        "pages": "Págs. 18–22"
+      },
+      {
+        "prompt": "Explica la diferencia entre 'tú' (con tilde) y 'tu' (sin tilde).",
+        "answer": "'Tú' es pronombre personal; 'tu' es adjetivo posesivo.",
+        "pages": "Págs. 26–30"
+      },
+      {
+        "prompt": "¿Qué diferencia a una pregunta abierta de una cerrada en una entrevista?",
+        "answer": "La abierta invita a explicar con detalle; la cerrada se responde con sí/no o un dato puntual.",
+        "pages": "Págs. 32–38"
       }
-    ]
+    ],
+    "suggestedPages": "Unidades 1 a 4 · Crónicas, entrevistas, figuras literarias y tilde diacrítica (págs. 12–40)"
   },
   {
     "grade": 1,
@@ -251,13 +467,31 @@
     "exercises": [
       {
         "prompt": "Observa sin tocar una planta y una piedra. Dibuja ambas y menciona una diferencia.",
-        "answer": "Ejemplo: la planta crece y necesita agua; la piedra no crece como un ser vivo."
+        "answer": "Ejemplo: la planta crece y necesita agua; la piedra no crece como un ser vivo.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Relaciona cada acción con un sentido: escuchar un ave y mirar una flor.",
-        "answer": "Escuchar: oído. Mirar: vista."
+        "answer": "Escuchar: oído. Mirar: vista.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "¿Qué sentido usas para distinguir si una piedra es áspera o suave?",
+        "answer": "El sentido del tacto (con la piel de las manos).",
+        "pages": "Págs. 10–13"
+      },
+      {
+        "prompt": "Nombra tres cosas que necesita una planta de nuestro biohuerto para vivir.",
+        "answer": "Agua, luz solar, tierra (nutrientes) y aire.",
+        "pages": "Págs. 16–20"
+      },
+      {
+        "prompt": "¿Por qué debemos cuidar nuestros oídos de ruidos muy fuertes?",
+        "answer": "Para proteger la audición y no dañar el oído interno.",
+        "pages": "Págs. 22–26"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Los sentidos, plantas y cuidado del ambiente (págs. 8–26)"
   },
   {
     "grade": 2,
@@ -271,13 +505,31 @@
     "exercises": [
       {
         "prompt": "Una planta está junto a una ventana y otra en un lugar oscuro. ¿Qué pregunta investigarías sobre la luz?",
-        "answer": "Ejemplo: ¿cómo influye la cantidad de luz en el crecimiento de plantas del mismo tipo?"
+        "answer": "Ejemplo: ¿cómo influye la cantidad de luz en el crecimiento de plantas del mismo tipo?",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Indica el estado del hielo, del agua de un vaso y del vapor de agua.",
-        "answer": "Hielo: sólido. Agua del vaso: líquido. Vapor de agua: gaseoso."
+        "answer": "Hielo: sólido. Agua del vaso: líquido. Vapor de agua: gaseoso.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "¿Para qué usan las familias andinas la muña o el eucalipto?",
+        "answer": "La muña alivia malestares digestivos y el eucalipto ayuda con las vías respiratorias.",
+        "pages": "Págs. 10–14"
+      },
+      {
+        "prompt": "Menciona dos acciones para evitar la contaminación del río de tu comunidad.",
+        "answer": "No arrojar basura ni desechos al río y ahorrar agua en casa.",
+        "pages": "Págs. 18–22"
+      },
+      {
+        "prompt": "¿Qué características tiene un suelo fértil para sembrar papa?",
+        "answer": "Tiene materia orgánica (humus), humedad adecuada y buena aireación.",
+        "pages": "Págs. 24–28"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Biodiversidad, plantas medicinales, agua y suelo (págs. 8–28)"
   },
   {
     "grade": 3,
@@ -291,13 +543,31 @@
     "exercises": [
       {
         "prompt": "Se comparará el crecimiento de dos plantas con distinta cantidad de agua. ¿Qué dos condiciones mantendrías iguales?",
-        "answer": "Por ejemplo, tipo de planta, maceta, tierra y luz. Basta indicar dos."
+        "answer": "Por ejemplo, tipo de planta, maceta, tierra y luz. Basta indicar dos.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "En un jardín hay plantas, orugas y aves que comen orugas. Describe una relación de alimentación.",
-        "answer": "Las orugas comen partes de las plantas y algunas aves comen las orugas."
+        "answer": "Las orugas comen partes de las plantas y algunas aves comen las orugas.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Nombra los tres estados del agua y da un ejemplo de cada uno en los Andes.",
+        "answer": "Sólido (nieve/hielo), líquido (ríos/lagunas) y gaseoso (vapor/nubes).",
+        "pages": "Págs. 10–14"
+      },
+      {
+        "prompt": "¿Por qué una cuchara de metal se calienta más rápido que una de madera?",
+        "answer": "Porque el metal es buen conductor del calor y la madera es aislante.",
+        "pages": "Págs. 18–22"
+      },
+      {
+        "prompt": "¿Qué fuerza hace que una pelota lanzada hacia arriba vuelva al suelo?",
+        "answer": "La fuerza de gravedad.",
+        "pages": "Págs. 24–30"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Estados del agua, gravedad, calor y energía solar (págs. 10–30)"
   },
   {
     "grade": 4,
@@ -311,13 +581,31 @@
     "exercises": [
       {
         "prompt": "Una planta mide 5 cm el lunes, 7 cm el jueves y 9 cm el domingo. ¿Cuánto creció y qué muestran los datos?",
-        "answer": "Creció 4 cm entre lunes y domingo. Los registros muestran aumento de altura en ese periodo."
+        "answer": "Creció 4 cm entre lunes y domingo. Los registros muestran aumento de altura en ese periodo.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Propón una forma de reutilizar papel en el aula y explica qué problema reduce.",
-        "answer": "Ejemplo: usar el reverso limpio para borradores reduce el desperdicio de papel."
+        "answer": "Ejemplo: usar el reverso limpio para borradores reduce el desperdicio de papel.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Da dos ejemplos de factores bióticos y dos de factores abióticos en un bofedal.",
+        "answer": "Bióticos: vicuñas y plantas; abióticos: agua, rocas, temperatura y luz solar.",
+        "pages": "Págs. 10–15"
+      },
+      {
+        "prompt": "Ordena una cadena trófica simple: águila, pasto, cuy.",
+        "answer": "Pasto (productor) -> cuy (consumidor primario) -> águila (consumidor secundario).",
+        "pages": "Págs. 18–22"
+      },
+      {
+        "prompt": "¿Qué gas liberan las plantas al ambiente durante la fotosíntesis?",
+        "answer": "Oxígeno.",
+        "pages": "Págs. 25–30"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Ecosistemas, cadenas tróficas y fotosíntesis (págs. 10–32)"
   },
   {
     "grade": 5,
@@ -331,13 +619,31 @@
     "exercises": [
       {
         "prompt": "Dos recipientes iguales tienen agua. Uno está al sol y otro a la sombra. ¿Qué medirías para comparar la evaporación?",
-        "answer": "El nivel o cantidad de agua al inicio y después del mismo tiempo, manteniendo iguales los recipientes y la cantidad inicial."
+        "answer": "El nivel o cantidad de agua al inicio y después del mismo tiempo, manteniendo iguales los recipientes y la cantidad inicial.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "¿Cómo puede afectar a un ave la desaparición de los árboles donde construye su nido?",
-        "answer": "Puede perder refugio y lugares de reproducción, y necesitar desplazarse a otro hábitat."
+        "answer": "Puede perder refugio y lugares de reproducción, y necesitar desplazarse a otro hábitat.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "¿Qué función cumple el corazón en el sistema circulatorio?",
+        "answer": "Bombear la sangre por todo el cuerpo para llevar oxígeno y nutrientes.",
+        "pages": "Págs. 12–16"
+      },
+      {
+        "prompt": "¿Por qué la quinua y la kiwicha son alimentos valiosos para el crecimiento?",
+        "answer": "Aportan proteínas, aminoácidos, fibra y minerales esenciales.",
+        "pages": "Págs. 20–25"
+      },
+      {
+        "prompt": "¿Qué indican los octógonos negros en algunos productos envasados?",
+        "answer": "Advierten exceso de azúcar, sodio, grasas saturadas o grasas trans.",
+        "pages": "Págs. 28–34"
       }
-    ]
+    ],
+    "suggestedPages": "Fichas 1 a 4 · Sistemas del cuerpo humano y nutrición andina (págs. 10–34)"
   },
   {
     "grade": 6,
@@ -351,12 +657,30 @@
     "exercises": [
       {
         "prompt": "Un grupo afirma que un abono hace crecer más las plantas. ¿Qué comparación permitiría reunir evidencia?",
-        "answer": "Comparar varias plantas similares con y sin ese abono, manteniendo iguales agua, luz, suelo y tiempo, y registrar su crecimiento."
+        "answer": "Comparar varias plantas similares con y sin ese abono, manteniendo iguales agua, luz, suelo y tiempo, y registrar su crecimiento.",
+        "pages": "Págs. iniciales de práctica"
       },
       {
         "prompt": "Un riego usa 2 litros y otro 3 para la misma tarea. ¿Qué más comprobarías antes de elegir el primero?",
-        "answer": "Que las plantas reciban el agua necesaria, que el riego sea uniforme y que no haya fugas."
+        "answer": "Que las plantas reciban el agua necesaria, que el riego sea uniforme y que no haya fugas.",
+        "pages": "Págs. iniciales de práctica"
+      },
+      {
+        "prompt": "Menciona tres fuentes de energía renovable y explica por qué reducen la contaminación.",
+        "answer": "Solar, eólica e hidráulica; no queman combustibles fósiles ni emiten gases contaminantes.",
+        "pages": "Págs. 10–15"
+      },
+      {
+        "prompt": "¿Cuál es la diferencia principal entre una célula animal y una célula vegetal?",
+        "answer": "La célula vegetal tiene pared celular y cloroplastos (para fotosíntesis); la animal no.",
+        "pages": "Págs. 18–23"
+      },
+      {
+        "prompt": "¿Qué significan las 5 Erres ecológicas para cuidar el planeta?",
+        "answer": "Reducir, Reutilizar, Reciclar, Rechazar y Recuperar.",
+        "pages": "Págs. 26–32"
       }
-    ]
+    ],
+    "suggestedPages": "Carpeta de Recuperación · Clima, energías renovables, célula y conservación (págs. 8–32)"
   }
 ]

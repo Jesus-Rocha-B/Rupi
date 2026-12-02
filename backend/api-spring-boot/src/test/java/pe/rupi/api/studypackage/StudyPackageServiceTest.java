@@ -88,10 +88,9 @@ class StudyPackageServiceTest {
         var pack = service.packageForNode(STUDENT, ROUTE, NODE_2);
         assertEquals("rupi-parada-2-parada-2.zip", pack.fileName());
         try (var zip = new java.util.zip.ZipFile(pack.path().toFile())) {
-            var data = StudyPackageBuilder.JSON.readTree(zip.getInputStream(zip.getEntry("contenido.json")).readAllBytes());
-            assertEquals(1, data.get("unidad").get("stops").size());
-            assertEquals(2, data.get("unidad").get("stops").get(0).get("sequence").asInt());
-            assertNotNull(zip.getEntry("ABRIR.html"));
+            assertNotNull(zip.getEntry("guia-de-estudio.pdf"));
+            assertNotNull(zip.getEntry("repaso-rupi.pdf"));
+            assertNull(zip.getEntry("ABRIR.html"));
         }
         assertTrue(service.packageForNode(STUDENT, ROUTE, NODE_2).fromCache());
         Mockito.verify(repository, Mockito.never()).findStops(ROUTE, List.of(NODE_1));

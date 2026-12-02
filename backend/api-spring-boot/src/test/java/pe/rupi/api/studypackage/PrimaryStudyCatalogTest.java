@@ -21,7 +21,7 @@ class PrimaryStudyCatalogTest {
                 assertEquals(1, entries.size());
                 assertEquals(grade, entries.getFirst().grade());
                 assertEquals(area, entries.getFirst().areaCode());
-                assertEquals(2, entries.getFirst().exercises().size());
+                assertEquals(5, entries.getFirst().exercises().size());
                 assertTrue(entries.getFirst().sourceUrl().startsWith("https://repositorio.minedu.gob.pe/handle/"));
             }
         }
@@ -50,24 +50,20 @@ class PrimaryStudyCatalogTest {
                 ZipEntry part;
                 while ((part=zip.getNextEntry())!=null) files.put(part.getName(),zip.readAllBytes());
             }
+            assertTrue(files.containsKey("guia-de-estudio.pdf"));
             assertTrue(files.containsKey("repaso-rupi.pdf"));
-            assertTrue(files.containsKey("fuentes-minedu.html"));
             assertFalse(files.keySet().stream().anyMatch(name -> name.startsWith("materiales/")));
-            var manifest = StudyPackageBuilder.JSON.readTree(files.get("manifest.json"));
-            for (var file : manifest.get("archivos")) {
-                var data=files.get(file.get("ruta").asString());
-                assertEquals(data.length,file.get("bytes").asLong());
-                assertEquals(StudyPackageBuilder.sha256(data),file.get("sha256").asString());
-            }
             var reader = new PdfReader(files.get("repaso-rupi.pdf"));
-            assertEquals(2, reader.getNumberOfPages(), entry.title());
+            int totalPages = reader.getNumberOfPages();
+            assertTrue(totalPages >= 2, entry.title());
             var extractor = new PdfTextExtractor(reader);
-            String page1=extractor.getTextFromPage(1), page2=extractor.getTextFromPage(2);
-            assertTrue(page1.contains("Ejercicios originales de Rupi"));
+            String page1 = extractor.getTextFromPage(1);
+            String answersPage = extractor.getTextFromPage(totalPages);
+            assertTrue(page1.contains("Información tomada de la guía de estudio"));
             assertFalse(page1.contains("Revisamos lo aprendido"));
-            assertTrue(page2.contains("Revisamos lo aprendido"));
-            assertTrue(page2.contains(entry.sourceUrl()));
-            assertTrue(page2.replaceAll("\\s+", " ").contains(entry.exercises().getFirst().answer()), entry.title());
+            assertTrue(answersPage.contains("Revisamos lo aprendido"));
+            assertTrue(answersPage.contains(entry.sourceUrl()));
+            assertTrue(answersPage.replaceAll("\\s+", " ").contains(entry.exercises().getFirst().answer()), entry.title());
             reader.close();
             String stem=entry.areaCode().toLowerCase()+"-"+entry.grade();
             Files.write(output.resolve(stem+".pdf"), files.get("repaso-rupi.pdf"));

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
+  Check,
   Download,
   FolderDown,
   Layers,
@@ -111,6 +112,11 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
         ...prev,
         [statusKey]: { kind: 'done', fileName: pack.fileName, verified: pack.verified },
       }))
+      setTimeout(() => {
+        setStatus((prev) =>
+          prev[statusKey]?.kind === 'done' ? { ...prev, [statusKey]: { kind: 'idle' } } : prev
+        )
+      }, 2600)
     } catch (error) {
       if (controller.signal.aborted) return
       setStatus((prev) => ({ ...prev, [statusKey]: { kind: 'error', message: friendlyError(error) } }))
@@ -149,7 +155,6 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
         >
           <FolderDown size={16} aria-hidden="true" />
           <span>Cuaderno completo de la ruta</span>
-          <span className="scope-tab-pill">Recomendado</span>
         </button>
 
         <button
@@ -165,7 +170,7 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
       </div>
 
       {/* Lista de descarga: si es 'unit', es 1 tarjeta destacada; si es 'node', grilla ordenada */}
-      <div className={`unit-downloads-container ${scope === 'unit' ? 'single-package-mode' : 'nodes-grid-mode'}`}>
+      <div key={scope} className={`unit-downloads-container ${scope === 'unit' ? 'single-package-mode' : 'nodes-grid-mode'}`}>
         {items.map((item) => {
           const state = status[`${scope}:${item.key}`] ?? { kind: 'idle' }
           const busy = state.kind === 'loading'
@@ -208,14 +213,14 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
               >
                 {busy ? (
                   <LoaderCircle size={18} className="spin" aria-hidden="true" />
+                ) : state.kind === 'done' ? (
+                  <Check size={18} className="done-check" aria-hidden="true" />
                 ) : (
                   <Download size={18} aria-hidden="true" />
                 )}
                 <span>
                   {busy
                     ? 'Preparando...'
-                    : state.kind === 'done'
-                    ? 'Descargar otra vez'
                     : scope === 'unit'
                     ? 'Descargar cuaderno (ZIP)'
                     : 'Descargar'}
@@ -226,7 +231,10 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
         })}
       </div>
 
-      {/* Mensaje motivador y cercano de Rupi para niños y familias */}
+      {/* Biblioteca oficial del MINEDU */}
+      <OfficialStudyResources key={route.versionRouteId} routeId={route.versionRouteId} />
+
+      {/* Consejo de Rupi al final */}
       <aside className="offline-friendly-tip" aria-label="Consejo para estudiar sin internet">
         <div className="tip-rupi-avatar" aria-hidden="true">
           <RupiCharacter mood="cheering" accessories={equippedAccessories} className="tip-rupi-svg" />
@@ -243,9 +251,6 @@ export function UnitDownloadPanel({ route }: { route: RouteDetail }) {
           </p>
         </div>
       </aside>
-
-      {/* Biblioteca oficial del MINEDU integrada limpiamente */}
-      <OfficialStudyResources key={route.versionRouteId} routeId={route.versionRouteId} />
     </section>
   )
 }
