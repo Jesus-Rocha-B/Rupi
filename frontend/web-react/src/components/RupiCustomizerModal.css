@@ -265,6 +265,21 @@
   box-shadow: 0 0 0 #31724b;
 }
 
+.stage-reset-btn:focus-visible {
+  outline: 3px solid #246a91;
+  outline-offset: 3px;
+}
+
+/* Rupi ya está sin accesorios en la vista previa: no hay nada que quitar. */
+.stage-reset-btn:disabled {
+  border-color: #b9c8bc;
+  color: #5f7366;
+  background-color: #f4f6f2;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
 /* Columna Derecha: Catálogo */
 .customizer-catalog-col {
   flex: 1;

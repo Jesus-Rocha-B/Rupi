@@ -17,6 +17,7 @@ import {
   type AccessoryItem,
 } from '../services/accessoriesApi'
 import { RupiCharacter, type EquippedAccessories } from './RupiCharacter'
+import { equippedFromItems, isPreviewEmpty, resetPreview, tryOnPreview } from './wardrobePreview'
 import './RupiCustomizerModal.css'
 
 interface Props {
@@ -28,19 +29,6 @@ interface Props {
 type FilterCategory = 'TODOS' | 'SOMBRERO' | 'VESTIMENTA' | 'FONDO'
 
 const WARDROBE_ERROR = 'No pudimos cargar el armario de Rupi. Revisa tu conexión e inténtalo de nuevo.'
-
-/** Lo que Rupi tiene equipado y guardado, según las tarjetas del armario. */
-function equippedFromItems(items: AccessoryItem[]): EquippedAccessories {
-  const saved: EquippedAccessories = {}
-  items.forEach((item) => {
-    if (item.equipado) {
-      if (item.tipo === 'SOMBRERO') saved.sombrero = item.codigo
-      if (item.tipo === 'VESTIMENTA') saved.vestimenta = item.codigo
-      if (item.tipo === 'FONDO') saved.fondo = item.codigo
-    }
-  })
-  return saved
-}
 
 export const RupiCustomizerModal: React.FC<Props> = ({
   isOpen,
@@ -57,6 +45,8 @@ export const RupiCustomizerModal: React.FC<Props> = ({
 
   // Vista previa interactiva de accesorios
   const [previewAccessories, setPreviewAccessories] = useState<EquippedAccessories>({})
+  // Aviso para lectores de pantalla al restablecer el probador.
+  const [previewNote, setPreviewNote] = useState('')
 
   // Volver a pedir el armario sin recargar la página (botón Reintentar).
   const [reloadKey, setReloadKey] = useState(0)
@@ -162,25 +152,17 @@ export const RupiCustomizerModal: React.FC<Props> = ({
   }
 
   const handlePreviewTryOn = (item: AccessoryItem) => {
-    setPreviewAccessories((prev) => {
-      const next = { ...prev }
-      if (item.tipo === 'SOMBRERO') {
-        next.sombrero = prev.sombrero === item.codigo ? null : item.codigo
-      }
-      if (item.tipo === 'VESTIMENTA') {
-        next.vestimenta = prev.vestimenta === item.codigo ? null : item.codigo
-      }
-      if (item.tipo === 'FONDO') {
-        next.fondo = prev.fondo === item.codigo ? null : item.codigo
-      }
-      return next
-    })
+    setPreviewNote('')
+    setPreviewAccessories((prev) => tryOnPreview(prev, item))
   }
 
+  // «Restablecer probador»: Rupi queda sin ningún accesorio en la vista previa. No desequipa ni borra compras:
+  // lo guardado sigue marcado como «Equipado» y se conserva al cerrar con «Listo» o la X.
   const handleResetPreview = () => {
-    // Restaurar a lo que realmente está equipado en BD
-    setPreviewAccessories(equippedFromItems(items))
+    setPreviewAccessories(resetPreview())
+    setPreviewNote('Probador restablecido: Rupi está sin accesorios en la vista previa.')
   }
+  const previewEmpty = isPreviewEmpty(previewAccessories)
 
   const filteredItems = items.filter((item) => {
     if (filter === 'TODOS') return true
@@ -263,17 +245,20 @@ export const RupiCustomizerModal: React.FC<Props> = ({
 
             <div className="customizer-stage-info">
               <p className="stage-info-text">
-                Toca cualquier accesorio para probárselo a Rupi antes de comprarlo o equiparlo.
+                Toca cualquier accesorio para probárselo a Rupi antes de comprarlo o equiparlo. «Restablecer probador» quita todo de la vista previa.
               </p>
               <button
                 type="button"
                 className="stage-reset-btn"
                 onClick={handleResetPreview}
-                title="Restablecer probador a tus accesorios actualmente equipados"
+                disabled={previewEmpty}
+                aria-label="Restablecer probador: quitar todos los accesorios de la vista previa de Rupi"
+                title={previewEmpty ? 'Rupi ya está sin accesorios en la vista previa' : 'Quitar todos los accesorios de la vista previa'}
               >
-                <RotateCcw size={14} />
+                <RotateCcw size={14} aria-hidden="true" />
                 <span>Restablecer probador</span>
               </button>
+              <p className="route-stage-status" role="status" aria-live="polite">{previewNote}</p>
             </div>
           </aside>
 
