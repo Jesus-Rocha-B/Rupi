@@ -125,6 +125,12 @@ internal object IncaSkin {
         key(context, flag)?.let { store(context).edit().putBoolean(it, value).apply() }
     }
     fun mark(context: Context, flag: String) = set(context, flag, true)
+    /** Mejor puntaje del evento en esta cuenta y este teléfono (0 si todavía no terminó el cuestionario). */
+    fun bestScore(context: Context): Int = key(context, "best")?.let { store(context).getInt(it, 0) } ?: 0
+    fun saveScore(context: Context, score: Int) {
+        key(context, "best")?.let { if (score > store(context).getInt(it, 0)) store(context).edit().putInt(it, score).apply() }
+        key(context, "played")?.let { store(context).edit().putBoolean(it, true).apply() }
+    }
 }
 
 class IncaEventActivity : Activity() {
@@ -352,6 +358,7 @@ class IncaEventActivity : Activity() {
         if (index == questions.lastIndex) {
             revealPrize = score >= 8
             page = Page.RESULT
+            IncaSkin.saveScore(this, score)
             if (score >= 8) IncaSkin.mark(this, "won")
         } else {
             index++

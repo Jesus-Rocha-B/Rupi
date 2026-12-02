@@ -44,6 +44,9 @@ import pe.rupi.mobile.ui.screens.renderNotificationsBody
 import pe.rupi.mobile.ui.screens.renderRouteDetailBody
 import pe.rupi.mobile.ui.screens.renderSavedSummariesBody
 import pe.rupi.mobile.ui.screens.renderWardrobeBody
+import pe.rupi.mobile.ui.screens.renderCompletedBody
+import pe.rupi.mobile.ui.screens.IncaEventCard
+import pe.rupi.mobile.ui.screens.IncaEventStatus
 import pe.rupi.mobile.ui.screens.renderSavedSummaryDetailBody
 import pe.rupi.mobile.ui.screens.renderTopicsRoutesList
 import pe.rupi.mobile.ui.screens.renderVisualSummaryBody
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
  private var topicsRoutesContainer: LinearLayout? = null
  private var topicsTab: Int = 0
  private var wardrobeTab: Int = 0
+ private var incaEventCard: android.view.View? = null
  private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileBadgesHost: android.widget.LinearLayout? = null
  private var questsHost: android.widget.LinearLayout? = null
@@ -172,6 +176,9 @@ class MainActivity : ComponentActivity() {
    profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
    lastProfileSkinEquipped = equipped
   }
+  // Al volver del evento inca, su tarjeta (y la lista de completados) reflejan el resultado.
+  incaEventCard?.let { IncaEventCard.bind(this, it) }
+  if (navigationVm.current is NavDestination.Completed) showCompleted()
  }
 
  override fun onDestroy() {
@@ -312,6 +319,14 @@ class MainActivity : ComponentActivity() {
        questsHost?.let { renderQuestsCard(it, state) }
       }
      }
+    }
+
+    launch {
+     topicsVm.uiState.collect { if (navigationVm.current is NavDestination.Completed) showCompleted() }
+    }
+
+    launch {
+     gamificationVm.achievementsState.collect { if (navigationVm.current is NavDestination.Completed) showCompleted() }
     }
 
     launch {
@@ -635,6 +650,8 @@ class MainActivity : ComponentActivity() {
       studyResourcesVm.loadSavedSummaries()
       navigationVm.navigateTo(NavDestination.SavedSummaries)
      },
+     onOpenCompleted = { openCompleted() },
+     onEventCardReady = { incaEventCard = it },
      onLogout = {
       authVm.logout(
        onLoggedOut = {
@@ -738,6 +755,11 @@ class MainActivity : ComponentActivity() {
      onCompleteChallenge = { challengeId -> gamificationVm.completeChallenge(challengeId) }
     )
     scaffold.updateNotice(state.notice)
+   }
+
+   NavDestination.Completed -> {
+    scaffold.mountPage("Mis completados")
+    showCompleted()
    }
 
    NavDestination.Wardrobe -> {
@@ -961,6 +983,29 @@ class MainActivity : ComponentActivity() {
     navigationVm.navigateTo(NavDestination.Notifications)
    },
    onRetry = { notificationsVm.load(force = true) }
+  )
+ }
+
+ private fun openCompleted() {
+  topicsVm.loadRoutes(force = true)
+  gamificationVm.loadAchievements(force = true)
+  navigationVm.navigateTo(NavDestination.Completed)
+ }
+
+ private fun showCompleted() {
+  val routesState = topicsVm.uiState.value
+  renderCompletedBody(
+   scaffold = scaffold,
+   event = IncaEventStatus.of(this),
+   routes = if (routesState.routesLoaded) routesState.routes else null,
+   badges = gamificationVm.achievementsState.value.overview?.badges,
+   onBack = { navigationVm.navigateUp() },
+   onOpenEvent = { startActivity(android.content.Intent(this, pe.rupi.mobile.ui.screens.IncaEventActivity::class.java)) },
+   onOpenRoute = { route -> navigationVm.navigateTo(NavDestination.RouteDetail(route)) },
+   onOpenBadges = {
+    gamificationVm.loadAchievements(force = true)
+    navigationVm.navigateTo(NavDestination.Achievements)
+   }
   )
  }
 

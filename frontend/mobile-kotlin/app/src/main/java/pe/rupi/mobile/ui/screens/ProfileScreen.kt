@@ -309,6 +309,7 @@ fun renderProfileActions(
  scaffold: ScreenScaffold,
  onOpenNotifications: () -> Unit,
  onOpenSavedSummaries: () -> Unit,
+ onOpenCompleted: () -> Unit,
  onLogout: () -> Unit
 ) {
  val context = scaffold.currentContainer().context
@@ -332,6 +333,7 @@ fun renderProfileActions(
   }
   scaffold.addView(button, LinearLayout.LayoutParams(-1, -2).apply { topMargin = scaffold.dp(5) })
  }
+ action("Mis completados", R.drawable.ic_check, RupiUi.Kind.SKY, onOpenCompleted)
  action("Mi ritmo de estudio", R.drawable.ic_book, RupiUi.Kind.LEAF, onOpenNotifications)
  action("Resúmenes sin internet", R.drawable.ic_download, RupiUi.Kind.SUN, onOpenSavedSummaries)
  action("Cerrar sesión escolar", R.drawable.ic_log_out, RupiUi.Kind.QUIET, onLogout)

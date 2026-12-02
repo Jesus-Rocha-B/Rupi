@@ -267,6 +267,8 @@ fun mountTopicsScreen(
 	onJoinByCode: (String) -> Unit,
 	onOpenNotifications: () -> Unit,
 	onOpenSavedSummaries: () -> Unit,
+	onOpenCompleted: () -> Unit,
+	onEventCardReady: (android.view.View) -> Unit = {},
 	onLogout: () -> Unit,
 	onProfileReady: (LinearLayout) -> Unit = {},
 	onProfileSelected: () -> Unit = {},
@@ -477,6 +479,8 @@ fun mountTopicsScreen(
             eventCard.setOnClickListener {
                 context.startActivity(android.content.Intent(context, IncaEventActivity::class.java))
             }
+            IncaEventCard.bind(context, eventCard)
+            onEventCardReady(eventCard)
             addView(eventCard)
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
 		}
@@ -553,7 +557,7 @@ fun mountTopicsScreen(
 			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 			onNoticesReady(noticesHost)
 
-			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onLogout)
+			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onOpenCompleted, onLogout)
 		}
 		addView(profileSection, LinearLayout.LayoutParams(-1, -2))
 		// Al volver de una pantalla secundaria se conserva la pestaña donde estaba el estudiante.
