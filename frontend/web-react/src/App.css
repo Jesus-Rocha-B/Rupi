@@ -4936,8 +4936,11 @@ body, button, input, select, textarea {
   min-height: 560px;
 }
 
+/* backwards, no both: al terminar no debe quedar ningún transform aplicado. Un transform retenido (aunque sea la
+   identidad) convierte el contenedor en referencia de position: fixed y deja atrapados dentro los modales que viven
+   en estas pantallas (Vestir a Rupi, Tabla de Logros del Aula), en vez de cubrir toda la ventana. */
 .route-enter {
-  animation: route-enter 220ms ease-out both;
+  animation: route-enter 220ms ease-out backwards;
 }
 
 @keyframes route-enter {
@@ -4952,7 +4955,7 @@ body, button, input, select, textarea {
 }
 
 .route-stage-loading {
-  animation: route-fade-in 180ms ease-out both;
+  animation: route-fade-in 180ms ease-out backwards;
 }
 
 @keyframes route-fade-in {
@@ -4982,7 +4985,7 @@ body, button, input, select, textarea {
 /* Entrada escalonada muy sutil de listas (tarjetas de Explorar): 35 ms entre elementos, hasta el sexto. */
 .stagger-enter > *,
 .review-stagger .lesson-review > * {
-  animation: route-enter 220ms ease-out both;
+  animation: route-enter 220ms ease-out backwards;
 }
 .stagger-enter > :nth-child(2), .review-stagger .lesson-review > :nth-child(2) { animation-delay: 35ms; }
 .stagger-enter > :nth-child(3), .review-stagger .lesson-review > :nth-child(3) { animation-delay: 70ms; }
@@ -4997,7 +5000,7 @@ body, button, input, select, textarea {
 
 /* Esqueletos de pantalla (components/ViewSkeletons.tsx). */
 .view-skeleton {
-  animation: route-fade-in 180ms ease-out both;
+  animation: route-fade-in 180ms ease-out backwards;
 }
 
 .view-skeleton-grid {
