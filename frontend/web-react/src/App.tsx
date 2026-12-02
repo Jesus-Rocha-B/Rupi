@@ -66,6 +66,7 @@ import './App.css'
 import { buildAppPath, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
 import { NotFoundPanel } from './components/NotFoundPanel'
 import { createLatestGate, decideCaminoRef, isAbortError } from './routing/caminoRef'
+import { useDelayedVisibility } from './hooks/useDelayedVisibility'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
 
@@ -106,9 +107,6 @@ const NAVIGATION_KEYS = ['rupi_selected_grade', 'rupi_selected_course']
 // Claves antiguas que guardaban el grado en la tableta y lo heredaba el siguiente alumno.
 const LEGACY_GRADE_KEYS = ['rupi_student_manual_grade', 'rupi_student_enrolled_grade']
 const SLOW_LOADING_MS = 8000
-// Esqueleto al cambiar de ruta: aparece tras 150 ms de carga y, una vez visible, dura al menos 250 ms.
-const ROUTE_SKELETON_DELAY_MS = 150
-const ROUTE_SKELETON_MIN_MS = 250
 
 function readStorage(key: string): string | null {
   try {
@@ -500,22 +498,7 @@ function App() {
   // El esqueleto aparece solo si la carga pasa de 150 ms (sin destellos en cargas rápidas) y, una vez visible,
   // se queda al menos 250 ms. Mientras tanto el contenido anterior ya no se muestra: resetView lo limpia para no
   // dejar datos de la ruta anterior bajo el título de la nueva.
-  const [routeSkeletonVisible, setRouteSkeletonVisible] = useState(false)
-  const routeSkeletonShownAt = useRef(0)
-  useEffect(() => {
-    if (loading) {
-      if (routeSkeletonVisible) return
-      const timer = setTimeout(() => {
-        routeSkeletonShownAt.current = Date.now()
-        setRouteSkeletonVisible(true)
-      }, ROUTE_SKELETON_DELAY_MS)
-      return () => clearTimeout(timer)
-    }
-    if (!routeSkeletonVisible) return
-    const remaining = ROUTE_SKELETON_MIN_MS - (Date.now() - routeSkeletonShownAt.current)
-    const timer = setTimeout(() => setRouteSkeletonVisible(false), Math.max(0, remaining))
-    return () => clearTimeout(timer)
-  }, [loading, routeSkeletonVisible])
+  const routeSkeletonVisible = useDelayedVisibility(loading)
   const routeBusy = loading || routeSkeletonVisible
 
   // Al terminar el cambio, si la persona había bajado, el inicio del contenido vuelve a quedar a la vista
@@ -1061,7 +1044,9 @@ function App() {
         )}
 
         {/* Pantalla 1: Explorar Roadmaps (Oficial CNEB 1.°-6.° vs Comunidad/Profesores) */}
+        {/* Cada pantalla entra con el mismo movimiento que el cambio de ruta y reserva alto (view-stage). */}
         {currentView === 'explorar' && (
+          <div className="view-stage route-enter">
           <ExploreRoadmapsView
             currentGrade={studentEnrolledGrade}
             currentCourse={selectedCourse}
@@ -1087,6 +1072,7 @@ function App() {
             }}
             onOpenJoinModal={() => setJoinModalOpen(true)}
           />
+          </div>
         )}
 
         {/* Perfil de otra cuenta o inexistente: no se muestran los datos del usuario con sesión. */}
@@ -1110,6 +1096,7 @@ function App() {
 
         {/* Pantalla 2: Mi Perfil y Panel Escolar Integrado */}
         {((currentView === 'perfil' && !foreignProfile) || currentView === 'inicio') && (
+          <div className="view-stage route-enter">
           <StudentProfileView
             student={student}
             enrolledGrade={studentEnrolledGrade}
@@ -1126,9 +1113,11 @@ function App() {
             onOpenLeaderboard={() => setShowLeaderboard(true)}
             onLogout={() => void handleLogout()}
           />
+          </div>
         )}
 
         {currentView === 'repaso' && (
+          <div className="view-stage route-enter">
           <ReviewLibrary
             key={student.id}
             student={student}
@@ -1137,8 +1126,10 @@ function App() {
             onGoCamino={() => setCurrentView('camino')}
             onGoExplore={() => setCurrentView('explorar')}
           />
+          </div>
         )}
         {currentView === 'reto-diario' && (
+          <div className="view-stage route-enter">
           <DailyChallengeCard
             refreshTrigger={dailyGoalRefreshKey}
             onBack={() => setCurrentView('camino')}
@@ -1150,6 +1141,7 @@ function App() {
               setReloadKey(value => value + 1)
             }}
           />
+          </div>
         )}
 
         {/* Pantalla 3: Mi Camino (Mapa interactivo despejado y enfocado en la lección actual) */}

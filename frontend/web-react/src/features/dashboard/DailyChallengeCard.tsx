@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowLeft, BookOpen, Clock, House, Puzzle, Star, Trophy } from 'lucide-react'
 import { NotFoundPanel } from '../../components/NotFoundPanel'
+import { ChallengeSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
 import { challengeDateFromIso, normalizeChallengeDate } from '../../routing/appPaths'
 import {
   completeDailyChallenge,
@@ -131,6 +133,9 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
     if (loadedDate) onLoadedDate?.(loadedDate)
   }, [loadedDate, onLoadedDate])
 
+  // Esqueleto de la tarjeta solo si el reto tarda más de 150 ms (y al menos 250 ms una vez visible).
+  const showSkeleton = useDelayedVisibility(!challenge && !message)
+
   if (message) {
     return (
       <section className="challenge-card" aria-label="Reto del día">
@@ -139,7 +144,9 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
     )
   }
   // Mientras carga no se decide nada: así el error no aparece por un instante.
-  if (!challenge) return null
+  if (!challenge || showSkeleton) {
+    return showSkeleton ? <ChallengeSkeleton /> : <div className="view-pending" aria-hidden="true" />
+  }
 
   // Solo existe el reto de hoy: una fecha inválida u otro día no tiene reto.
   if (requestedDate && normalizeChallengeDate(requestedDate) !== loadedDate) {
@@ -181,7 +188,7 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
   }
 
   const card = (
-    <section className={`challenge-card ${onBack ? 'is-page' : ''} skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
+    <section className={`challenge-card route-enter ${onBack ? 'is-page' : ''} skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
       <header className="challenge-head">
         <span className="challenge-icon" aria-hidden="true"><Icon size={22} /></span>
         <div className="challenge-head-text">

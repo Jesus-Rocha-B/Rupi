@@ -30,6 +30,8 @@ import {
 } from '../../services/learningRoutesApi'
 import { RupiCharacter } from '../../components/RupiCharacter'
 import { friendlyErrorMessage } from '../../services/http'
+import { ExploreSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
 import { RoadmapCard } from '../../components/RoadmapCard'
 import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import './ExploreRoadmapsView.css'
@@ -80,6 +82,8 @@ export function ExploreRoadmapsView({
   const [enrollingId, setEnrollingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [catalogReloadKey, setCatalogReloadKey] = useState(0)
+  // Solo mientras aún no hay tarjetas: al filtrar, las tarjetas anteriores se quedan hasta que llegan las nuevas.
+  const showCatalogSkeleton = useDelayedVisibility(loading && results.length === 0 && !errorMsg)
 
   // Estado para unirse a rutas con código de profesor directamente desde Comunidad
   const [inlineCode, setInlineCode] = useState('')
@@ -487,7 +491,7 @@ export function ExploreRoadmapsView({
         )}
 
         {/* Estado Vacío */}
-        {!loading && !errorMsg && filteredRoutes.length === 0 && (
+        {!loading && !errorMsg && !showCatalogSkeleton && filteredRoutes.length === 0 && (
           <div className="explore-empty-state">
             <RupiCharacter mood={activeTab === 'COMUNIDAD' ? 'cheering' : 'thinking'} role="default" className="explore-empty-rupi" />
             {activeTab === 'COMUNIDAD' ? (
@@ -546,8 +550,11 @@ export function ExploreRoadmapsView({
           </div>
         )}
 
-        {/* Grilla de Tarjetas de Roadmaps Ilustradas */}
-        <div className="roadmaps-grid">
+        {/* Primera carga del catálogo: esqueleto de tarjetas solo si tarda más de 150 ms. */}
+        {showCatalogSkeleton && <ExploreSkeleton />}
+
+        {/* Grilla de Tarjetas de Roadmaps Ilustradas (entran escalonadas, 35 ms entre tarjetas) */}
+        <div className="roadmaps-grid stagger-enter" hidden={showCatalogSkeleton}>
           {filteredRoutes.map((route) => {
             const enrolled = enrolledMap.get(route.versionRouteId)
             const isEnrolled = Boolean(route.isEnrolled || enrolled)

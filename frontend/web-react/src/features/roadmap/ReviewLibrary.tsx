@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, BookOpen, Calculator, Compass, FlaskConical, House, Search, X } from 'lucide-react'
 import { NotFoundPanel } from '../../components/NotFoundPanel'
+import { ReviewSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
 import { buildNodeSlugs, nodeSlug } from '../../routing/appPaths'
 import { fetchStudentRoutes, fetchRouteDetail, type Student, type RouteDetail, type QuestionDto, type AnswerFeedbackResponse } from '../../services/learningRoutesApi'
 import { quizRequest } from '../../services/quizzesApi'
@@ -69,6 +71,9 @@ function ReviewLibraryContent({ student, topicSlug = '', onTopicChange, onGoCami
     : internalSelected
   const missingTopic = controlled && Boolean(topicSlug) && !loading && !error && !selected
   const review = reviewEntry && selected && reviewEntry.key === topicKey(selected) ? reviewEntry.data : null
+  // Esqueletos solo si la carga pasa de 150 ms (y al menos 250 ms una vez visibles): la lista de temas y el repaso.
+  const showTopicsSkeleton = useDelayedVisibility(loading)
+  const showReviewSkeleton = useDelayedVisibility(Boolean(selected) && !review && !error)
   useEffect(() => {
     const c = new AbortController()
     fetchStudentRoutes(c.signal).then(async list => {
@@ -196,9 +201,12 @@ function ReviewLibraryContent({ student, topicSlug = '', onTopicChange, onGoCami
         {error && <div role="alert" className="review-error-box"><p>{error}</p><button onClick={() => { setError(''); setReviewEntry(null); setLoading(true); setRetry(n => n + 1) }}>Volver a intentar</button></div>}
         {selected ? (
           <div className="review-detail-view">
-            {!review && !error && <p className="review-loading-pill" role="status">Preparando tu repaso…</p>}
-            {review && (
-              <>
+            {(!review || showReviewSkeleton) && !error && (
+              showReviewSkeleton ? <ReviewSkeleton cards={1} /> : <div className="view-pending" aria-hidden="true" />
+            )}
+            {review && !showReviewSkeleton && (
+              // Las acciones del repaso entran escalonadas (ver .review-stagger en App.css).
+              <div className="review-stagger">
                 <LessonReview
                   key={`${selected.route.versionRouteId}:${selected.node.id}:${round}`}
                   mode="practice"
@@ -208,12 +216,14 @@ function ReviewLibraryContent({ student, topicSlug = '', onTopicChange, onGoCami
                   correctionQuestions={correctionQuestion}
                   feedback={review.feedback}
                 />
-              </>
+              </div>
             )}
           </div>
         ) : <>
-      {loading && <p role="status">Buscando los temas que ya estudiaste…</p>}
-      {!loading && !error && <>
+      {(loading || showTopicsSkeleton) && (
+        showTopicsSkeleton ? <ReviewSkeleton /> : <div className="view-pending" aria-hidden="true" />
+      )}
+      {!loading && !showTopicsSkeleton && !error && <>
         <h2>Mis temas estudiados</h2>
         <div className="review-controls-bar">
           <label className="review-search-wrap">
