@@ -24,6 +24,7 @@ public class TeacherRouteRepository {
                 SELECT r.id AS route_id,
                        vr.id AS version_route_id,
                        r.codigo AS code,
+                       r.slug,
                        r.titulo,
                        r.descripcion,
                        g.numero_grado,
@@ -539,7 +540,8 @@ public class TeacherRouteRepository {
                 rs.getString("estado"),
                 rs.getInt("total_nodes"),
                 formatTimestamp(rs.getTimestamp("creado_en")),
-                formatTimestamp(rs.getTimestamp("publicado_en"))
+                formatTimestamp(rs.getTimestamp("publicado_en")),
+                rs.getString("slug")
         );
     }
 

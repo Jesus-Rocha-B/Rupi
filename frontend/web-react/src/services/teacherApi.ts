@@ -90,6 +90,8 @@ export interface TeacherRouteSummary {
   totalNodes: number
   createdAt: string
   publishedAt: string | null
+  /** Slug legible para /<slug>/edit; si falta (ruta antigua sin slug), la URL usa el routeId. */
+  slug?: string | null
 }
 
 export interface TeacherRouteDetail {

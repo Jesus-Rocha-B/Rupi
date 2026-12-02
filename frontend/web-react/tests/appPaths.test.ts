@@ -7,8 +7,10 @@ import {
   nodeSlug,
   normalizeChallengeDate,
   parseAppPath,
+  isReservedRootSegment,
   sanitizeReturnPath,
   slugifyAlias,
+  teacherEditRef,
 } from '../src/routing/appPaths.ts'
 
 test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
@@ -163,6 +165,36 @@ test('buildNodeSlugs numera los repetidos en el orden de las paradas', () => {
     ['a', 'b', 'c', 'd'].map(id => slugs.get(id)),
     ['numeros-magicos', 'numeros-magicos-2', 'numeros-magicos-3', 'formas'],
   )
+})
+
+test('/panel-docente y /:slug/edit son las vistas del docente', () => {
+  assert.deepEqual(parseAppPath('/panel-docente'), { view: 'panel-docente', routeId: '', nodeId: '' })
+  assert.deepEqual(parseAppPath('/taller-de-cuentos-y-mitos-andinos/edit'),
+    { view: 'editar-roadmap', routeId: 'taller-de-cuentos-y-mitos-andinos', nodeId: '' })
+  assert.equal(buildAppPath('panel-docente'), '/panel-docente')
+  assert.equal(buildAppPath('editar-roadmap', 'las-bienaventuranzas-2'), '/las-bienaventuranzas-2/edit')
+  assert.equal(buildAppPath('editar-roadmap'), '/panel-docente')
+  assert.equal(parseAppPath(buildAppPath('editar-roadmap', 'a b'))?.routeId, 'a b')
+  assert.equal(parseAppPath('/panel-docente/extra'), null)
+  assert.equal(parseAppPath('/taller/edit/otra'), null)
+})
+
+test('los nombres reservados nunca se leen como un roadmap a editar', () => {
+  assert.equal(parseAppPath('/perfil/edit')?.view, 'perfil')
+  assert.equal(parseAppPath('/perfil/edit')?.alias, 'edit')
+  assert.equal(parseAppPath('/repaso/edit')?.view, 'repaso')
+  assert.equal(parseAppPath('/mi-camino/edit')?.view, 'camino')
+  assert.equal(parseAppPath('/panel-docente/edit'), null)
+  assert.equal(parseAppPath('/login/edit'), null)
+  assert.equal(isReservedRootSegment('panel-docente'), true)
+  assert.equal(isReservedRootSegment('taller-de-cuentos'), false)
+})
+
+test('teacherEditRef usa el slug y, si falta o está reservado, el routeId', () => {
+  assert.equal(teacherEditRef({ routeId: 'uuid-1', slug: 'taller-de-cuentos' }), 'taller-de-cuentos')
+  assert.equal(teacherEditRef({ routeId: 'uuid-1', slug: null }), 'uuid-1')
+  assert.equal(teacherEditRef({ routeId: 'uuid-1', slug: 'perfil' }), 'uuid-1')
+  assert.equal(teacherEditRef({ routeId: 'uuid-1', slug: 'inicio' }), 'uuid-1')
 })
 
 test('una lección sin ruta o sin parada cae al mapa', () => {

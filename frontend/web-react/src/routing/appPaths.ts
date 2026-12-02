@@ -9,12 +9,19 @@
  *   /perfil/:alias                      → perfil del usuario (alias = nombre de usuario normalizado)
  *   /inicio, /explorar, /perfil, /repaso, /reto-diario → pantallas sueltas
  *   /login                              → inicio de sesión (sin sesión, cualquier otra ruta termina aquí)
+ *   /panel-docente                      → panel de autoría del docente
+ *   /:slugDelRoadmap/edit               → edición de un roadmap del docente (slug, o routeId si el slug está reservado)
+ *
+ * Los nombres de primer nivel de la app (mi-camino, perfil, repaso, …) quedan reservados: /perfil/edit sigue siendo
+ * el perfil con alias «edit», nunca la edición de un roadmap llamado «perfil».
  *
  * Los ids son los versionRouteId / node.id de la API (UUID), así que no chocan entre sí.
  * `/admin` y `/practica/lab14` se resuelven en main.tsx antes de llegar aquí.
  */
 
-export type AppPathView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login'
+export type AppPathView =
+  | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login'
+  | 'panel-docente' | 'editar-roadmap'
 
 export interface ParsedAppPath {
   view: AppPathView
@@ -102,9 +109,23 @@ const STANDALONE_VIEWS: Record<string, AppPathView> = {
   repaso: 'repaso',
   'reto-diario': 'reto-diario',
   login: 'login',
+  'panel-docente': 'panel-docente',
 }
 
 const CAMINO_ROOT = 'mi-camino'
+const EDIT_SEGMENT = 'edit'
+
+/** Primer nivel de la URL que usa la app: un roadmap con ese slug se edita por su routeId. */
+const RESERVED_ROOTS = new Set([CAMINO_ROOT, 'admin', 'practica', ...Object.keys(STANDALONE_VIEWS)])
+
+export function isReservedRootSegment(segment: string): boolean {
+  return RESERVED_ROOTS.has(segment)
+}
+
+/** Lo que va en /<ref>/edit: el slug del roadmap o, si no tiene o está reservado, su routeId. */
+export function teacherEditRef(route: { routeId: string; slug?: string | null }): string {
+  return route.slug && !isReservedRootSegment(route.slug) ? route.slug : route.routeId
+}
 
 function safeDecode(segment: string): string {
   try {
@@ -153,6 +174,11 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
 
+  // Edición de un roadmap del docente: /<slug o routeId>/edit, nunca con un nombre reservado.
+  if (rest.length === 1 && rest[0] === EDIT_SEGMENT && !isReservedRootSegment(first)) {
+    return { view: 'editar-roadmap', routeId: first, nodeId: '' }
+  }
+
   return null
 }
 
@@ -165,6 +191,8 @@ export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): stri
   // En el reto diario el segundo argumento es la fecha (D-M-YYYY) y en el repaso, el slug de la parada.
   if (view === 'reto-diario') return routeId ? `/reto-diario/${encodeURIComponent(routeId)}` : '/reto-diario'
   if (view === 'repaso') return routeId ? `/repaso/${encodeURIComponent(routeId)}` : '/repaso'
+  // Edición del docente: el segundo argumento es el slug (o routeId) del roadmap; sin él, el panel.
+  if (view === 'editar-roadmap') return routeId ? `/${encodeURIComponent(routeId)}/${EDIT_SEGMENT}` : '/panel-docente'
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`
   if (view === 'leccion') {
     if (!routeId) return `/${CAMINO_ROOT}`

@@ -79,7 +79,8 @@ const INITIAL_ROUTE_ID = INITIAL_PATH?.routeId || LEGACY_ROUTE_PARAM
 const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.pathname === '/'
 // /login no es una pantalla del aula: con sesión se entra a /inicio; una lección se abre desde su mapa.
 function toAppView(view: AppPathView): AppView {
-  if (view === 'login') return 'inicio'
+  // Las vistas del docente (/panel-docente, /<slug>/edit) no son pantallas del aula; un estudiante cae en /inicio.
+  if (view === 'login' || view === 'panel-docente' || view === 'editar-roadmap') return 'inicio'
   if (view === 'leccion') return 'camino'
   return view
 }
@@ -176,6 +177,8 @@ function App() {
   const [retoLoadedDate, setRetoLoadedDate] = useState('')
   // Repaso: slug de la parada abierta (/repaso/<slug>); '' es la lista de temas.
   const [repasoSlug, setRepasoSlug] = useState(INITIAL_PATH?.view === 'repaso' ? INITIAL_PATH.slug ?? '' : '')
+  // Panel docente: roadmap que se edita según la URL (/<slug>/edit); '' es /panel-docente.
+  const [teacherEdit, setTeacherEdit] = useState(INITIAL_PATH?.view === 'editar-roadmap' ? INITIAL_PATH.routeId : '')
   // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
   const retoPathDate = retoLoadedDate && (!retoUrlDate || normalizeChallengeDate(retoUrlDate) === retoLoadedDate)
     ? retoLoadedDate
@@ -593,6 +596,32 @@ function App() {
     if (showLogin) return
     // Recargar /login: mientras se verifica la sesión la URL se queda en /login.
     if (loading && window.location.pathname === LOGIN_PATH) return
+    // Hasta saber quién entró no se toca la URL: /panel-docente o /<slug>/edit no deben pasar a /inicio mientras
+    // se verifica la sesión, ni la URL de un estudiante a la de un docente.
+    if (!student) return
+
+    // Docente en su panel o en los reportes: /panel-docente, o /<slug>/edit mientras edita un roadmap.
+    // (En la vista previa de estudiante usa las URLs del aula, como cualquier alumno.)
+    if (student.role === 'DOCENTE' && teacherViewMode !== 'student_preview') {
+      const target = teacherViewMode === 'authoring' && teacherEdit
+        ? buildAppPath('editar-roadmap', teacherEdit)
+        : buildAppPath('panel-docente')
+      const next = `${target}${window.location.hash}`
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+      const key = `docente|${teacherViewMode === 'authoring' ? teacherEdit : 'reportes'}`
+      if (next !== current) {
+        // Abrir o cerrar un roadmap agrega una entrada (atrás vuelve al panel); llegar al panel desde /inicio u
+        // otra pantalla solo reemplaza, para no dejar /inicio en el historial.
+        if (key !== lastSyncedKey.current && lastSyncedKey.current.startsWith('docente|')) {
+          window.history.pushState(null, '', next)
+        } else {
+          window.history.replaceState(null, '', next)
+        }
+      }
+      lastSyncedKey.current = key
+      return
+    }
+
     if (pendingNode) return
     if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
 
@@ -637,7 +666,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, errorType])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, errorType, student, teacherViewMode, teacherEdit])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -671,6 +700,13 @@ function App() {
       if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
       if (parsed.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
       if (parsed.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+      // Atrás/adelante en el panel docente: abre o cierra el roadmap en edición (si es estudiante, no aplica).
+      if (parsed.view === 'panel-docente' || parsed.view === 'editar-roadmap') {
+        setTeacherEdit(parsed.view === 'editar-roadmap' ? parsed.routeId : '')
+        setTeacherViewMode('authoring')
+        setCurrentView('inicio')
+        return
+      }
       setCurrentView(parsed.view)
     }
     window.addEventListener('popstate', handlePopState)
@@ -713,6 +749,7 @@ function App() {
     if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
     if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
     if (parsed?.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+    setTeacherEdit(parsed?.view === 'editar-roadmap' ? parsed.routeId : '')
     setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
   }
 
@@ -880,6 +917,8 @@ function App() {
   if (student.role === 'DOCENTE' && teacherViewMode === 'authoring') {
     return (
       <TeacherAuthoringView
+        editRef={teacherEdit}
+        onEditRefChange={setTeacherEdit}
         onOpenReports={(versionRouteId, gradeNum) => {
           setReportsTarget({ routeId: versionRouteId, grade: gradeNum })
           setTeacherViewMode('reports')
