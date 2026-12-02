@@ -231,6 +231,47 @@ fun renderRouteDetailBody(
  }
 }
 
+/** Positions the live caption inside Rupi's illustrated speech bubble. */
+private class RoutePlazaBanner(context: Context, message: String) : FrameLayout(context) {
+ private val bubble = TextView(context).apply {
+  text = message
+  gravity = Gravity.CENTER
+  typeface = RupiUi.fontExtraBold(context)
+  setTextColor(RupiUi.FOREST)
+  background = GradientDrawable().apply {
+   shape = GradientDrawable.OVAL
+   setColor(Color.rgb(194, 242, 194))
+  }
+  includeFontPadding = false
+  maxLines = 2
+  androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+   this, 9, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+  )
+ }
+
+ init {
+  addView(ImageView(context).apply {
+   setImageResource(R.drawable.route_rupi_plaza)
+   scaleType = ImageView.ScaleType.FIT_XY
+   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+  }, LayoutParams(-1, -1))
+  addView(bubble)
+ }
+
+ override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+  val width = MeasureSpec.getSize(widthMeasureSpec)
+  // Coordinates are relative to the 1044 x 549 artwork.
+  val scale = width / 1044f
+  val params = bubble.layoutParams as LayoutParams
+  params.leftMargin = (313 * scale).toInt()
+  params.topMargin = (23 * scale).toInt()
+  params.width = (371 * scale).toInt()
+  params.height = (199 * scale).toInt()
+  bubble.setPadding((21 * scale).toInt(), 0, (21 * scale).toInt(), 0)
+  super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((549 * scale).toInt(), MeasureSpec.EXACTLY))
+ }
+}
+
 fun ScreenScaffold.renderRouteDetailContent(
  context: Context,
  state: RouteDetailUiState,
@@ -248,18 +289,16 @@ fun ScreenScaffold.renderRouteDetailContent(
   }
  }
 
+  val nextStop = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
+      .firstOrNull { it.state != RouteNodeState.COMPLETADO && it.state != RouteNodeState.BLOQUEADO }
   // Resumen de ruta con materialidad de cuaderno, el avance real y la mascota original.
   val unitBanner = LinearLayout(context).apply {
    orientation = LinearLayout.VERTICAL
-   background = RupiUi.rounded(RupiUi.CARD_SURFACE, dp(20).toFloat(), dp(2), RupiUi.LEAF)
+   background = RupiUi.rounded(Color.rgb(255, 251, 242), dp(20).toFloat(), dp(2), RupiUi.GOLD_STROKE)
    setPadding(dp(14), dp(12), dp(14), dp(14))
    elevation = dp(3).toFloat()
   }
   val areaGrade = listOf(summary.areaName, summary.gradeName).filter { it.isNotBlank() }.joinToString(" · ")
-  val headingRow = LinearLayout(context).apply {
-   orientation = LinearLayout.HORIZONTAL
-   gravity = Gravity.CENTER_VERTICAL
-  }
   val headingCopy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
   headingCopy.addView(TextView(context).apply {
    text = summary.areaName.ifBlank { areaGrade.ifBlank { "Camino de aprendizaje" } }.uppercase()
@@ -281,19 +320,13 @@ fun ScreenScaffold.renderRouteDetailContent(
    setLineSpacing(0f, 1.08f)
    setPadding(0, dp(6), dp(4), dp(4))
   })
-  headingRow.addView(headingCopy, LinearLayout.LayoutParams(0, -2, 1f))
-  val mascotMedallion = android.widget.FrameLayout(context).apply {
-   background = RupiUi.rounded(RupiUi.SUN, dp(34).toFloat(), dp(2), RupiUi.GOLD_STROKE)
-   elevation = dp(2).toFloat()
-   contentDescription = "Rupi te acompaña en esta ruta"
+  unitBanner.addView(headingCopy)
+  val message = when {
+   nextStop != null -> "¡Vamos por la\nparada ${nextStop.sequence}!"
+   summary.totalNodes > 0 && summary.completedNodes >= summary.totalNodes -> "¡Ruta\ncompletada!"
+   else -> "¡Explora\ntu ruta!"
   }
-  mascotMedallion.addView(ImageView(context).apply {
-   setImageResource(R.drawable.ic_rupi_mascot)
-   scaleType = ImageView.ScaleType.FIT_CENTER
-   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-  }, android.widget.FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER))
-  headingRow.addView(mascotMedallion, LinearLayout.LayoutParams(dp(62), dp(62)).apply { leftMargin = dp(6) })
-  unitBanner.addView(headingRow)
+  unitBanner.addView(RoutePlazaBanner(context, message), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
   val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
    max = summary.totalNodes.coerceAtLeast(1)
    progress = summary.completedNodes
@@ -324,8 +357,6 @@ fun ScreenScaffold.renderRouteDetailContent(
   unitBanner.addView(progressCopy)
   addView(unitBanner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-  val nextStop = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
-      .firstOrNull { it.state != RouteNodeState.COMPLETADO && it.state != RouteNodeState.BLOQUEADO }
   if (nextStop != null) {
    button("Empezar parada ${nextStop.sequence}", kind = RupiUi.Kind.LEAF) { onOpenNode(route, nextStop) }
   }
