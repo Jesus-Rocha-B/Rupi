@@ -65,6 +65,7 @@ import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
 import { buildAppPath, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
 import { NotFoundPanel } from './components/NotFoundPanel'
+import { createLatestGate, decideCaminoRef, isAbortError } from './routing/caminoRef'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
 
@@ -201,6 +202,8 @@ function App() {
   const [joinModalOpen, setJoinModalOpen] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [loading, setLoading] = useState(true)
+  // Turno de la carga de ruta vigente (ver la carga en el efecto de abajo).
+  const [loadGate] = useState(createLatestGate)
   const [slowLoading, setSlowLoading] = useState(false)
   const [currentView, setCurrentView] = useState<AppView>(INITIAL_VIEW)
   const [dailyGoalRefreshKey, setDailyGoalRefreshKey] = useState(0)
@@ -345,14 +348,20 @@ function App() {
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
+    // Solo la carga más reciente aplica lo que recibe: una respuesta tardía de un roadmap anterior
+    // (o una cancelada) nunca pisa la ruta que se eligió después.
+    const token = loadGate.next()
+    const stale = () => signal.aborted || !loadGate.isCurrent(token)
     async function load() {
       try {
         const options = await fetchSessionOptions(signal)
-        if (signal.aborted) return
+        if (stale()) return
         setDemoAvailable(options.demoAvailable)
         const current = await fetchSession(signal)
+        if (stale()) return
         setStudent(current)
         const currentList = await fetchStudentRoutes(signal)
+        if (stale()) return
         const enrolledGrade = parseGrade(current.gradeNumber) ?? 2
         setStudentEnrolledGrade(enrolledGrade)
 
@@ -413,10 +422,10 @@ function App() {
         } catch (error) {
           // Ruta publicada del catálogo en la que aún no está inscrito: la inscripción es una acción explícita.
           const notEnrolled = error instanceof ApiError && error.status === 404 && !currentList.some(r => r.versionRouteId === id)
-          if (!notEnrolled) throw error
+          if (!notEnrolled || stale()) throw error
           detail = await enrollInRoute(id, signal)
         }
-        if (signal.aborted) return
+        if (stale()) return
         setSelectedRoute(detail)
         if (detail.grade?.number) {
           setSelectedGrade(detail.grade.number)
@@ -451,14 +460,15 @@ function App() {
         setErrorType(null)
         try {
           const earnedBadges = await fetchStudentBadges(signal)
-          if (!signal.aborted) setBadges(earnedBadges)
+          if (!stale()) setBadges(earnedBadges)
         } catch {
           // Si no hay insignias o falla la consulta, no interrumpe el aula
         }
       } catch (error) {
         // Una carga cancelada (cambio de ruta, grado o curso, o el doble montaje de StrictMode) no es un fallo:
         // marcarla como error de red mostraba el inicio de sesión a un alumno con sesión abierta.
-        if (signal.aborted) return
+        // Tampoco limpia la ruta ni cambia el error: eso lo decide la carga vigente.
+        if (stale() || isAbortError(error)) return
         const status = error instanceof ApiError ? error.status : 0
         setErrorType(status === 401 ? 'UNAUTHORIZED' : status === 404 ? 'NOT_FOUND' : 'NETWORK')
         if (status === 401) {
@@ -470,12 +480,13 @@ function App() {
         setSelectedRoute(null)
       } finally {
         // La carga que reemplazó a esta es la que decide cuándo termina.
-        if (!signal.aborted) setLoading(false)
+        if (!stale()) setLoading(false)
       }
     }
     void load()
     return () => controller.abort()
-  }, [routeId, reloadKey, selectedGrade, selectedCourse])
+    // loadGate es estable (se crea una sola vez con useState).
+  }, [routeId, reloadKey, selectedGrade, selectedCourse, loadGate])
 
   // Con conexión lenta se ofrece reintentar sin salir de la pantalla de carga: ocultarla antes de tiempo
   // mostraba el inicio de sesión a un alumno que ya tenía sesión abierta. Cada petición expira a los 15 s.
@@ -570,6 +581,8 @@ function App() {
   // La URL refleja la pantalla. Un cambio de pantalla hecho por la persona agrega una entrada al historial
   // (así funcionan atrás y adelante); un cambio automático, como cargar la ruta por defecto, solo reemplaza.
   const lastSyncedKey = useRef(`${currentView}|`)
+  // Última ruta de Mi Camino que estuvo realmente cargada (slug o UUID).
+  const lastStableCaminoRef = useRef('')
 
   // Sin sesión se muestra el inicio de sesión, pero solo cuando la verificación ya terminó (loading en false):
   // mientras se comprueba el token la URL no se toca.
@@ -600,11 +613,17 @@ function App() {
     if (pendingNode) return
     if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
 
-    // Si la ruta mostrada tiene slug, la URL usa el slug legible; el UUID anterior también sigue funcionando.
-    const shownRoute = selectedRoute && (!routeId || selectedRoute.versionRouteId === routeId || selectedRoute.slug === routeId)
-      ? selectedRoute
-      : null
-    const routeRef = shownRoute?.slug || routeId || shownRoute?.versionRouteId || ''
+    // Mi Camino: la ruta mostrada usa su slug (el UUID también sigue funcionando). Mientras se cambia de área o
+    // falla la red, la URL conserva la última ruta estable en vez de pasar por /mi-camino (ver routing/caminoRef.ts).
+    const camino = decideCaminoRef({
+      routeId,
+      route: selectedRoute,
+      loading,
+      failed: errorType === 'NETWORK',
+      stableRef: lastStableCaminoRef.current,
+    })
+    if (camino.stable) lastStableCaminoRef.current = camino.ref
+    const routeRef = camino.ref
 
     const target = currentView === 'leccion' && selectedNode && selectedRoute
       ? buildAppPath('leccion', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
@@ -635,7 +654,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, errorType])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
