@@ -63,7 +63,8 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
-import { buildAppPath, parseAppPath } from './routing/appPaths'
+import { buildAppPath, parseAppPath, slugifyAlias } from './routing/appPaths'
+import { NotFoundPanel } from './components/NotFoundPanel'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
 
@@ -126,6 +127,11 @@ function parseGrade(value: string | number | null | undefined): number | null {
 
 function App() {
   const [student, setStudent] = useState<Student | null>(null)
+  // Alias que trae la URL del perfil (/perfil/<alias>); '' significa "mi perfil".
+  const [profileAlias, setProfileAlias] = useState(INITIAL_PATH?.view === 'perfil' ? INITIAL_PATH.alias ?? '' : '')
+  // Alias de la cuenta con sesión: el nombre de usuario normalizado, nunca el nombre para mostrar.
+  const myAlias = slugifyAlias(student?.username)
+  const foreignProfile = Boolean(myAlias && profileAlias && slugifyAlias(profileAlias) !== myAlias)
   const [demoAvailable, setDemoAvailable] = useState(false)
   const [routes, setRoutes] = useState<RouteSummary[]>([])
   const [badges, setBadges] = useState<BadgeDto[]>([])
@@ -485,7 +491,10 @@ function App() {
 
     const target = currentView === 'leccion' && selectedNode && selectedRoute
       ? buildAppPath('leccion', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
-      : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
+      : currentView === 'perfil'
+        // Un alias ajeno se queda en la URL mientras se muestra el error; sin alias se usa el propio.
+        ? buildAppPath('perfil', profileAlias || myAlias)
+        : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
@@ -504,7 +513,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -520,6 +529,7 @@ function App() {
       setPendingNode(null)
       setSelectedNode(null)
       if (parsed.view === 'camino') setRouteId(parsed.routeId)
+      if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
       setCurrentView(parsed.view)
     }
     window.addEventListener('popstate', handlePopState)
@@ -542,6 +552,12 @@ function App() {
   }
   function retry() {
     resetView()
+  }
+
+  // Mi perfil: la URL pasa a /perfil/<mi alias> (o /perfil si la sesión no trae nombre de usuario).
+  function openMyProfile() {
+    setProfileAlias('')
+    setCurrentView('perfil')
   }
 
   function handleSelectGradeAndCourse(gradeNumber: number | null, courseCode: string | null) {
@@ -796,7 +812,7 @@ function App() {
             <button
               type="button"
               className={`profile-student-card ${currentView === 'perfil' ? 'active-profile' : ''}`}
-              onClick={() => setCurrentView('perfil')}
+              onClick={openMyProfile}
               aria-label={`Ver perfil y panel de ${student.name}`}
               title={`Ver perfil y panel de ${student.name}`}
             >
@@ -878,8 +894,27 @@ function App() {
           />
         )}
 
+        {/* Perfil de otra cuenta o inexistente: no se muestran los datos del usuario con sesión. */}
+        {currentView === 'perfil' && foreignProfile && (
+          <NotFoundPanel
+            id="profile-not-found-title"
+            title="No encontramos este perfil"
+            message="Ese enlace no corresponde a tu cuenta o el perfil no existe."
+            primary={{
+              label: 'Ir a mi perfil',
+              icon: <ArrowLeft size={16} aria-hidden="true" />,
+              onClick: openMyProfile,
+            }}
+            secondary={{
+              label: 'Ir a Mi Camino',
+              icon: <House size={16} aria-hidden="true" />,
+              onClick: () => setCurrentView('camino'),
+            }}
+          />
+        )}
+
         {/* Pantalla 2: Mi Perfil y Panel Escolar Integrado */}
-        {(currentView === 'perfil' || currentView === 'inicio') && (
+        {((currentView === 'perfil' && !foreignProfile) || currentView === 'inicio') && (
           <StudentProfileView
             student={student}
             enrolledGrade={studentEnrolledGrade}
@@ -1085,34 +1120,24 @@ function App() {
             )}
 
             {errorType === 'NOT_FOUND' && (
-              <section className="status-panel route-not-found" role="alert" aria-labelledby="route-not-found-title">
-                <div className="route-not-found-mascot" aria-hidden="true">
-                  <RupiCharacter mood="thinking" className="route-not-found-rupi" />
-                </div>
-                <h2 id="route-not-found-title">No encontramos esta ruta</h2>
-                <p>Revisa que el enlace esté bien escrito. Puede que la ruta ya no esté disponible o que no estés inscrito.</p>
-                <div className="route-not-found-actions">
-                  <button
-                    type="button"
-                    className="status-action-btn"
-                    onClick={() => {
-                      resetView()
-                      setRouteId('')
-                    }}
-                  >
-                    <ArrowLeft size={16} aria-hidden="true" />
-                    <span>Volver a mis rutas</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="status-action-btn secondary"
-                    onClick={() => setCurrentView('explorar')}
-                  >
-                    <Compass size={16} aria-hidden="true" />
-                    <span>Explorar roadmaps</span>
-                  </button>
-                </div>
-              </section>
+              <NotFoundPanel
+                id="route-not-found-title"
+                title="No encontramos esta ruta"
+                message="Revisa que el enlace esté bien escrito. Puede que la ruta ya no esté disponible o que no estés inscrito."
+                primary={{
+                  label: 'Volver a mis rutas',
+                  icon: <ArrowLeft size={16} aria-hidden="true" />,
+                  onClick: () => {
+                    resetView()
+                    setRouteId('')
+                  },
+                }}
+                secondary={{
+                  label: 'Explorar roadmaps',
+                  icon: <Compass size={16} aria-hidden="true" />,
+                  onClick: () => setCurrentView('explorar'),
+                }}
+              />
             )}
 
             {/* CASO A: Roadmap Habilitado para la materia y grado */}

@@ -6,6 +6,7 @@
  *   /mi-camino                          → Mi Camino
  *   /mi-camino/:routeId                 → mapa de esa ruta
  *   /mi-camino/:routeId/parada/:nodeId  → lección de esa parada
+ *   /perfil/:alias                      → perfil del usuario (alias = nombre de usuario normalizado)
  *   /inicio, /explorar, /perfil, /repaso, /reto-diario → pantallas sueltas
  *
  * Los ids son los versionRouteId / node.id de la API (UUID), así que no chocan entre sí.
@@ -18,6 +19,26 @@ export interface ParsedAppPath {
   view: AppPathView
   routeId: string
   nodeId: string
+  /** Solo en la vista perfil: el alias que trae la URL ('' en /perfil). */
+  alias?: string
+}
+
+const MAX_ALIAS_LENGTH = 30
+
+/**
+ * Alias legible para la URL: "Ana Gómez_2" → "ana-gomez-2".
+ * Misma lógica que RouteSlugs.normalizeAlias del backend: minúsculas, sin tildes, todo lo demás pasa a guion,
+ * sin guiones en los extremos y como máximo 30 caracteres.
+ */
+export function slugifyAlias(text: string | null | undefined): string {
+  if (!text) return ''
+  const slug = text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug.length > MAX_ALIAS_LENGTH ? slug.slice(0, MAX_ALIAS_LENGTH).replace(/-+$/, '') : slug
 }
 
 const STANDALONE_VIEWS: Record<string, AppPathView> = {
@@ -55,6 +76,12 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return null
   }
 
+  if (first === 'perfil') {
+    if (rest.length === 0) return { view: 'perfil', routeId: '', nodeId: '', alias: '' }
+    if (rest.length === 1 && rest[0]) return { view: 'perfil', routeId: '', nodeId: '', alias: rest[0] }
+    return null
+  }
+
   if (rest.length === 0 && STANDALONE_VIEWS[first]) {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
@@ -62,8 +89,12 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
   return null
 }
 
-/** Construye la ruta del navegador para una vista. Sin ruta, Mi Camino queda en /mi-camino. */
+/**
+ * Construye la ruta del navegador para una vista. Sin ruta, Mi Camino queda en /mi-camino.
+ * En la vista perfil el segundo argumento es el alias: buildAppPath('perfil', 'ana-gomez') → /perfil/ana-gomez.
+ */
 export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): string {
+  if (view === 'perfil') return routeId ? `/perfil/${encodeURIComponent(routeId)}` : '/perfil'
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`
   if (view === 'leccion') {
     if (!routeId) return `/${CAMINO_ROOT}`

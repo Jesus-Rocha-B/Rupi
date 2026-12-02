@@ -241,6 +241,8 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 export interface Student {
   id: string
   name: string
+  /** Nombre de usuario de la cuenta (nombre_usuario). Da el alias de /perfil/<alias>; si la API no lo envía, la URL queda en /perfil. */
+  username?: string | null
   schoolName?: string
   institutionName?: string
   role?: 'ESTUDIANTE' | 'DOCENTE'

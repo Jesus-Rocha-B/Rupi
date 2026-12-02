@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAppPath, parseAppPath } from '../src/routing/appPaths.ts'
+import { buildAppPath, parseAppPath, slugifyAlias } from '../src/routing/appPaths.ts'
 
 test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
   assert.deepEqual(parseAppPath('/'), { view: 'inicio', routeId: '', nodeId: '' })
@@ -47,6 +47,31 @@ test('buildAppPath genera rutas que parseAppPath vuelve a leer igual', () => {
   assert.deepEqual(cases, ['/mi-camino', '/mi-camino/r1', '/mi-camino/r1/parada/n9', '/explorar', '/perfil'])
   for (const path of cases) assert.notEqual(parseAppPath(path), null, path)
   assert.deepEqual(parseAppPath(buildAppPath('leccion', 'a b', 'x/y')), { view: 'leccion', routeId: 'a b', nodeId: 'x/y' })
+})
+
+test('/perfil y /perfil/:alias abren el perfil', () => {
+  assert.deepEqual(parseAppPath('/perfil'), { view: 'perfil', routeId: '', nodeId: '', alias: '' })
+  assert.deepEqual(parseAppPath('/perfil/'), { view: 'perfil', routeId: '', nodeId: '', alias: '' })
+  assert.deepEqual(parseAppPath('/perfil/ana-gomez'), { view: 'perfil', routeId: '', nodeId: '', alias: 'ana-gomez' })
+  assert.equal(parseAppPath('/perfil/ana%20gomez')?.alias, 'ana gomez')
+  assert.equal(parseAppPath('/perfil/ana/extra'), null)
+})
+
+test('buildAppPath del perfil con y sin alias vuelve a leerse igual', () => {
+  assert.equal(buildAppPath('perfil'), '/perfil')
+  assert.equal(buildAppPath('perfil', 'ana-gomez-2'), '/perfil/ana-gomez-2')
+  assert.equal(parseAppPath(buildAppPath('perfil', 'ana-gomez-2'))?.alias, 'ana-gomez-2')
+  assert.equal(parseAppPath(buildAppPath('perfil', 'a b'))?.alias, 'a b')
+})
+
+test('slugifyAlias usa la misma normalización que el backend', () => {
+  assert.equal(slugifyAlias('Ana Gómez_2'), 'ana-gomez-2')
+  assert.equal(slugifyAlias('  Niños de Ayacucho!! '), 'ninos-de-ayacucho')
+  assert.equal(slugifyAlias(''), '')
+  assert.equal(slugifyAlias(null), '')
+  assert.equal(slugifyAlias('¿¡?'), '')
+  assert.equal(slugifyAlias('mateo.quispe'), 'mateo-quispe')
+  assert.equal(slugifyAlias('a'.repeat(29) + ' bcdef'), 'a'.repeat(29))
 })
 
 test('una lección sin ruta o sin parada cae al mapa', () => {
