@@ -14,10 +14,11 @@ import { SessionsView } from './SessionsView'
 import { SyncAuditView } from './SyncAuditView'
 import { TwoFactorView } from './TwoFactorView'
 import { LanguageModerationView, type ModerationTab } from './LanguageModerationView'
+import { buildAdminPath, parseAdminPath, type AdminSectionId } from '../../routing/adminPaths'
 import './AdminConsole.css'
 import './AdminNavigation.css'
 
-type SectionId = 'cuentas' | 'roles' | 'sesiones' | 'acceso' | '2fa' | 'catalogo' | 'moderacion' | 'salud' | 'tablero' | 'sincronizacion' | 'respaldos'
+type SectionId = AdminSectionId
 
 interface Section {
   id: SectionId
@@ -56,13 +57,16 @@ const MODERATION_TABS: { id: ModerationTab; label: string; icon: typeof Users; p
   { id: 'interactions', label: 'Historial IA', icon: MessageSquare, permission: 'interacciones.ver' },
 ]
 
+const INITIAL_ADMIN_PATH = typeof window !== 'undefined' ? parseAdminPath(window.location.pathname) : null
+
 export function AdminApp() {
   const [admin, setAdmin] = useState<Administrator | null>(null)
   const [checking, setChecking] = useState(true)
   const [serviceDown, setServiceDown] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [section, setSection] = useState<SectionId>('cuentas')
-  const [moderationTab, setModerationTab] = useState<ModerationTab>('rules')
+  const [section, setSection] = useState<SectionId>(() => INITIAL_ADMIN_PATH?.section ?? 'cuentas')
+  const [moderationTab, setModerationTab] = useState<ModerationTab>(() => INITIAL_ADMIN_PATH?.moderationTab ?? 'rules')
+  const [accountUsername, setAccountUsername] = useState<string | null>(() => INITIAL_ADMIN_PATH?.accountUsername ?? null)
   const [dark, setDark] = useState(() => localStorage.getItem('rupi-admin-theme') !== 'light')
   function toggleTheme() {
     localStorage.setItem('rupi-admin-theme', dark ? 'light' : 'dark')
@@ -97,6 +101,42 @@ export function AdminApp() {
       // Aunque falle la red, en este equipo la consola se cierra igual.
     }
     setAdmin(null)
+  }
+
+  const availableSections = admin ? SECTIONS.filter(s => admin.permisos.includes(s.permission)) : []
+  const current = availableSections.find(s => s.id === section) || availableSections[0]
+
+  useEffect(() => {
+    if (!admin || !current) return
+    const next = buildAdminPath(current.id, {
+      moderationTab,
+      accountUsername: current.id === 'cuentas' ? accountUsername : null,
+    })
+    if (window.location.pathname !== next) {
+      const wasRoot = window.location.pathname === '/admin' || window.location.pathname === '/admin/'
+      if (wasRoot) {
+        window.history.replaceState(null, '', next)
+      } else {
+        window.history.pushState(null, '', next)
+      }
+    }
+  }, [admin, current, moderationTab, accountUsername])
+
+  useEffect(() => {
+    function handlePopState() {
+      const parsed = parseAdminPath(window.location.pathname)
+      if (!parsed) return
+      setSection(parsed.section)
+      setModerationTab(parsed.moderationTab)
+      setAccountUsername(parsed.accountUsername)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  function navigateSection(nextSection: SectionId) {
+    if (nextSection !== 'cuentas') setAccountUsername(null)
+    setSection(nextSection)
   }
 
   if (checking) {
@@ -140,8 +180,6 @@ export function AdminApp() {
     )
   }
 
-  const availableSections = SECTIONS.filter(s => admin.permisos.includes(s.permission))
-  const current = availableSections.find(s => s.id === section) || availableSections[0]
   const groups = GROUPS.filter(group => availableSections.some(s => group.sections.includes(s.id)))
   const currentGroup = groups.find(group => current && group.sections.includes(current.id))
 
@@ -172,7 +210,7 @@ export function AdminApp() {
                 type="button"
                 className={`admin-nav-btn ${active ? 'is-current' : ''}`}
                 aria-current={active ? 'location' : undefined}
-                onClick={() => { if (!active) setSection(availableSections.find(s => item.sections.includes(s.id))!.id) }}
+                onClick={() => { if (!active) navigateSection(availableSections.find(s => item.sections.includes(s.id))!.id) }}
               >
                 <Icon size={18} aria-hidden="true" />
                 <span>{item.label}</span>
@@ -199,7 +237,7 @@ export function AdminApp() {
                 })
               : availableSections.filter(item => currentGroup.sections.includes(item.id)).map(item => {
                   const Icon = item.icon
-                  return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>
+                  return <button key={item.id} type="button" className={`admin-section-link ${current.id === item.id ? 'is-active' : ''}`} aria-current={current.id === item.id ? 'page' : undefined} onClick={() => navigateSection(item.id)}><Icon size={18} aria-hidden="true" /><span>{item.label}</span></button>
                 })}
           </nav>
         )}
@@ -212,7 +250,7 @@ export function AdminApp() {
             <p className="admin-muted">Pide a otra persona de administración que revise los permisos de tu rol.</p>
           </section>
         )}
-        {current?.id === 'cuentas' && <AccountsView onNavigate={setSection} admin={admin} onSessionLost={handleSessionLost} />}
+        {current?.id === 'cuentas' && <AccountsView onNavigate={navigateSection} admin={admin} onSessionLost={handleSessionLost} selectedUsername={accountUsername} onSelectUsername={setAccountUsername} />}
         {current?.id === 'roles' && <RolesView onSessionLost={handleSessionLost} />}
         {current?.id === 'sesiones' && <SessionsView admin={admin} onSessionLost={handleSessionLost} />}
         {current?.id === 'acceso' && <AccessPolicyView admin={admin} onSessionLost={handleSessionLost} />}

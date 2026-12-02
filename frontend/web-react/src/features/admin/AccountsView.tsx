@@ -19,11 +19,13 @@ interface Props {
   onNavigate: (section: 'roles' | '2fa') => void
   admin: Administrator
   onSessionLost: (message: string) => void
+  selectedUsername?: string | null
+  onSelectUsername?: (username: string | null) => void
 }
 
 type Panel = { kind: 'none' } | { kind: 'new' } | { kind: 'account'; id: string; created?: AccountDetail }
 
-export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
+export function AccountsView({ admin, onSessionLost, onNavigate, selectedUsername, onSelectUsername }: Props) {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
@@ -77,6 +79,27 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
 
   const totalPages = page ? Math.max(1, Math.ceil(page.total / page.porPagina)) : 1
   const selectedId = panel.kind === 'account' ? panel.id : null
+
+  useEffect(() => {
+    if (!selectedUsername) {
+      setPanel(prev => (prev.kind === 'account' ? { kind: 'none' } : prev))
+      return
+    }
+    const target = selectedUsername.toLowerCase()
+    const inPage = page?.items.find(a => a.usuario.toLowerCase() === target)
+    if (inPage) {
+      setPanel(prev => (prev.kind === 'account' && prev.id === inPage.id ? prev : { kind: 'account', id: inPage.id }))
+      return
+    }
+    const controller = new AbortController()
+    fetchAccounts({ q: selectedUsername, rol: '', estado: '', pagina: 1 }, controller.signal)
+      .then(found => {
+        const match = found.items.find(a => a.usuario.toLowerCase() === target)
+        if (match) setPanel({ kind: 'account', id: match.id })
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [selectedUsername, page])
 
   function handleChanged() {
     setReloadKey(value => value + 1)
@@ -150,7 +173,10 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
                 type="button"
                 className={`admin-account-row${selectedId === account.id ? ' is-selected' : ''}`}
                 aria-pressed={selectedId === account.id}
-                onClick={() => setPanel({ kind: 'account', id: account.id })}
+                onClick={() => {
+                  setPanel({ kind: 'account', id: account.id })
+                  onSelectUsername?.(account.usuario)
+                }}
               >
                 <img className="console-avatar" src={`/explorador-${Array.from(account.usuario).reduce((hash, c) => hash * 31 + c.charCodeAt(0) | 0, 0) >>> 0 & 3}.png`} alt="" />
                 <span className="admin-account-name">
@@ -205,6 +231,7 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
             onCancel={() => setPanel({ kind: 'none' })}
             onCreated={account => {
               setPanel({ kind: 'account', id: account.id, created: account })
+              onSelectUsername?.(account.usuario)
               handleChanged()
             }}
             onSessionLost={onSessionLost}
@@ -216,7 +243,10 @@ export function AccountsView({ admin, onSessionLost, onNavigate }: Props) {
             accountId={panel.id}
             created={panel.created}
             admin={admin}
-            onClose={() => setPanel({ kind: 'none' })}
+            onClose={() => {
+              setPanel({ kind: 'none' })
+              onSelectUsername?.(null)
+            }}
             onChanged={handleChanged}
             onSessionLost={onSessionLost}
           />
