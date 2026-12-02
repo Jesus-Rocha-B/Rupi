@@ -172,6 +172,8 @@ function App() {
   // Reto diario: fecha que trae la URL (tal cual) y fecha del reto que devolvió la API (D-M-YYYY).
   const [retoUrlDate, setRetoUrlDate] = useState(INITIAL_PATH?.view === 'reto-diario' ? INITIAL_PATH.date ?? '' : '')
   const [retoLoadedDate, setRetoLoadedDate] = useState('')
+  // Repaso: slug de la parada abierta (/repaso/<slug>); '' es la lista de temas.
+  const [repasoSlug, setRepasoSlug] = useState(INITIAL_PATH?.view === 'repaso' ? INITIAL_PATH.slug ?? '' : '')
   // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
   const retoPathDate = retoLoadedDate && (!retoUrlDate || normalizeChallengeDate(retoUrlDate) === retoLoadedDate)
     ? retoLoadedDate
@@ -569,7 +571,9 @@ function App() {
         ? buildAppPath('perfil', profileAlias || myAlias)
         : currentView === 'reto-diario'
           ? buildAppPath('reto-diario', retoPathDate)
-          : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
+          : currentView === 'repaso'
+            ? buildAppPath('repaso', repasoSlug)
+            : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
@@ -579,7 +583,8 @@ function App() {
     const next = `${target}${search ? `?${search}` : ''}${window.location.hash}`
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
 
-    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : ''}`
+    // Abrir o cerrar un repaso cuenta como cambio de pantalla: atrás vuelve a la lista de temas.
+    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : ''}`
     if (next !== current) {
       if (key !== lastSyncedKey.current) {
         window.history.pushState(null, '', next)
@@ -588,7 +593,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -621,6 +626,7 @@ function App() {
       if (parsed.view === 'camino') setRouteId(parsed.routeId)
       if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
       if (parsed.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
+      if (parsed.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
       setCurrentView(parsed.view)
     }
     window.addEventListener('popstate', handlePopState)
@@ -662,7 +668,14 @@ function App() {
     if (parsed?.view === 'camino') setRouteId(parsed.routeId)
     if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
     if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
+    if (parsed?.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
     setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
+  }
+
+  // Repasar y jugar: abre la lista de temas (/repaso).
+  function openReviewLibrary() {
+    setRepasoSlug('')
+    setCurrentView('repaso')
   }
 
   // El reto de hoy: /reto-diario, que pasa a /reto-diario/<fecha> en cuanto llega el reto.
@@ -1053,7 +1066,16 @@ function App() {
           />
         )}
 
-        {currentView === 'repaso' && <ReviewLibrary key={student.id} student={student} />}
+        {currentView === 'repaso' && (
+          <ReviewLibrary
+            key={student.id}
+            student={student}
+            topicSlug={repasoSlug}
+            onTopicChange={setRepasoSlug}
+            onGoCamino={() => setCurrentView('camino')}
+            onGoExplore={() => setCurrentView('explorar')}
+          />
+        )}
         {currentView === 'reto-diario' && (
           <DailyChallengeCard
             refreshTrigger={dailyGoalRefreshKey}
@@ -1127,7 +1149,7 @@ function App() {
                           <button
                             type="button"
                             className="course-switch-tab review-nav"
-                            onClick={() => setCurrentView('repaso')}
+                            onClick={openReviewLibrary}
                           >
                             <Gamepad2 size={18} aria-hidden="true" />
                             <span>Repasar y jugar</span>
@@ -1207,7 +1229,7 @@ function App() {
                       <button
                         type="button"
                         className="course-switch-tab review-nav"
-                        onClick={() => setCurrentView('repaso')}
+                        onClick={openReviewLibrary}
                       >
                         <Gamepad2 size={18} aria-hidden="true" />
                         <span>Repasar y jugar</span>

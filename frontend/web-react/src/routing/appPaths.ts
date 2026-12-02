@@ -24,9 +24,12 @@ export interface ParsedAppPath {
   alias?: string
   /** Solo en el reto diario: la fecha tal como viene en la URL ('' en /reto-diario). Se valida con normalizeChallengeDate. */
   date?: string
+  /** Solo en el repaso: el slug de la parada ('' en /repaso). */
+  slug?: string
 }
 
 const MAX_ALIAS_LENGTH = 30
+const MAX_NODE_SLUG_LENGTH = 60
 
 function slugify(text: string | null | undefined, maxLength: number): string {
   if (!text) return ''
@@ -46,6 +49,29 @@ function slugify(text: string | null | undefined, maxLength: number): string {
  */
 export function slugifyAlias(text: string | null | undefined): string {
   return slugify(text, MAX_ALIAS_LENGTH)
+}
+
+/** Slug de una parada para /repaso/<slug>: "Parada 1: Números mágicos" → "numeros-magicos". Sin título: parada-<n>. */
+export function nodeSlug(title: string | null | undefined, sequence: number): string {
+  const withoutPrefix = (title ?? '').replace(/^\s*parada\s*\d+\s*[:.\-–—]?\s*/i, '')
+  return slugify(withoutPrefix, MAX_NODE_SLUG_LENGTH) || `parada-${sequence}`
+}
+
+/**
+ * Slugs de todas las paradas de una ruta (id → slug), en el orden de las paradas: si dos dan el mismo slug,
+ * la segunda y siguientes llevan -2, -3...
+ */
+export function buildNodeSlugs(nodes: ReadonlyArray<{ id: string; title: string; sequence: number }>): Map<string, string> {
+  const result = new Map<string, string>()
+  const used = new Set<string>()
+  for (const node of [...nodes].sort((a, b) => a.sequence - b.sequence)) {
+    const base = nodeSlug(node.title, node.sequence)
+    let slug = base
+    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`
+    used.add(slug)
+    result.set(node.id, slug)
+  }
+  return result
 }
 
 /**
@@ -117,6 +143,12 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return null
   }
 
+  if (first === 'repaso') {
+    if (rest.length === 0) return { view: 'repaso', routeId: '', nodeId: '', slug: '' }
+    if (rest.length === 1 && rest[0]) return { view: 'repaso', routeId: '', nodeId: '', slug: rest[0] }
+    return null
+  }
+
   if (rest.length === 0 && STANDALONE_VIEWS[first]) {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
@@ -130,8 +162,9 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
  */
 export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): string {
   if (view === 'perfil') return routeId ? `/perfil/${encodeURIComponent(routeId)}` : '/perfil'
-  // En el reto diario el segundo argumento es la fecha (D-M-YYYY).
+  // En el reto diario el segundo argumento es la fecha (D-M-YYYY) y en el repaso, el slug de la parada.
   if (view === 'reto-diario') return routeId ? `/reto-diario/${encodeURIComponent(routeId)}` : '/reto-diario'
+  if (view === 'repaso') return routeId ? `/repaso/${encodeURIComponent(routeId)}` : '/repaso'
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`
   if (view === 'leccion') {
     if (!routeId) return `/${CAMINO_ROOT}`

@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildAppPath,
+  buildNodeSlugs,
   challengeDateFromIso,
+  nodeSlug,
   normalizeChallengeDate,
   parseAppPath,
   sanitizeReturnPath,
@@ -129,6 +131,38 @@ test('challengeDateFromIso usa la fecha de la API y, sin ella, la fecha local', 
   assert.equal(challengeDateFromIso('2026-01-09'), '9-1-2026')
   assert.equal(challengeDateFromIso(null, new Date(2026, 11, 2)), '2-12-2026')
   assert.equal(challengeDateFromIso('2026-02-31', new Date(2026, 0, 5)), '5-1-2026')
+})
+
+test('/repaso y /repaso/:slug abren el repaso', () => {
+  assert.deepEqual(parseAppPath('/repaso'), { view: 'repaso', routeId: '', nodeId: '', slug: '' })
+  assert.deepEqual(parseAppPath('/repaso/numeros-magicos'), { view: 'repaso', routeId: '', nodeId: '', slug: 'numeros-magicos' })
+  assert.equal(parseAppPath('/repaso/a/b'), null)
+  assert.equal(buildAppPath('repaso'), '/repaso')
+  assert.equal(buildAppPath('repaso', 'numeros-magicos'), '/repaso/numeros-magicos')
+  assert.equal(parseAppPath(buildAppPath('repaso', 'numeros-magicos'))?.slug, 'numeros-magicos')
+})
+
+test('nodeSlug quita tildes, símbolos y el prefijo "Parada N:"', () => {
+  assert.equal(nodeSlug('Parada 1: Números mágicos', 1), 'numeros-magicos')
+  assert.equal(nodeSlug('parada 12 - ¡Sumas y restas!', 12), 'sumas-y-restas')
+  assert.equal(nodeSlug('Geometría en Ayacucho', 3), 'geometria-en-ayacucho')
+  assert.equal(nodeSlug('Paradas del río', 2), 'paradas-del-rio')
+  assert.equal(nodeSlug('', 4), 'parada-4')
+  assert.equal(nodeSlug('Parada 5:', 5), 'parada-5')
+  assert.equal(nodeSlug('¿?', 6), 'parada-6')
+})
+
+test('buildNodeSlugs numera los repetidos en el orden de las paradas', () => {
+  const slugs = buildNodeSlugs([
+    { id: 'c', title: 'Parada 3: Números mágicos', sequence: 3 },
+    { id: 'a', title: 'Parada 1: Números mágicos', sequence: 1 },
+    { id: 'b', title: 'Números Mágicos', sequence: 2 },
+    { id: 'd', title: 'Formas', sequence: 4 },
+  ])
+  assert.deepEqual(
+    ['a', 'b', 'c', 'd'].map(id => slugs.get(id)),
+    ['numeros-magicos', 'numeros-magicos-2', 'numeros-magicos-3', 'formas'],
+  )
 })
 
 test('una lección sin ruta o sin parada cae al mapa', () => {

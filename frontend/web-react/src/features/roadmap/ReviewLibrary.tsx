@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, Calculator, FlaskConical, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, BookOpen, Calculator, Compass, FlaskConical, House, Search, X } from 'lucide-react'
+import { NotFoundPanel } from '../../components/NotFoundPanel'
+import { buildNodeSlugs, nodeSlug } from '../../routing/appPaths'
 import { fetchStudentRoutes, fetchRouteDetail, type Student, type RouteDetail, type QuestionDto, type AnswerFeedbackResponse } from '../../services/learningRoutesApi'
 import { quizRequest } from '../../services/quizzesApi'
 import { LessonReview } from './LessonReview'
@@ -9,9 +11,23 @@ import { REVIEW_SUBJECTS, reviewSubject } from './reviewSubjects'
 import './ReviewLibrary.css'
 
 type Topic = { route: RouteDetail; node: RouteDetail['nodes'][number] }
-export function ReviewLibrary({ student }: { student: Student }) {
-  return <ReviewLibraryContent key={`${student.id}:${student.gradeNumber}`} student={student} />
+type ReviewData = { questions: QuestionDto[]; feedback: Record<string, AnswerFeedbackResponse> }
+
+interface ReviewLibraryProps {
+  student: Student
+  /** Slug de la parada que trae la URL (/repaso/<slug>); '' muestra la lista de temas. */
+  topicSlug?: string
+  /** Con esta función la parada elegida la manda la URL: abrir o cerrar un repaso la cambia. */
+  onTopicChange?: (slug: string) => void
+  onGoCamino?: () => void
+  onGoExplore?: () => void
 }
+
+export function ReviewLibrary(props: ReviewLibraryProps) {
+  return <ReviewLibraryContent key={`${props.student.id}:${props.student.gradeNumber}`} {...props} />
+}
+
+const topicKey = (topic: Topic) => `${topic.route.versionRouteId}:${topic.node.id}`
 
 const SUBJECT_STYLE: Record<string, { className: string; icon: typeof Calculator }> = {
   MATEMATICA: { className: 'area-mat', icon: Calculator },
@@ -22,17 +38,37 @@ const SUBJECT_STYLE: Record<string, { className: string; icon: typeof Calculator
 const normalizeSearch = (value: string) =>
   value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-function ReviewLibraryContent({ student }: { student: Student }) {
+function ReviewLibraryContent({ student, topicSlug = '', onTopicChange, onGoCamino, onGoExplore }: ReviewLibraryProps) {
   const [topics, setTopics] = useState<Topic[]>([])
   const [subject, setSubject] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  const [selected, setSelected] = useState<Topic | null>(null)
-  const [review, setReview] = useState<{ questions: QuestionDto[]; feedback: Record<string, AnswerFeedbackResponse> } | null>(null)
+  const [internalSelected, setInternalSelected] = useState<Topic | null>(null)
+  // El repaso se guarda junto con la parada a la que pertenece: al cambiar de parada (atrás/adelante)
+  // nunca se muestran las preguntas de la anterior.
+  const [reviewEntry, setReviewEntry] = useState<{ key: string; data: ReviewData } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [round, setRound] = useState(0)
   const grade = student.gradeNumber
+  // Slug de cada parada (/repaso/<slug>), calculado sobre todas las paradas de su ruta para que sea estable.
+  const slugByTopic = useMemo(() => {
+    const result = new Map<string, string>()
+    const routes = new Map(topics.map(topic => [topic.route.versionRouteId, topic.route]))
+    for (const route of routes.values()) {
+      const slugs = buildNodeSlugs(route.nodes)
+      for (const node of route.nodes) result.set(`${route.versionRouteId}:${node.id}`, slugs.get(node.id) ?? '')
+    }
+    return result
+  }, [topics])
+  const slugOf = (topic: Topic) => slugByTopic.get(topicKey(topic)) || nodeSlug(topic.node.title, topic.node.sequence)
+  const controlled = onTopicChange !== undefined
+  // Con la URL al mando, el slug se resuelve recién cuando los temas cargaron (la primera ruta que lo tenga gana).
+  const selected = controlled
+    ? (topicSlug ? topics.find(topic => slugOf(topic) === topicSlug) ?? null : null)
+    : internalSelected
+  const missingTopic = controlled && Boolean(topicSlug) && !loading && !error && !selected
+  const review = reviewEntry && selected && reviewEntry.key === topicKey(selected) ? reviewEntry.data : null
   useEffect(() => {
     const c = new AbortController()
     fetchStudentRoutes(c.signal).then(async list => {
@@ -53,18 +89,23 @@ function ReviewLibraryContent({ student }: { student: Student }) {
   useEffect(() => {
     if (!selected) return
     const c = new AbortController()
-    quizRequest<{ questions: QuestionDto[]; feedback: Record<string, AnswerFeedbackResponse> }>(`student/learning-routes/${selected.route.versionRouteId}/nodes/${selected.node.id}/review`, 'GET', undefined, c.signal)
+    quizRequest<ReviewData>(`student/learning-routes/${selected.route.versionRouteId}/nodes/${selected.node.id}/review`, 'GET', undefined, c.signal)
       .then(data => {
         if (c.signal.aborted) return
         const key = `rupi-review-round:${student.id}:${grade}:${selected.route.area.code}`
         let next = 0
         try { next = Number(sessionStorage.getItem(key)) || 0; sessionStorage.setItem(key, String(next + 1)) } catch { /* Practice remains usable when browser storage is unavailable. */ }
-        setRound(next); setReview(data)
+        setRound(next); setReviewEntry({ key: topicKey(selected), data })
       })
       .catch(() => { if (!c.signal.aborted) setError('No pudimos abrir este repaso. Comprueba que la ruta siga disponible y vuelve a intentarlo.') })
     return () => c.abort()
   }, [selected, retry, student.id, grade])
-  function selectTopic(topic: Topic | null) { setReview(null); setError(''); setSelected(topic) }
+  function selectTopic(topic: Topic | null) {
+    setReviewEntry(null)
+    setError('')
+    if (controlled) onTopicChange?.(topic ? slugOf(topic) : '')
+    else setInternalSelected(topic)
+  }
   const subjects = REVIEW_SUBJECTS
   const queryNorm = normalizeSearch(searchQuery)
   const visible = topics.filter((t) => {
@@ -82,6 +123,28 @@ function ReviewLibraryContent({ student }: { student: Student }) {
     : Array.from({ length: Math.min(3, bank.length) }, (_, i) => bank[(round + 1 + i) % bank.length])
   const selectedMeta = selected ? (SUBJECT_STYLE[selected.route.area.code] ?? { className: 'area-mat', icon: BookOpen }) : null
   const SelectedIcon = selectedMeta?.icon ?? BookOpen
+
+  if (missingTopic) {
+    return (
+      <div className="review-library-page">
+        <NotFoundPanel
+          id="review-not-found-title"
+          title="No encontramos este repaso"
+          message="Revisa que el enlace esté bien escrito o que la parada siga disponible."
+          primary={{
+            label: 'Ir a Mi Camino',
+            icon: <House size={16} aria-hidden="true" />,
+            onClick: () => onGoCamino?.(),
+          }}
+          secondary={{
+            label: 'Explorar roadmaps',
+            icon: <Compass size={16} aria-hidden="true" />,
+            onClick: () => onGoExplore?.(),
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={`review-library-page ${selected ? 'is-detail' : ''}`}>
@@ -130,7 +193,7 @@ function ReviewLibraryContent({ student }: { student: Student }) {
             )}
           </div>
         </header>
-        {error && <div role="alert" className="review-error-box"><p>{error}</p><button onClick={() => { setError(''); setReview(null); setLoading(true); setRetry(n => n + 1) }}>Volver a intentar</button></div>}
+        {error && <div role="alert" className="review-error-box"><p>{error}</p><button onClick={() => { setError(''); setReviewEntry(null); setLoading(true); setRetry(n => n + 1) }}>Volver a intentar</button></div>}
         {selected ? (
           <div className="review-detail-view">
             {!review && !error && <p className="review-loading-pill" role="status">Preparando tu repaso…</p>}
@@ -219,7 +282,7 @@ function ReviewLibraryContent({ student }: { student: Student }) {
                 <button
                   className="review-action"
                   aria-label={`Abrir repaso: ${t.node.title}`}
-                  onClick={() => setSelected(t)}
+                  onClick={() => selectTopic(t)}
                 >
                   ¡Repasar! <span aria-hidden="true">→</span>
                 </button>
