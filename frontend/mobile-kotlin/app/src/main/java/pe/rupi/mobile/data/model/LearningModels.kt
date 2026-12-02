@@ -11,8 +11,14 @@ data class LearningRouteSummary(
  val gradeName: String = "",
  val areaName: String = "",
  val completedNodes: Int = 0,
- val totalNodes: Int = 0
+ val totalNodes: Int = 0,
+ /** "OFICIAL" (creado por RUPI) o "COMUNIDAD" (creado por un docente): lo decide el servidor, igual que en la web. */
+ val category: String = "OFICIAL",
+ val authorName: String = ""
 ) : Serializable {
+ val isCommunity: Boolean
+  get() = category.equals("COMUNIDAD", ignoreCase = true)
+
  fun subtitleText(): String =
   listOf(areaName, gradeName, "$completedNodes de $totalNodes paradas")
    .filter { it.isNotBlank() }

@@ -1,0 +1,148 @@
+package pe.rupi.mobile.ui.screens
+
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import pe.rupi.mobile.R
+import pe.rupi.mobile.RupiUi
+import pe.rupi.mobile.data.model.LearningRouteSummary
+import pe.rupi.mobile.ui.components.ScreenScaffold
+
+/**
+ * Roadmaps: la brújula del estudiante. Lista, de la sección elegida (Escuela o Comunidad), todos sus
+ * roadmaps con su avance, para saber dónde va y qué sigue. La clasificación la decide el servidor
+ * (`category`), la misma que usa la web.
+ */
+fun renderRoadmapsBody(
+ scaffold: ScreenScaffold,
+ routes: List<LearningRouteSummary>?,
+ community: Boolean,
+ onBack: () -> Unit,
+ onSection: (community: Boolean) -> Unit,
+ onOpenRoute: (LearningRouteSummary) -> Unit
+) {
+ scaffold.rebuildBody(preserveScroll = true) {
+  val context = currentContainer().context
+  backButton("Volver a Camino") { onBack() }
+
+  val mine = routes?.filter { it.isCommunity == community }.orEmpty()
+  val others = routes?.count { it.isCommunity != community } ?: 0
+
+  heroCard {
+   chip(if (community) "ROADMAPS · COMUNIDAD" else "ROADMAPS · ESCUELA", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_compass)
+   text(if (community) "Roadmaps de la comunidad" else "Roadmaps de la escuela", 22)
+   muted(
+    when {
+     routes == null -> "Buscando tus roadmaps…"
+     community -> "Creados por docentes. Cada uno es un camino de paradas para avanzar paso a paso."
+     else -> "Los caminos oficiales de RUPI para tu grado. Sigue las paradas en orden."
+    }
+   )
+  }
+
+  sectionTabs(community, onSection)
+
+  when {
+   routes == null -> card { muted("Un momento, estamos abriendo tu mapa…") }
+   mine.isEmpty() -> card {
+    text(if (community) "Aún no tienes roadmaps de la comunidad" else "Todavía no estás en ningún roadmap", 18)
+    muted(
+     if (community) "Cuando tu docente comparta un proyecto, aparecerá aquí."
+     else "Pídele a tu profe el código de clase para unirte."
+    )
+    if (others > 0) button(if (community) "Ver los de la escuela ($others)" else "Ver los de la comunidad ($others)", kind = RupiUi.Kind.QUIET) { onSection(!community) }
+   }
+   else -> {
+    val done = mine.count { it.isCompleted }
+    section("${mine.size} ${if (mine.size == 1) "roadmap" else "roadmaps"}", if (done > 0) "$done ${if (done == 1) "completado" else "completados"}" else "Ninguno completado todavía")
+    // Primero el que ya empezó, luego los nuevos y al final los terminados.
+    val ordered = mine.sortedWith(
+     compareBy<LearningRouteSummary> { if (it.isCompleted) 2 else if (it.completedNodes > 0) 0 else 1 }
+      .thenBy { it.gradeName }.thenBy { it.title }
+    )
+    ordered.forEach { roadmapCard(it, community, onOpenRoute) }
+   }
+  }
+ }
+}
+
+private fun ScreenScaffold.sectionTabs(community: Boolean, onSection: (Boolean) -> Unit) {
+ val context = currentContainer().context
+ val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+ listOf("🏫  Escuela" to false, "🏘️  Comunidad" to true).forEachIndexed { index, (title, isCommunity) ->
+  val on = community == isCommunity
+  row.addView(TextView(context).apply {
+   text = title
+   gravity = Gravity.CENTER
+   textSize = 15f
+   typeface = RupiUi.fontExtraBold(context)
+   val kind = if (!on) RupiUi.Kind.QUIET else if (!isCommunity) RupiUi.Kind.LEAF else RupiUi.Kind.TANGERINE
+   setTextColor(kind.text)
+   background = RupiUi.tactile(context, kind, radiusDp = 14)
+   isClickable = true
+   isFocusable = true
+   contentDescription = if (on) "${title.substringAfter("  ")}, sección elegida" else "Ver ${title.substringAfter("  ")}"
+   setOnClickListener { if (!isBusy && !on) onSection(isCommunity) }
+  }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { if (index > 0) marginStart = dp(8) })
+ }
+ currentContainer().addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(4) })
+}
+
+private fun ScreenScaffold.roadmapCard(route: LearningRouteSummary, community: Boolean, onOpen: (LearningRouteSummary) -> Unit) {
+ val context = currentContainer().context
+ card {
+  chip(
+   (if (route.isCompleted) "✓  " else "") + route.areaName.ifBlank { "Roadmap" },
+   if (route.isCompleted) Color.rgb(222, 243, 215) else RupiUi.LEAF_SOFT,
+   if (route.isCompleted) Color.rgb(140, 199, 128) else RupiUi.SOFT_LINE,
+   if (route.isCompleted) Color.rgb(27, 83, 41) else RupiUi.FOREST
+  )
+  text(route.title, 19)
+  muted(
+   listOf(
+    route.gradeName,
+    if (community && route.authorName.isNotBlank()) "Por ${route.authorName}" else null,
+    "${route.completedNodes} de ${route.totalNodes} paradas"
+   ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+  )
+  currentContainer().addView(pathMap(route), LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(6); bottomMargin = dp(2) })
+  val label = when {
+   route.isCompleted -> "Repasar el roadmap"
+   route.completedNodes > 0 -> "Continuar"
+   else -> "Empezar"
+  }
+  button(label, kind = if (route.isCompleted) RupiUi.Kind.QUIET else RupiUi.Kind.LEAF, iconRes = if (route.isCompleted) null else R.drawable.ic_play) { onOpen(route) }
+ }
+}
+
+/** Mini mapa del camino: un punto por parada (lleno si ya la hiciste, dorado la que sigue) unidos por una línea. */
+private fun ScreenScaffold.pathMap(route: LearningRouteSummary): View {
+ val context = currentContainer().context
+ val total = route.totalNodes.coerceIn(0, 12)
+ val shownDone = if (route.totalNodes <= 12) route.completedNodes else (route.completedNodes * 12f / route.totalNodes).toInt()
+ val row = LinearLayout(context).apply {
+  orientation = LinearLayout.HORIZONTAL
+  gravity = Gravity.CENTER_VERTICAL
+  importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+ }
+ for (i in 0 until total) {
+  val state = when { i < shownDone -> 0; i == shownDone && !route.isCompleted -> 1; else -> 2 }
+  row.addView(View(context).apply {
+   background = GradientDrawable().apply {
+    shape = GradientDrawable.OVAL
+    when (state) {
+     0 -> { setColor(RupiUi.LEAF); setStroke(dp(2), RupiUi.FOREST) }
+     1 -> { setColor(RupiUi.SUN); setStroke(dp(2), RupiUi.ORANGE) }
+     else -> { setColor(RupiUi.PAPER_DEEP); setStroke(dp(2), RupiUi.LINE) }
+    }
+   }
+  }, LinearLayout.LayoutParams(dp(18), dp(18)))
+  if (i < total - 1) row.addView(View(context).apply {
+   setBackgroundColor(if (i < shownDone) RupiUi.LEAF else RupiUi.LINE)
+  }, LinearLayout.LayoutParams(0, dp(3), 1f))
+ }
+ return row
+}

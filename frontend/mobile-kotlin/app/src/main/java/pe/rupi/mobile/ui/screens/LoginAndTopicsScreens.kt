@@ -268,6 +268,7 @@ fun mountTopicsScreen(
 	onOpenNotifications: () -> Unit,
 	onOpenSavedSummaries: () -> Unit,
 	onOpenCompleted: () -> Unit,
+	onOpenRoadmaps: (community: Boolean) -> Unit = {},
 	onEventCardReady: (android.view.View) -> Unit = {},
 	onLogout: () -> Unit,
 	onProfileReady: (LinearLayout) -> Unit = {},
@@ -417,12 +418,14 @@ fun mountTopicsScreen(
 					button.setTextColor(kind.text)
 				}
 			}
+			var refreshCompass: () -> Unit = {}
 			filters.forEachIndexed { index, button ->
 				button.setOnClickListener {
 					if (selectedRouteFilter == index) return@setOnClickListener
 					selectedRouteFilter = index
 					routesContainer.tag = null
 					updateFilterChips()
+					refreshCompass()
 					val state = lastTopicsStateCache
 					val openRoute = lastOnOpenRouteCache
 					if (state != null && openRoute != null) {
@@ -430,8 +433,34 @@ fun mountTopicsScreen(
 					}
 				}
 			}
-			updateFilterChips()
 			addView(filterLayout, LinearLayout.LayoutParams(-1, -2))
+
+			// Brújula: abre la lista de roadmaps de la sección elegida (Escuela o Comunidad).
+			val compass = Button(context).apply {
+				isAllCaps = false
+				gravity = Gravity.START or Gravity.CENTER_VERTICAL
+				minHeight = dp(56)
+				stateListAnimator = null
+				typeface = RupiUi.fontExtraBold(context)
+				textSize = 15f
+				setPadding(dp(16), dp(8), dp(14), dp(12))
+				compoundDrawablePadding = dp(12)
+				setOnClickListener { onOpenRoadmaps(selectedRouteFilter == 1) }
+			}
+			fun updateCompass() {
+				val kind = RupiUi.Kind.SKY
+				compass.text = if (selectedRouteFilter == 1) "Roadmaps de la comunidad" else "Roadmaps de la escuela"
+				compass.contentDescription = "Abrir el mapa con los " + compass.text.toString().lowercase()
+				compass.background = RupiUi.tactile(context, kind, radiusDp = 16)
+				compass.setTextColor(RupiUi.tactileText(kind))
+				val start = context.getDrawable(R.drawable.ic_compass)?.mutate()?.apply { setTint(kind.text) }
+				val end = context.getDrawable(R.drawable.ic_chevron_right)?.mutate()?.apply { setTint(kind.text) }
+				compass.setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, end, null)
+			}
+			addView(compass, LinearLayout.LayoutParams(-1, dp(60)).apply { bottomMargin = dp(10) })
+			refreshCompass = ::updateCompass
+			updateCompass()
+			updateFilterChips()
 
 			// Contenedor dinámico de rutas escolares
 			routesContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -584,9 +613,9 @@ fun renderTopicsRoutesList(
 
 	scaffold.into(routesContainer) {
 		val displayedRoutes = if (selectedRouteFilter == 0) {
-			state.routes.filter { !it.title.contains("Comunidad", ignoreCase = true) }
+			state.routes.filter { !it.isCommunity }
 		} else {
-			state.routes.filter { it.title.contains("Comunidad", ignoreCase = true) }
+			state.routes.filter { it.isCommunity }
 		}
 
 		if (displayedRoutes.isEmpty()) {

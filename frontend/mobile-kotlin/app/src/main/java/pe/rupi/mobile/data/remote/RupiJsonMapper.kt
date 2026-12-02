@@ -41,7 +41,9 @@ object RupiJsonMapper {
     gradeName = item.optJSONObject("grade")?.optString("name").orEmpty(),
     areaName = item.optJSONObject("area")?.optString("name").orEmpty(),
     completedNodes = item.optInt("completedNodes"),
-    totalNodes = item.optInt("totalNodes")
+    totalNodes = item.optInt("totalNodes"),
+    category = item.optString("category").ifBlank { "OFICIAL" },
+    authorName = optNonNullString(item, "authorName").orEmpty()
    )
   }
  }

@@ -45,6 +45,7 @@ import pe.rupi.mobile.ui.screens.renderRouteDetailBody
 import pe.rupi.mobile.ui.screens.renderSavedSummariesBody
 import pe.rupi.mobile.ui.screens.renderWardrobeBody
 import pe.rupi.mobile.ui.screens.renderCompletedBody
+import pe.rupi.mobile.ui.screens.renderRoadmapsBody
 import pe.rupi.mobile.ui.screens.IncaEventCard
 import pe.rupi.mobile.ui.screens.IncaEventStatus
 import pe.rupi.mobile.ui.screens.renderSavedSummaryDetailBody
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
  private var topicsTab: Int = 0
  private var wardrobeTab: Int = 0
  private var incaEventCard: android.view.View? = null
+ private var roadmapsCommunity: Boolean = false
  private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileBadgesHost: android.widget.LinearLayout? = null
  private var questsHost: android.widget.LinearLayout? = null
@@ -322,7 +324,13 @@ class MainActivity : ComponentActivity() {
     }
 
     launch {
-     topicsVm.uiState.collect { if (navigationVm.current is NavDestination.Completed) showCompleted() }
+     topicsVm.uiState.collect {
+      when (navigationVm.current) {
+       is NavDestination.Completed -> showCompleted()
+       is NavDestination.Roadmaps -> showRoadmaps()
+       else -> Unit
+      }
+     }
     }
 
     launch {
@@ -651,6 +659,7 @@ class MainActivity : ComponentActivity() {
       navigationVm.navigateTo(NavDestination.SavedSummaries)
      },
      onOpenCompleted = { openCompleted() },
+     onOpenRoadmaps = { community -> openRoadmaps(community) },
      onEventCardReady = { incaEventCard = it },
      onLogout = {
       authVm.logout(
@@ -755,6 +764,11 @@ class MainActivity : ComponentActivity() {
      onCompleteChallenge = { challengeId -> gamificationVm.completeChallenge(challengeId) }
     )
     scaffold.updateNotice(state.notice)
+   }
+
+   NavDestination.Roadmaps -> {
+    scaffold.mountPage("Roadmaps")
+    showRoadmaps()
    }
 
    NavDestination.Completed -> {
@@ -983,6 +997,24 @@ class MainActivity : ComponentActivity() {
     navigationVm.navigateTo(NavDestination.Notifications)
    },
    onRetry = { notificationsVm.load(force = true) }
+  )
+ }
+
+ private fun openRoadmaps(community: Boolean) {
+  roadmapsCommunity = community
+  topicsVm.loadRoutes()
+  navigationVm.navigateTo(NavDestination.Roadmaps)
+ }
+
+ private fun showRoadmaps() {
+  val state = topicsVm.uiState.value
+  renderRoadmapsBody(
+   scaffold = scaffold,
+   routes = if (state.routesLoaded) state.routes else null,
+   community = roadmapsCommunity,
+   onBack = { navigationVm.navigateUp() },
+   onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
+   onOpenRoute = { route -> navigationVm.navigateTo(NavDestination.RouteDetail(route)) }
   )
  }
 
