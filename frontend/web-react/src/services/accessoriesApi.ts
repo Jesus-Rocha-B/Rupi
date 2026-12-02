@@ -1,3 +1,5 @@
+import { fetchWithRetry } from './http'
+
 export interface AccessoryItem {
   id: string
   codigo: string
@@ -31,14 +33,15 @@ function buildOptions(options: RequestInit = {}, signal?: AbortSignal): RequestI
   }
 }
 
+// Solo las escrituras (desbloquear, equipar) avisan con 'rupi:accessories-changed'. Antes las lecturas también lo
+// hacían: useEquippedAccessories vuelve a leer al recibir el aviso, esa lectura volvía a avisar y así sin fin.
+// La ráfaga de peticiones agotaba al navegador y el armario mostraba «Failed to fetch».
 export async function fetchWardrobe(signal?: AbortSignal): Promise<StudentWardrobe> {
-  const res = await fetch('/api/v1/student/accessories', buildOptions({}, signal))
+  const res = await fetchWithRetry('/api/v1/student/accessories', buildOptions({}, signal))
   if (!res.ok) {
     throw new Error('No se pudo cargar el armario de accesorios de Rupi.')
   }
-  const updated = await res.json()
-  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
-  return updated
+  return res.json()
 }
 
 export async function unlockAccessory(codigo: string): Promise<AccessoryItem> {
@@ -71,11 +74,9 @@ export async function equipAccessory(codigo: string, equip = true): Promise<Acce
 }
 
 export async function fetchEquippedAccessories(signal?: AbortSignal): Promise<Record<string, string>> {
-  const res = await fetch('/api/v1/student/accessories/equipped', buildOptions({}, signal))
+  const res = await fetchWithRetry('/api/v1/student/accessories/equipped', buildOptions({}, signal))
   if (!res.ok) {
     return {}
   }
-  const updated = await res.json()
-  window.dispatchEvent(new CustomEvent('rupi:accessories-changed'))
-  return updated
+  return res.json()
 }

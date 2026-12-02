@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import { friendlyErrorMessage } from '../services/http'
 import {
   X,
   Sparkles,
@@ -26,6 +27,21 @@ interface Props {
 
 type FilterCategory = 'TODOS' | 'SOMBRERO' | 'VESTIMENTA' | 'FONDO'
 
+const WARDROBE_ERROR = 'No pudimos cargar el armario de Rupi. Revisa tu conexión e inténtalo de nuevo.'
+
+/** Lo que Rupi tiene equipado y guardado, según las tarjetas del armario. */
+function equippedFromItems(items: AccessoryItem[]): EquippedAccessories {
+  const saved: EquippedAccessories = {}
+  items.forEach((item) => {
+    if (item.equipado) {
+      if (item.tipo === 'SOMBRERO') saved.sombrero = item.codigo
+      if (item.tipo === 'VESTIMENTA') saved.vestimenta = item.codigo
+      if (item.tipo === 'FONDO') saved.fondo = item.codigo
+    }
+  })
+  return saved
+}
+
 export const RupiCustomizerModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -42,15 +58,23 @@ export const RupiCustomizerModal: React.FC<Props> = ({
   // Vista previa interactiva de accesorios
   const [previewAccessories, setPreviewAccessories] = useState<EquippedAccessories>({})
 
+  // Volver a pedir el armario sin recargar la página (botón Reintentar).
+  const [reloadKey, setReloadKey] = useState(0)
+  // La función del padre se guarda en una ref: el Perfil la pasa nueva en cada render y, como dependencia del
+  // efecto, cada aviso al padre volvía a pedir el armario y a avisar otra vez (otra cadena de peticiones sin fin).
+  const onEquippedChangeRef = useRef(onEquippedChange)
+  useEffect(() => {
+    onEquippedChangeRef.current = onEquippedChange
+  }, [onEquippedChange])
+
   const refreshWardrobe = async () => {
     try {
       const data = await fetchWardrobe()
       setTotalXp(data.totalXp)
       setItems(data.items)
+      setError(null)
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message)
-      }
+      setError(friendlyErrorMessage(err, WARDROBE_ERROR))
     }
   }
 
@@ -61,29 +85,30 @@ export const RupiCustomizerModal: React.FC<Props> = ({
       .then((data) => {
         setTotalXp(data.totalXp)
         setItems(data.items)
+        // Un fallo anterior ya no aplica: antes el aviso quedaba encima del armario ya cargado.
+        setError(null)
 
         // Inicializar accesorios equipados guardados
-        const initialEquipped: EquippedAccessories = {}
-        data.items.forEach((item) => {
-          if (item.equipado) {
-            if (item.tipo === 'SOMBRERO') initialEquipped.sombrero = item.codigo
-            if (item.tipo === 'VESTIMENTA') initialEquipped.vestimenta = item.codigo
-            if (item.tipo === 'FONDO') initialEquipped.fondo = item.codigo
-          }
-        })
+        const initialEquipped = equippedFromItems(data.items)
         setPreviewAccessories(initialEquipped)
-        onEquippedChange?.(initialEquipped)
+        onEquippedChangeRef.current?.(initialEquipped)
       })
       .catch((err: unknown) => {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          setError(err.message || 'Error al cargar los accesorios.')
-        }
+        // Cerrar el modal cancela la carga: no es un error que mostrar.
+        if (controller.signal.aborted) return
+        setError(friendlyErrorMessage(err, WARDROBE_ERROR))
       })
       .finally(() => {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [isOpen, onEquippedChange])
+  }, [isOpen, reloadKey])
+
+  const retryWardrobe = () => {
+    setError(null)
+    setLoading(true)
+    setReloadKey((key) => key + 1)
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -104,7 +129,7 @@ export const RupiCustomizerModal: React.FC<Props> = ({
       setSuccessMsg(`¡Desbloqueaste "${item.nombre}" con éxito!`)
       await refreshWardrobe()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al desbloquear accesorio.')
+      setError(friendlyErrorMessage(err, 'No se pudo desbloquear el accesorio.'))
     } finally {
       setActionBusy(null)
     }
@@ -124,13 +149,13 @@ export const RupiCustomizerModal: React.FC<Props> = ({
         if (item.tipo === 'SOMBRERO') next.sombrero = shouldEquip ? item.codigo : null
         if (item.tipo === 'VESTIMENTA') next.vestimenta = shouldEquip ? item.codigo : null
         if (item.tipo === 'FONDO') next.fondo = shouldEquip ? item.codigo : null
-        onEquippedChange?.(next)
+        onEquippedChangeRef.current?.(next)
         return next
       })
 
       await refreshWardrobe()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al equipar accesorio.')
+      setError(friendlyErrorMessage(err, 'No se pudo equipar el accesorio.'))
     } finally {
       setActionBusy(null)
     }
@@ -154,15 +179,7 @@ export const RupiCustomizerModal: React.FC<Props> = ({
 
   const handleResetPreview = () => {
     // Restaurar a lo que realmente está equipado en BD
-    const saved: EquippedAccessories = {}
-    items.forEach((item) => {
-      if (item.equipado) {
-        if (item.tipo === 'SOMBRERO') saved.sombrero = item.codigo
-        if (item.tipo === 'VESTIMENTA') saved.vestimenta = item.codigo
-        if (item.tipo === 'FONDO') saved.fondo = item.codigo
-      }
-    })
-    setPreviewAccessories(saved)
+    setPreviewAccessories(equippedFromItems(items))
   }
 
   const filteredItems = items.filter((item) => {
@@ -216,8 +233,12 @@ export const RupiCustomizerModal: React.FC<Props> = ({
 
         {/* Mensajes de estado */}
         {error && (
-          <div className="customizer-banner error" role="alert">
+          <div className="customizer-banner error connection-error" role="alert">
             <span>{error}</span>
+            <button type="button" className="status-action-btn" onClick={retryWardrobe} disabled={loading}>
+              <RotateCcw size={16} aria-hidden="true" />
+              <span>Reintentar</span>
+            </button>
           </div>
         )}
         {successMsg && (
