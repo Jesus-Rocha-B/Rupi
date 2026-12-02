@@ -96,9 +96,27 @@ public class LearningRouteRepository {
                 ));
     }
 
+    public Optional<UUID> findVersionRouteIdBySlug(String slug) {
+        String sql = """
+                SELECT vr.id AS version_route_id
+                FROM aprendizaje_version_ruta vr
+                JOIN aprendizaje_ruta r ON r.id = vr.ruta_id
+                WHERE r.slug = :slug
+                  AND vr.estado = 'PUBLICADO'
+                  AND r.archivado_en IS NULL
+                ORDER BY vr.numero_version DESC
+                LIMIT 1
+                """;
+        return jdbc.query(sql, new MapSqlParameterSource("slug", slug), rs -> {
+            if (!rs.next()) return Optional.empty();
+            return Optional.of(uuid(rs, "version_route_id"));
+        });
+    }
+
     public Optional<RouteHeader> findRouteForStudent(UUID studentId, UUID versionRouteId) {
         String sql = """
                 SELECT vr.id AS version_route_id, r.id AS route_id, r.codigo AS route_code, r.titulo AS route_title,
+                       r.slug AS route_slug,
                        g.numero_grado, g.nombre AS grade_name,
                        a.codigo AS area_code, a.nombre AS area_name,
                        i.id AS enrollment_id, i.estado AS enrollment_state,
@@ -125,7 +143,8 @@ public class LearningRouteRepository {
                     new Grade(rs.getInt("numero_grado"), rs.getString("grade_name")),
                     new Area(rs.getString("area_code"), rs.getString("area_name")),
                     new Enrollment(uuid(rs, "enrollment_id"), rs.getString("enrollment_state"),
-                            nullableUuid(rs, "last_node_id"))
+                            nullableUuid(rs, "last_node_id")),
+                    rs.getString("route_slug")
             ));
         });
     }
@@ -717,7 +736,8 @@ public class LearningRouteRepository {
             String title,
             Grade grade,
             Area area,
-            Enrollment enrollment
+            Enrollment enrollment,
+            String slug
     ) {
         public RouteHeader(
                 UUID versionRouteId,
@@ -727,7 +747,19 @@ public class LearningRouteRepository {
                 Area area,
                 Enrollment enrollment
         ) {
-            this(versionRouteId, routeId, null, title, grade, area, enrollment);
+            this(versionRouteId, routeId, null, title, grade, area, enrollment, null);
+        }
+
+        public RouteHeader(
+                UUID versionRouteId,
+                UUID routeId,
+                String code,
+                String title,
+                Grade grade,
+                Area area,
+                Enrollment enrollment
+        ) {
+            this(versionRouteId, routeId, code, title, grade, area, enrollment, null);
         }
 
         public RouteDetailResponse toResponse(Progress progress, List<RouteNode> nodes) {
@@ -735,7 +767,7 @@ public class LearningRouteRepository {
         }
 
         public RouteDetailResponse toResponse(Progress progress, List<RouteNode> nodes, CulturalContext culturalContext, Curriculum curriculum) {
-            return new RouteDetailResponse(versionRouteId, code, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum);
+            return new RouteDetailResponse(versionRouteId, code, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum, slug);
         }
     }
 }

@@ -131,6 +131,10 @@ import { resolveEducationalVideo } from '../../utils/educationalVideos'
 
 import { CurriculumUpdateNotice } from './CurriculumUpdateNotice'
 
+import { NotFoundPanel } from '../../components/NotFoundPanel'
+
+import { teacherEditRef } from '../../routing/appPaths'
+
 import './TeacherAuthoring.css'
 
 
@@ -148,6 +152,12 @@ interface Props {
   /** Abre los reportes de una versión de ruta; el grado permite elegir el aula que corresponde. */
 
   onOpenReports: (versionRouteId?: string, gradeNum?: number) => void
+
+  /** Roadmap que se edita según la URL (/<slug>/edit): su slug o routeId; '' es el panel (/panel-docente). */
+  editRef?: string
+
+  /** Abrir o cerrar la edición cambia la URL: se avisa con el slug (o routeId) del roadmap, o '' al volver al panel. */
+  onEditRefChange?: (ref: string) => void
 
 }
 
@@ -244,7 +254,7 @@ function toDatetimeLocal(iso: string | null | undefined): string {
 
 
 
-export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwitchToStudentView, onOpenReports }: Props) {
+export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwitchToStudentView, onOpenReports, editRef = '', onEditRefChange }: Props) {
 
   const [routes, setRoutes] = useState<TeacherRouteSummary[]>([])
 
@@ -458,6 +468,8 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
         setSelectedNode(null)
 
+        onEditRefChange?.('')
+
       }
 
       await loadRoutes()
@@ -486,7 +498,7 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
 
 
-  async function loadRoutes() {
+  async function loadRoutes(): Promise<TeacherRouteSummary[]> {
 
     setLoading(true)
 
@@ -496,9 +508,13 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
       setRoutes(data)
 
+      return data
+
     } catch {
 
       setBanner({ type: 'error', message: 'No se pudieron cargar los roadmaps del docente.' })
+
+      return []
 
     } finally {
 
@@ -507,6 +523,45 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
     }
 
   }
+
+  // «Editar»: abre el roadmap y la URL pasa a /<slug>/edit.
+  function openRouteForEdit(route: { routeId: string; slug?: string | null }) {
+    onEditRefChange?.(teacherEditRef(route))
+    void handleOpenRouteDetail(route.routeId)
+  }
+
+  // Volver a la lista: la URL vuelve a /panel-docente.
+  function closeRouteEditor() {
+    setActiveRouteDetail(null)
+    setSelectedRouteId(null)
+    onEditRefChange?.('')
+  }
+
+  // La URL manda (F5, atrás/adelante): /<ref>/edit abre ese roadmap cuando la lista ya cargó; sin ref, se vuelve
+  // a la lista. El ref puede ser el slug, el routeId o el versionRouteId del roadmap.
+  const matchesEditRef = (route: TeacherRouteSummary) =>
+    route.slug === editRef || route.routeId === editRef || route.versionRouteId === editRef
+  const routeForEditRef = editRef ? routes.find(matchesEditRef) : undefined
+  const missingEditRoute = Boolean(editRef) && !loading && !routeForEditRef
+  useEffect(() => {
+    if (loading) return
+    if (!editRef) {
+      if (selectedRouteId) {
+        setActiveRouteDetail(null)
+        setSelectedRouteId(null)
+      }
+      return
+    }
+    if (routeForEditRef && routeForEditRef.routeId !== selectedRouteId) {
+      void handleOpenRouteDetail(routeForEditRef.routeId)
+    }
+    // Si la URL trae el id (o un slug viejo) y el roadmap tiene slug, la URL pasa al slug legible.
+    if (routeForEditRef && teacherEditRef(routeForEditRef) !== editRef) {
+      onEditRefChange?.(teacherEditRef(routeForEditRef))
+    }
+    // Solo interesa cuando cambia la URL o llega la lista; handleOpenRouteDetail no cambia entre renders útiles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editRef, loading, routeForEditRef?.routeId])
 
 
 
@@ -1239,7 +1294,9 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
           : '¡Nuevo roadmap escolar creado! Ahora puedes agregar paradas y materiales didácticos.',
       })
 
-      await loadRoutes()
+      const updatedRoutes = await loadRoutes()
+      const created = updatedRoutes.find(route => route.routeId === res.routeId)
+      onEditRefChange?.(teacherEditRef(created ?? { routeId: res.routeId }))
       await handleOpenRouteDetail(res.routeId)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error creando el roadmap escolar.'
@@ -1662,7 +1719,21 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
       <main className="teacher-main-content">
 
-        {!activeRouteDetail ? (
+        {missingEditRoute ? (
+
+          /* /<ref>/edit que no corresponde a ningún roadmap de este docente */
+          <NotFoundPanel
+            id="teacher-route-not-found-title"
+            title="No encontramos este roadmap"
+            message="Revisa que el enlace esté bien escrito o que el roadmap siga en tu panel."
+            primary={{
+              label: 'Ir al panel docente',
+              icon: <ArrowLeft size={16} aria-hidden="true" />,
+              onClick: closeRouteEditor,
+            }}
+          />
+
+        ) : !activeRouteDetail ? (
 
           /* Vista: Lista de Roadmaps del Profesor */
 
@@ -1885,7 +1956,7 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
                           type="button"
                           className="open-editor-btn"
                           style={{ flex: 1, minWidth: 0, width: 'auto' }}
-                          onClick={() => handleOpenRouteDetail(r.routeId)}
+                          onClick={() => openRouteForEdit(r)}
                         >
                           <BookOpen size={16} aria-hidden="true" />
                           <span>Editar Roadmap y Paradas</span>
@@ -1931,7 +2002,7 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
 
                 className="back-to-list-btn"
 
-                onClick={() => { setActiveRouteDetail(null); setSelectedRouteId(null); }}
+                onClick={closeRouteEditor}
 
               >
 

@@ -44,7 +44,18 @@ public class LearningRouteService {
                 resume == null ? null : resume.id());
         var curriculum = RouteCurriculum.build(repository.findCurriculumData(versionRouteId), nodes);
         return new RouteDetailResponse(route.versionRouteId(), route.code(), route.title(), route.grade(), route.area(),
-                enrollment, progress, nodes, culturalContext, curriculum);
+                enrollment, progress, nodes, culturalContext, curriculum, route.slug());
+    }
+
+    /** Acepta el slug legible (rupi-matematica-2) o el UUID anterior de la versión de ruta. */
+    @Transactional(readOnly = true)
+    public UUID resolveVersionRouteId(String ref) {
+        try {
+            return UUID.fromString(ref);
+        } catch (IllegalArgumentException notUuid) {
+            return repository.findVersionRouteIdBySlug(ref)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        }
     }
 
     @Transactional

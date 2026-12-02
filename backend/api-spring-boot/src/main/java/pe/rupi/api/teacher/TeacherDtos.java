@@ -131,8 +131,28 @@ public class TeacherDtos {
             String state,
             int totalNodes,
             String createdAt,
-            String publishedAt
+            String publishedAt,
+            /** Slug legible para la URL de edición del panel docente (/<slug>/edit). */
+            String slug
     ) {
+        public TeacherRouteSummary(
+                String routeId,
+                String versionRouteId,
+                String code,
+                String title,
+                String description,
+                int gradeNumber,
+                String gradeName,
+                String areaCode,
+                String areaName,
+                String state,
+                int totalNodes,
+                String createdAt,
+                String publishedAt
+        ) {
+            this(routeId, versionRouteId, code, title, description, gradeNumber, gradeName, areaCode, areaName, state, totalNodes, createdAt, publishedAt, null);
+        }
+
         public TeacherRouteSummary(
                 String routeId,
                 String versionRouteId,

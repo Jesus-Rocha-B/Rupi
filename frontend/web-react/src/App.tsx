@@ -1,8 +1,9 @@
 import { ReviewLibrary } from './features/roadmap/ReviewLibrary'
 import { DailyChallengeCard } from './features/dashboard/DailyChallengeCard'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Calculator,
@@ -22,7 +23,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { Roadmap } from './features/roadmap/Roadmap'
-import { RoadmapSkeleton } from './features/roadmap/RoadmapSkeleton'
+import { RoadmapSkeleton, RouteHeadingSkeleton } from './features/roadmap/RoadmapSkeleton'
 import {
   ApiError,
   fetchRouteDetail,
@@ -62,8 +63,30 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
+import { buildAppPath, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
+import { NotFoundPanel } from './components/NotFoundPanel'
+import { createLatestGate, decideCaminoRef, isAbortError } from './routing/caminoRef'
+import { useDelayedVisibility } from './hooks/useDelayedVisibility'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
+
+// Ruta con la que se abrió la app (ver src/routing/appPaths.ts). Se lee una sola vez al cargar.
+const INITIAL_PATH = typeof window !== 'undefined' ? parseAppPath(window.location.pathname) : null
+// Compatibilidad: ?route=<id> de los enlaces viejos se trata igual que /mi-camino/<id>.
+const LEGACY_ROUTE_PARAM = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('route') ?? '' : ''
+const INITIAL_ROUTE_ID = INITIAL_PATH?.routeId || LEGACY_ROUTE_PARAM
+// Un enlace viejo ?route=<id> en la raíz debe abrir el mapa de esa ruta, no /inicio.
+const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.pathname === '/'
+// /login no es una pantalla del aula: con sesión se entra a /inicio; una lección se abre desde su mapa.
+function toAppView(view: AppPathView): AppView {
+  // Las vistas del docente (/panel-docente, /<slug>/edit) no son pantallas del aula; un estudiante cae en /inicio.
+  if (view === 'login' || view === 'panel-docente' || view === 'editar-roadmap') return 'inicio'
+  if (view === 'leccion') return 'camino'
+  return view
+}
+const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH ? toAppView(INITIAL_PATH.view) : 'camino'
+const LOGIN_PATH = buildAppPath('login')
+const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
 
 
 const guideMessages = [
@@ -103,6 +126,39 @@ function writeStorage(key: string, value: string | null) {
   }
 }
 
+// Ruta protegida que se quiso abrir sin sesión: se guarda fuera de la URL (nada de ?next) y solo para esta pestaña.
+const RETURN_PATH_KEY = 'rupi_return_path'
+
+function saveReturnPath(path: string) {
+  const safe = sanitizeReturnPath(path)
+  if (!safe) return
+  try {
+    sessionStorage.setItem(RETURN_PATH_KEY, safe)
+  } catch {
+    // Sin sessionStorage: tras entrar se va a /inicio.
+  }
+}
+
+function clearReturnPath() {
+  try {
+    sessionStorage.removeItem(RETURN_PATH_KEY)
+  } catch {
+    // Nada que limpiar si el almacenamiento no está disponible.
+  }
+}
+
+/** Lee y borra la ruta guardada; se vuelve a validar por si alguien la cambió a mano. */
+function takeReturnPath(): string | null {
+  let saved: string | null
+  try {
+    saved = sessionStorage.getItem(RETURN_PATH_KEY)
+  } catch {
+    saved = null
+  }
+  clearReturnPath()
+  return sanitizeReturnPath(saved)
+}
+
 function clearStoredNavigation() {
   ;[...NAVIGATION_KEYS, ...LEGACY_GRADE_KEYS].forEach(key => writeStorage(key, null))
 }
@@ -114,11 +170,29 @@ function parseGrade(value: string | number | null | undefined): number | null {
 
 function App() {
   const [student, setStudent] = useState<Student | null>(null)
+  // Alias que trae la URL del perfil (/perfil/<alias>); '' significa "mi perfil".
+  const [profileAlias, setProfileAlias] = useState(INITIAL_PATH?.view === 'perfil' ? INITIAL_PATH.alias ?? '' : '')
+  // Reto diario: fecha que trae la URL (tal cual) y fecha del reto que devolvió la API (D-M-YYYY).
+  const [retoUrlDate, setRetoUrlDate] = useState(INITIAL_PATH?.view === 'reto-diario' ? INITIAL_PATH.date ?? '' : '')
+  const [retoLoadedDate, setRetoLoadedDate] = useState('')
+  // Repaso: slug de la parada abierta (/repaso/<slug>); '' es la lista de temas.
+  const [repasoSlug, setRepasoSlug] = useState(INITIAL_PATH?.view === 'repaso' ? INITIAL_PATH.slug ?? '' : '')
+  // Panel docente: roadmap que se edita según la URL (/<slug>/edit); '' es /panel-docente.
+  const [teacherEdit, setTeacherEdit] = useState(INITIAL_PATH?.view === 'editar-roadmap' ? INITIAL_PATH.routeId : '')
+  // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
+  const retoPathDate = retoLoadedDate && (!retoUrlDate || normalizeChallengeDate(retoUrlDate) === retoLoadedDate)
+    ? retoLoadedDate
+    : retoUrlDate
+  // Alias de la cuenta con sesión: el nombre de usuario normalizado, nunca el nombre para mostrar.
+  const myAlias = slugifyAlias(student?.username)
+  const foreignProfile = Boolean(myAlias && profileAlias && slugifyAlias(profileAlias) !== myAlias)
   const [demoAvailable, setDemoAvailable] = useState(false)
   const [routes, setRoutes] = useState<RouteSummary[]>([])
   const [badges, setBadges] = useState<BadgeDto[]>([])
   const [ledgerXp, setLedgerXp] = useState<number | null>(null)
-  const [routeId, setRouteId] = useState('')
+  const [routeId, setRouteId] = useState(INITIAL_ROUTE_ID)
+  // Parada pedida por la URL que aún no se puede abrir porque su ruta no ha cargado.
+  const [pendingNode, setPendingNode] = useState<{ routeId: string; nodeId: string } | null>(INITIAL_PENDING_NODE)
   const [selectedRoute, setSelectedRoute] = useState<RouteDetail | null>(null)
   const [selectedNode, setSelectedNode] = useState<RouteNode | null>(null)
   const [activity, setActivity] = useState<ActivityContent | null>(null)
@@ -129,8 +203,10 @@ function App() {
   const [joinModalOpen, setJoinModalOpen] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [loading, setLoading] = useState(true)
+  // Turno de la carga de ruta vigente (ver la carga en el efecto de abajo).
+  const [loadGate] = useState(createLatestGate)
   const [slowLoading, setSlowLoading] = useState(false)
-  const [currentView, setCurrentView] = useState<AppView>('camino')
+  const [currentView, setCurrentView] = useState<AppView>(INITIAL_VIEW)
   const [dailyGoalRefreshKey, setDailyGoalRefreshKey] = useState(0)
   const [teacherViewMode, setTeacherViewMode] = useState<'authoring' | 'student_preview' | 'reports'>('authoring')
   const [reportsTarget, setReportsTarget] = useState<{ routeId?: string; grade?: number }>({})
@@ -273,14 +349,20 @@ function App() {
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
+    // Solo la carga más reciente aplica lo que recibe: una respuesta tardía de un roadmap anterior
+    // (o una cancelada) nunca pisa la ruta que se eligió después.
+    const token = loadGate.next()
+    const stale = () => signal.aborted || !loadGate.isCurrent(token)
     async function load() {
       try {
         const options = await fetchSessionOptions(signal)
-        if (signal.aborted) return
+        if (stale()) return
         setDemoAvailable(options.demoAvailable)
         const current = await fetchSession(signal)
+        if (stale()) return
         setStudent(current)
         const currentList = await fetchStudentRoutes(signal)
+        if (stale()) return
         const enrolledGrade = parseGrade(current.gradeNumber) ?? 2
         setStudentEnrolledGrade(enrolledGrade)
 
@@ -341,10 +423,10 @@ function App() {
         } catch (error) {
           // Ruta publicada del catálogo en la que aún no está inscrito: la inscripción es una acción explícita.
           const notEnrolled = error instanceof ApiError && error.status === 404 && !currentList.some(r => r.versionRouteId === id)
-          if (!notEnrolled) throw error
+          if (!notEnrolled || stale()) throw error
           detail = await enrollInRoute(id, signal)
         }
-        if (signal.aborted) return
+        if (stale()) return
         setSelectedRoute(detail)
         if (detail.grade?.number) {
           setSelectedGrade(detail.grade.number)
@@ -379,14 +461,15 @@ function App() {
         setErrorType(null)
         try {
           const earnedBadges = await fetchStudentBadges(signal)
-          if (!signal.aborted) setBadges(earnedBadges)
+          if (!stale()) setBadges(earnedBadges)
         } catch {
           // Si no hay insignias o falla la consulta, no interrumpe el aula
         }
       } catch (error) {
         // Una carga cancelada (cambio de ruta, grado o curso, o el doble montaje de StrictMode) no es un fallo:
         // marcarla como error de red mostraba el inicio de sesión a un alumno con sesión abierta.
-        if (signal.aborted) return
+        // Tampoco limpia la ruta ni cambia el error: eso lo decide la carga vigente.
+        if (stale() || isAbortError(error)) return
         const status = error instanceof ApiError ? error.status : 0
         setErrorType(status === 401 ? 'UNAUTHORIZED' : status === 404 ? 'NOT_FOUND' : 'NETWORK')
         if (status === 401) {
@@ -398,12 +481,13 @@ function App() {
         setSelectedRoute(null)
       } finally {
         // La carga que reemplazó a esta es la que decide cuándo termina.
-        if (!signal.aborted) setLoading(false)
+        if (!stale()) setLoading(false)
       }
     }
     void load()
     return () => controller.abort()
-  }, [routeId, reloadKey, selectedGrade, selectedCourse])
+    // loadGate es estable (se crea una sola vez con useState).
+  }, [routeId, reloadKey, selectedGrade, selectedCourse, loadGate])
 
   // Con conexión lenta se ofrece reintentar sin salir de la pantalla de carga: ocultarla antes de tiempo
   // mostraba el inicio de sesión a un alumno que ya tenía sesión abierta. Cada petición expira a los 15 s.
@@ -412,6 +496,30 @@ function App() {
     const timer = setTimeout(() => setSlowLoading(true), SLOW_LOADING_MS)
     return () => clearTimeout(timer)
   }, [loading, reloadKey])
+
+  // Cambio de ruta dentro del aula (pestañas de área, otra ruta, volver a mis rutas): el aula sigue en pantalla.
+  // El esqueleto aparece solo si la carga pasa de 150 ms (sin destellos en cargas rápidas) y, una vez visible,
+  // se queda al menos 250 ms. Mientras tanto el contenido anterior ya no se muestra: resetView lo limpia para no
+  // dejar datos de la ruta anterior bajo el título de la nueva.
+  const routeSkeletonVisible = useDelayedVisibility(loading)
+  const routeBusy = loading || routeSkeletonVisible
+
+  // Al terminar el cambio, si la persona había bajado, el inicio del contenido vuelve a quedar a la vista
+  // (suave, o inmediato con movimiento reducido). Después Roadmap centra la parada actual como siempre.
+  const wasRouteBusy = useRef(false)
+  useEffect(() => {
+    if (routeBusy) {
+      wasRouteBusy.current = true
+      return
+    }
+    if (!wasRouteBusy.current) return
+    wasRouteBusy.current = false
+    if (currentView !== 'camino') return
+    const main = document.getElementById('main-content')
+    if (!main || main.getBoundingClientRect().top >= 0) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    main.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [routeBusy, currentView])
 
   // HU-43: una sola sesión por cuenta. Si la misma cuenta se abre en el celular u otra computadora, esta pantalla
   // se entera al volver a ella o en el siguiente minuto, aunque no esté pidiendo datos en ese momento.
@@ -441,6 +549,172 @@ function App() {
     }
   }, [studentId])
 
+  // Abrir la parada de la URL (/mi-camino/:routeId/parada/:nodeId) cuando su ruta ya cargó.
+  useEffect(() => {
+    if (!pendingNode || !selectedRoute) return
+    if (selectedRoute.versionRouteId !== pendingNode.routeId && selectedRoute.slug !== pendingNode.routeId) return
+    const node = selectedRoute.nodes.find(n => n.id === pendingNode.nodeId)
+    setPendingNode(null)
+    if (node) {
+      void handleOpenNode(node)
+    } else {
+      setCurrentView('camino')
+    }
+    // Solo interesa cuando llega la ruta o cambia la parada pendiente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRoute, pendingNode])
+
+  // La URL refleja la pantalla. Un cambio de pantalla hecho por la persona agrega una entrada al historial
+  // (así funcionan atrás y adelante); un cambio automático, como cargar la ruta por defecto, solo reemplaza.
+  const lastSyncedKey = useRef(`${currentView}|`)
+  // Última ruta de Mi Camino que estuvo realmente cargada (slug o UUID).
+  const lastStableCaminoRef = useRef('')
+
+  // Sin sesión se muestra el inicio de sesión, pero solo cuando la verificación ya terminó (loading en false):
+  // mientras se comprueba el token la URL no se toca.
+  const showLogin = !loading && (!student || errorType === 'UNAUTHORIZED')
+  const showLoginRef = useRef(showLogin)
+  // Al cerrar sesión no se recuerda la pantalla anterior: el siguiente ingreso va a /inicio.
+  const skipReturnSave = useRef(false)
+
+  useEffect(() => {
+    showLoginRef.current = showLogin
+    if (!showLogin) return
+    const { pathname, search, hash } = window.location
+    if (skipReturnSave.current) {
+      skipReturnSave.current = false
+      clearReturnPath()
+    } else if (pathname !== LOGIN_PATH) {
+      saveReturnPath(`${pathname}${search}${hash}`)
+    }
+    if (pathname !== LOGIN_PATH || search || hash) {
+      window.history.replaceState(null, '', LOGIN_PATH)
+    }
+  }, [showLogin])
+
+  useEffect(() => {
+    if (showLogin) return
+    // Recargar /login: mientras se verifica la sesión la URL se queda en /login.
+    if (loading && window.location.pathname === LOGIN_PATH) return
+    // Hasta saber quién entró no se toca la URL: /panel-docente o /<slug>/edit no deben pasar a /inicio mientras
+    // se verifica la sesión, ni la URL de un estudiante a la de un docente.
+    if (!student) return
+
+    // Docente en su panel o en los reportes: /panel-docente, o /<slug>/edit mientras edita un roadmap.
+    // (En la vista previa de estudiante usa las URLs del aula, como cualquier alumno.)
+    if (student.role === 'DOCENTE' && teacherViewMode !== 'student_preview') {
+      const target = teacherViewMode === 'authoring' && teacherEdit
+        ? buildAppPath('editar-roadmap', teacherEdit)
+        : buildAppPath('panel-docente')
+      const next = `${target}${window.location.hash}`
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+      const key = `docente|${teacherViewMode === 'authoring' ? teacherEdit : 'reportes'}`
+      if (next !== current) {
+        // Abrir o cerrar un roadmap agrega una entrada (atrás vuelve al panel); llegar al panel desde /inicio u
+        // otra pantalla, o pasar del id al slug del mismo roadmap abierto, solo reemplaza.
+        const previous = lastSyncedKey.current
+        const openingOrClosing = previous.startsWith('docente|') && (previous === 'docente|') !== (key === 'docente|')
+        if (key !== previous && openingOrClosing) {
+          window.history.pushState(null, '', next)
+        } else {
+          window.history.replaceState(null, '', next)
+        }
+      }
+      lastSyncedKey.current = key
+      return
+    }
+
+    if (pendingNode) return
+    if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
+
+    // Mi Camino: la ruta mostrada usa su slug (el UUID también sigue funcionando). Mientras se cambia de área o
+    // falla la red, la URL conserva la última ruta estable en vez de pasar por /mi-camino (ver routing/caminoRef.ts).
+    const camino = decideCaminoRef({
+      routeId,
+      route: selectedRoute,
+      loading,
+      failed: errorType === 'NETWORK',
+      stableRef: lastStableCaminoRef.current,
+    })
+    if (camino.stable) lastStableCaminoRef.current = camino.ref
+    const routeRef = camino.ref
+
+    const target = currentView === 'leccion' && selectedNode && selectedRoute
+      ? buildAppPath('leccion', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
+      : currentView === 'perfil'
+        // Un alias ajeno se queda en la URL mientras se muestra el error; sin alias se usa el propio.
+        ? buildAppPath('perfil', profileAlias || myAlias)
+        : currentView === 'reto-diario'
+          ? buildAppPath('reto-diario', retoPathDate)
+          : currentView === 'repaso'
+            ? buildAppPath('repaso', repasoSlug)
+            : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
+
+    const params = new URLSearchParams(window.location.search)
+    params.delete('route')
+    params.delete('grade')
+    params.delete('area')
+    const search = params.toString()
+    const next = `${target}${search ? `?${search}` : ''}${window.location.hash}`
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
+
+    // Abrir o cerrar un repaso cuenta como cambio de pantalla: atrás vuelve a la lista de temas.
+    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : ''}`
+    if (next !== current) {
+      if (key !== lastSyncedKey.current) {
+        window.history.pushState(null, '', next)
+      } else {
+        window.history.replaceState(null, '', next)
+      }
+    }
+    lastSyncedKey.current = key
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, errorType, student, teacherViewMode, teacherEdit])
+
+  // Botón atrás o adelante: la URL manda sobre la pantalla.
+  useEffect(() => {
+    function handlePopState() {
+      // Sin sesión, atrás/adelante no abre pantallas del aula: la URL vuelve a /login.
+      if (showLoginRef.current) {
+        if (window.location.pathname !== LOGIN_PATH || window.location.search || window.location.hash) {
+          window.history.replaceState(null, '', LOGIN_PATH)
+        }
+        return
+      }
+      const parsed = parseAppPath(window.location.pathname)
+      if (!parsed) return
+      // Con sesión, /login lleva a /inicio sin dejar /login en el historial.
+      if (parsed.view === 'login') {
+        window.history.replaceState(null, '', buildAppPath('inicio'))
+        setPendingNode(null)
+        setSelectedNode(null)
+        setCurrentView('inicio')
+        return
+      }
+      if (parsed.view === 'leccion') {
+        setRouteId(parsed.routeId)
+        setCurrentView('camino')
+        setPendingNode({ routeId: parsed.routeId, nodeId: parsed.nodeId })
+        return
+      }
+      setPendingNode(null)
+      setSelectedNode(null)
+      if (parsed.view === 'camino') setRouteId(parsed.routeId)
+      if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
+      if (parsed.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
+      if (parsed.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+      // Atrás/adelante en el panel docente: abre o cierra el roadmap en edición (si es estudiante, no aplica).
+      if (parsed.view === 'panel-docente' || parsed.view === 'editar-roadmap') {
+        setTeacherEdit(parsed.view === 'editar-roadmap' ? parsed.routeId : '')
+        setTeacherViewMode('authoring')
+        setCurrentView('inicio')
+        return
+      }
+      setCurrentView(parsed.view)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
   // Roadmap disponible si la ruta seleccionada tiene paradas cargadas para interactuar
   const isRoadmapAvailable = Boolean(selectedRoute && selectedRoute.nodes && selectedRoute.nodes.length > 0)
 
@@ -459,6 +733,46 @@ function App() {
     resetView()
   }
 
+  // Tras iniciar sesión: vuelve a la ruta protegida que se quiso abrir (guardada en sessionStorage) o a /inicio.
+  function enterAfterLogin() {
+    const saved = takeReturnPath()
+    const target = saved ?? buildAppPath('inicio')
+    const parsed = parseAppPath(new URL(target, window.location.origin).pathname)
+    window.history.replaceState(null, '', target)
+    setPendingNode(null)
+    setRouteId('')
+    if (parsed?.view === 'leccion') {
+      setRouteId(parsed.routeId)
+      setCurrentView('camino')
+      setPendingNode({ routeId: parsed.routeId, nodeId: parsed.nodeId })
+      return
+    }
+    if (parsed?.view === 'camino') setRouteId(parsed.routeId)
+    if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
+    if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
+    if (parsed?.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+    setTeacherEdit(parsed?.view === 'editar-roadmap' ? parsed.routeId : '')
+    setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
+  }
+
+  // Repasar y jugar: abre la lista de temas (/repaso).
+  function openReviewLibrary() {
+    setRepasoSlug('')
+    setCurrentView('repaso')
+  }
+
+  // El reto de hoy: /reto-diario, que pasa a /reto-diario/<fecha> en cuanto llega el reto.
+  function openDailyChallenge() {
+    setRetoUrlDate('')
+    setCurrentView('reto-diario')
+  }
+
+  // Mi perfil: la URL pasa a /perfil/<mi alias> (o /perfil si la sesión no trae nombre de usuario).
+  function openMyProfile() {
+    setProfileAlias('')
+    setCurrentView('perfil')
+  }
+
   function handleSelectGradeAndCourse(gradeNumber: number | null, courseCode: string | null) {
     setSelectedGrade(gradeNumber)
     setSelectedCourse(courseCode)
@@ -467,21 +781,6 @@ function App() {
     resetView()
     writeStorage('rupi_selected_grade', gradeNumber != null ? String(gradeNumber) : null)
     writeStorage('rupi_selected_course', courseCode)
-
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href)
-      if (gradeNumber != null) {
-        url.searchParams.set('grade', String(gradeNumber))
-      } else {
-        url.searchParams.delete('grade')
-      }
-      if (courseCode != null) {
-        url.searchParams.set('area', courseCode)
-      } else {
-        url.searchParams.delete('area')
-      }
-      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-    }
   }
 
   function handleJoinedClass(result: JoinByCodeResult) {
@@ -505,6 +804,9 @@ function App() {
     setSessionNotice(null)
     try {
       await logout()
+      // Termina en /login y el próximo ingreso no vuelve a la pantalla de esta sesión.
+      skipReturnSave.current = true
+      clearReturnPath()
       // En tabletas compartidas, el siguiente alumno no debe heredar grado ni curso.
       clearStoredNavigation()
       setStudent(null)
@@ -535,8 +837,8 @@ function App() {
       resetView()
       setStudent(current)
       setTeacherViewMode('authoring')
-      setCurrentView('camino')
-      setRoutes([]); setRouteId(''); setSelectedGrade(null); setSelectedCourse(null)
+      setRoutes([]); setSelectedGrade(null); setSelectedCourse(null)
+      enterAfterLogin()
       setReloadKey(value => value + 1)
     } catch (error) {
       setLoading(false)
@@ -555,8 +857,8 @@ function App() {
       resetView()
       setStudent(current)
       setTeacherViewMode('authoring')
-      setCurrentView('camino')
-      setRoutes([]); setRouteId(''); setSelectedGrade(null); setSelectedCourse(null)
+      setRoutes([]); setSelectedGrade(null); setSelectedCourse(null)
+      enterAfterLogin()
       setReloadKey(value => value + 1)
     } catch {
       setErrorType('NETWORK')
@@ -566,8 +868,9 @@ function App() {
     }
   }
 
-  // Estado de carga inicial
-  if (loading) {
+  // Estado de carga inicial (todavía no hay sesión cargada). Con el aula ya abierta, un cambio de ruta
+  // se muestra dentro de Mi Camino y no reemplaza toda la pantalla.
+  if (loading && !student) {
     return (
       <div className="app-loading-screen" aria-busy="true">
         <p role="status">Cargando tu aula y tu progreso…</p>
@@ -616,6 +919,8 @@ function App() {
   if (student.role === 'DOCENTE' && teacherViewMode === 'authoring') {
     return (
       <TeacherAuthoringView
+        editRef={teacherEdit}
+        onEditRefChange={setTeacherEdit}
         onOpenReports={(versionRouteId, gradeNum) => {
           setReportsTarget({ routeId: versionRouteId, grade: gradeNum })
           setTeacherViewMode('reports')
@@ -726,7 +1031,7 @@ function App() {
             <button
               type="button"
               className={`profile-student-card ${currentView === 'perfil' ? 'active-profile' : ''}`}
-              onClick={() => setCurrentView('perfil')}
+              onClick={openMyProfile}
               aria-label={`Ver perfil y panel de ${student.name}`}
               title={`Ver perfil y panel de ${student.name}`}
             >
@@ -780,7 +1085,9 @@ function App() {
         )}
 
         {/* Pantalla 1: Explorar Roadmaps (Oficial CNEB 1.°-6.° vs Comunidad/Profesores) */}
+        {/* Cada pantalla entra con el mismo movimiento que el cambio de ruta y reserva alto (view-stage). */}
         {currentView === 'explorar' && (
+          <div className="view-stage route-enter">
           <ExploreRoadmapsView
             currentGrade={studentEnrolledGrade}
             currentCourse={selectedCourse}
@@ -806,10 +1113,31 @@ function App() {
             }}
             onOpenJoinModal={() => setJoinModalOpen(true)}
           />
+          </div>
+        )}
+
+        {/* Perfil de otra cuenta o inexistente: no se muestran los datos del usuario con sesión. */}
+        {currentView === 'perfil' && foreignProfile && (
+          <NotFoundPanel
+            id="profile-not-found-title"
+            title="No encontramos este perfil"
+            message="Ese enlace no corresponde a tu cuenta o el perfil no existe."
+            primary={{
+              label: 'Ir a mi perfil',
+              icon: <ArrowLeft size={16} aria-hidden="true" />,
+              onClick: openMyProfile,
+            }}
+            secondary={{
+              label: 'Ir a Mi Camino',
+              icon: <House size={16} aria-hidden="true" />,
+              onClick: () => setCurrentView('camino'),
+            }}
+          />
         )}
 
         {/* Pantalla 2: Mi Perfil y Panel Escolar Integrado */}
-        {(currentView === 'perfil' || currentView === 'inicio') && (
+        {((currentView === 'perfil' && !foreignProfile) || currentView === 'inicio') && (
+          <div className="view-stage route-enter">
           <StudentProfileView
             student={student}
             enrolledGrade={studentEnrolledGrade}
@@ -826,24 +1154,45 @@ function App() {
             onOpenLeaderboard={() => setShowLeaderboard(true)}
             onLogout={() => void handleLogout()}
           />
+          </div>
         )}
 
-        {currentView === 'repaso' && <ReviewLibrary key={student.id} student={student} />}
+        {currentView === 'repaso' && (
+          <div className="view-stage route-enter">
+          <ReviewLibrary
+            key={student.id}
+            student={student}
+            topicSlug={repasoSlug}
+            onTopicChange={setRepasoSlug}
+            onGoCamino={() => setCurrentView('camino')}
+            onGoExplore={() => setCurrentView('explorar')}
+          />
+          </div>
+        )}
         {currentView === 'reto-diario' && (
+          <div className="view-stage route-enter">
           <DailyChallengeCard
             refreshTrigger={dailyGoalRefreshKey}
             onBack={() => setCurrentView('camino')}
+            requestedDate={retoUrlDate}
+            onLoadedDate={setRetoLoadedDate}
+            onGoToday={() => setRetoUrlDate('')}
             onCompleted={() => {
               setDailyGoalRefreshKey(n => n + 1)
               setReloadKey(value => value + 1)
             }}
           />
+          </div>
         )}
 
         {/* Pantalla 3: Mi Camino (Mapa interactivo despejado y enfocado en la lección actual) */}
         {currentView === 'camino' && (
           <>
-            <section className="course-heading" aria-labelledby="course-title">
+            {/* Mientras llega la ruta nueva, un encabezado esqueleto reserva el mismo alto. */}
+            {routeBusy && <RouteHeadingSkeleton visible={routeSkeletonVisible} />}
+            {/* Ruta inexistente: sin encabezado ni barra de materias, para no aparentar una ruta cargada. */}
+            {errorType !== 'NOT_FOUND' && !routeBusy && (
+            <section className="course-heading route-enter" aria-labelledby="course-title">
               <div className="course-heading-layout">
                 <div className="course-heading-main">
                   <div className="course-grade-strip">
@@ -865,91 +1214,70 @@ function App() {
                         </span>
                       </div>
                     )}
-                    {selectedRoute && selectedRoute.grade.number !== studentEnrolledGrade && (
-                      <span className="exploring-grade-pill" title="Explorando contenido de otro grado escolar">
-                        <Compass size={13} aria-hidden="true" />
-                        <span>Explorando</span>
-                      </span>
-                    )}
                   </div>
                   <h1 id="course-title">
                     {selectedRoute ? selectedRoute.title : 'Mi ruta de aprendizaje'}
                   </h1>
                 </div>
 
-                <div className="course-heading-meta">
-
-                  {(() => {
-                    const isCommunity = Boolean(
-                      selectedRoute && (
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
-                        (selectedRoute as { category?: string }).category === 'COMUNIDAD' ||
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('PROFESOR') ||
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('CARLOS') ||
-                        !['COM', 'MAT', 'CYT'].includes(selectedRoute.area?.code || '')
-                      )
+                {(() => {
+                  const selectedSummary = selectedRoute
+                    ? routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)
+                    : undefined
+                  const isCommunity = Boolean(
+                    selectedRoute && (
+                      selectedSummary?.category === 'COMUNIDAD' ||
+                      (selectedRoute as { category?: string }).category === 'COMUNIDAD'
                     )
-
-                    return (
-                      <>
-                        {isCommunity && student.role === 'ESTUDIANTE' && (
-                          <>
-                            <button
-                              type="button"
-                              className="course-switch-tab review-nav"
-                              onClick={() => setCurrentView('reto-diario')}
-                            >
-                              <Puzzle size={18} aria-hidden="true" />
-                              <span>Reto diario</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="course-switch-tab review-nav"
-                              onClick={() => setCurrentView('repaso')}
-                            >
-                              <Gamepad2 size={18} aria-hidden="true" />
-                              <span>Repasar y jugar</span>
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="change-grade-btn"
-                          onClick={() => {
-                            if (isCommunity) {
-                              setCurrentView('explorar')
-                            } else {
-                              setSelectedGrade(null)
-                              setSelectedCourse(null)
-                              setRouteId('')
-                              clearStoredNavigation()
-                              resetView()
-                            }
-                          }}
-                          title={isCommunity ? 'Explorar otros roadmaps de la comunidad o docentes' : 'Cambiar de grado o sección escolar'}
-                          aria-label={isCommunity ? 'Cambiar de roadmap' : 'Cambiar de grado o sección escolar'}
-                        >
-                          <Compass size={16} aria-hidden="true" />
-                          <span>{isCommunity ? 'Cambiar roadmap' : 'Cambiar grado'}</span>
-                        </button>
-                      </>
-                    )
-                  })()}
-                </div>
+                  )
+                  if (!isCommunity) return null
+                  return (
+                    <div className="course-heading-meta">
+                      {student.role === 'ESTUDIANTE' && (
+                        <>
+                          <button
+                            type="button"
+                            className="course-switch-tab review-nav"
+                            onClick={openDailyChallenge}
+                          >
+                            <Puzzle size={18} aria-hidden="true" />
+                            <span>Reto diario</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="course-switch-tab review-nav"
+                            onClick={openReviewLibrary}
+                          >
+                            <Gamepad2 size={18} aria-hidden="true" />
+                            <span>Repasar y jugar</span>
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="change-grade-btn"
+                        onClick={() => setCurrentView('explorar')}
+                        title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
+                        aria-label="Cambiar roadmap"
+                      >
+                        <Compass size={16} aria-hidden="true" />
+                        <span>Cambiar roadmap</span>
+                      </button>
+                    </div>
+                  )
+                })()}
               </div>
             </section>
+            )}
 
-            {/* Barra interactiva de cambio ágil de materia escolar solo para rutas oficiales */}
-            {!(
+            {/* Barra interactiva única para rutas oficiales RUPI: materias + Reto diario + Repasar y jugar + Cambiar roadmap en la misma línea */}
+            {errorType !== 'NOT_FOUND' && !(
               selectedRoute && (
                 routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
-                (selectedRoute as { category?: string }).category === 'COMUNIDAD' ||
-                routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('PROFESOR') ||
-                routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('CARLOS') ||
-                !['COM', 'MAT', 'CYT'].includes(selectedRoute.area?.code || '')
+                (selectedRoute as { category?: string }).category === 'COMUNIDAD'
               )
             ) && (
-              <nav className="course-switch-bar" aria-label="Cambiar de materia">
+              <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
                 <button
                   type="button"
                   className={`course-switch-tab ${selectedCourse === 'COMUNICACION' ? 'active comunicacion' : ''}`}
@@ -982,11 +1310,65 @@ function App() {
                   <FlaskConical size={18} aria-hidden="true" />
                   <span>Ciencia y Tecnología</span>
                 </button>
-                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('reto-diario')}><Puzzle size={18} aria-hidden="true" /><span>Reto diario</span></button>}
-                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('repaso')}><Gamepad2 size={18} aria-hidden="true" /><span>Repasar y jugar</span></button>}
+
+                {/* Mismos botones que el encabezado de las rutas de comunidad (course-switch-tab review-nav + change-grade-btn). */}
+                <div className="course-heading-meta route-switch-actions">
+                  {student.role === 'ESTUDIANTE' && (
+                    <>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={openDailyChallenge}
+                      >
+                        <Puzzle size={18} aria-hidden="true" />
+                        <span>Reto diario</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={openReviewLibrary}
+                      >
+                        <Gamepad2 size={18} aria-hidden="true" />
+                        <span>Repasar y jugar</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="change-grade-btn"
+                    onClick={() => setCurrentView('explorar')}
+                    title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
+                    aria-label="Cambiar roadmap"
+                  >
+                    <Compass size={16} aria-hidden="true" />
+                    <span>Cambiar roadmap</span>
+                  </button>
+                </div>
               </nav>
             )}
 
+            {/* Contenido de la ruta: alto mínimo fijo para que el cambio no colapse la página ni mueva el scroll. */}
+            <div className="route-stage" aria-busy={routeBusy}>
+            {routeBusy && (
+              routeSkeletonVisible ? (
+                <div className="route-stage-loading">
+                  <p role="status" className="route-stage-status">Cargando la ruta…</p>
+                  {slowLoading && (
+                    <div className="app-loading-slow" role="alert">
+                      <p>La conexión está lenta. Tu avance sigue guardado.</p>
+                      <button type="button" className="status-action-btn" onClick={retry}>
+                        <RefreshCw aria-hidden="true" />Reintentar
+                      </button>
+                    </div>
+                  )}
+                  <RoadmapSkeleton />
+                </div>
+              ) : (
+                <div className="route-stage-pending" aria-hidden="true" />
+              )
+            )}
+            {!routeBusy && (
+            <div className="route-stage-content route-enter">
             {/* Los errores se muestran fuera de los casos A y B: cuando fallan, no hay ruta cargada
                 y antes quedaban ocultos tras «Ruta en preparación», sin opción de reintentar. */}
             {errorType === 'NETWORK' && (
@@ -1003,19 +1385,24 @@ function App() {
             )}
 
             {errorType === 'NOT_FOUND' && (
-              <section className="status-panel" role="alert">
-                <h2>Esta ruta ya no está disponible</h2>
-                <p>Puede haber cambiado tu inscripción. Consulta tus rutas de nuevo.</p>
-                <button
-                  className="status-action-btn"
-                  onClick={() => {
+              <NotFoundPanel
+                id="route-not-found-title"
+                title="No encontramos esta ruta"
+                message="Revisa que el enlace esté bien escrito. Puede que la ruta ya no esté disponible o que no estés inscrito."
+                primary={{
+                  label: 'Volver a mis rutas',
+                  icon: <ArrowLeft size={16} aria-hidden="true" />,
+                  onClick: () => {
                     resetView()
                     setRouteId('')
-                  }}
-                >
-                  Volver a mis rutas
-                </button>
-              </section>
+                  },
+                }}
+                secondary={{
+                  label: 'Explorar roadmaps',
+                  icon: <Compass size={16} aria-hidden="true" />,
+                  onClick: () => setCurrentView('explorar'),
+                }}
+              />
             )}
 
             {/* CASO A: Roadmap Habilitado para la materia y grado */}
@@ -1154,6 +1541,9 @@ function App() {
                 </div>
               </section>
             )}
+            </div>
+            )}
+            </div>
           </>
         )}
 

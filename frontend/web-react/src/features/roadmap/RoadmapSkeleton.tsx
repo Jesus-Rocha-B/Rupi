@@ -1,3 +1,23 @@
+/**
+ * Encabezado de ruta mientras llega la nueva (chips de grado y progreso + título), con el mismo alto que el real.
+ * Hasta que `visible` es true queda transparente: solo reserva el espacio para que nada salte.
+ */
+export function RouteHeadingSkeleton({ visible }: { visible: boolean }) {
+  return (
+    <section className={`course-heading route-heading-skeleton ${visible ? 'is-visible' : ''}`} aria-hidden="true">
+      <div className="course-heading-layout">
+        <div className="course-heading-main">
+          <div className="course-grade-strip">
+            <div className="skeleton-box route-skeleton-chip" />
+            <div className="skeleton-box route-skeleton-chip is-short" />
+          </div>
+          <div className="skeleton-line route-skeleton-title" />
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function RoadmapSkeleton() {
   return (
     <div className="learning-layout skeleton-layout" aria-busy="true" aria-label="Cargando ruta de aprendizaje">

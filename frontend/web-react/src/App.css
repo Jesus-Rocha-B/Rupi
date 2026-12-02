@@ -838,6 +838,49 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-
   background: #e2e8dc;
 }
 
+/* Ruta inexistente (/mi-camino/<slug-que-no-existe>): Rupi pensativo y dos salidas claras. */
+.route-not-found {
+  padding: 40px 24px 44px;
+}
+.route-not-found-mascot {
+  width: 112px;
+  height: 120px;
+  margin-bottom: 10px;
+}
+.route-not-found-rupi {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.route-not-found h2 {
+  font-size: 24px;
+}
+.route-not-found p {
+  font-size: 14px;
+}
+.route-not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.route-not-found-actions .status-action-btn {
+  min-height: 48px;
+  padding: 12px 20px;
+  font-size: 14px;
+}
+.route-not-found-actions .status-action-btn.secondary {
+  margin-left: 0;
+}
+.route-not-found-actions .status-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.route-not-found-actions .status-action-btn:focus-visible {
+  outline: 3px solid #246a91;
+  outline-offset: 3px;
+}
+
 /* Skeleton Loading Shimmer (Respetando el diseÃ±o original HU-01) */
 @keyframes shimmer-sweep {
   0% { background-position: -200% 0; }
@@ -4825,6 +4868,269 @@ body, button, input, select, textarea {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* Barra de materias de las rutas oficiales: sin fondo propio, como el encabezado de las rutas de comunidad.
+   Las pestañas de área quedan a la izquierda y Reto diario / Repasar y jugar / Cambiar roadmap a la derecha. */
+.course-switch-bar.route-switch-bar {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.route-switch-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+/* Aviso de conexión con botón Reintentar (Explorar, Tabla de Logros): mensaje y acción en una fila. */
+.connection-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 2px solid #f3c7b8;
+  border-radius: 14px;
+  background: #fff4ef;
+  color: #7a2e1b;
+  font-weight: 700;
+}
+
+.connection-error p,
+.connection-error > span {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.connection-error .status-action-btn {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.connection-error .status-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.connection-error .status-action-btn:focus-visible {
+  outline: 3px solid #246a91;
+  outline-offset: 3px;
+}
+
+/* Cambio de ruta (pestañas de área, otra ruta, volver a mis rutas): el aula queda en pantalla, el contenido
+   reserva su alto y la ruta nueva entra con un fundido y un leve ascenso. */
+.route-stage {
+  min-height: 560px;
+}
+
+.route-stage-pending {
+  min-height: 560px;
+}
+
+/* backwards, no both: al terminar no debe quedar ningún transform aplicado. Un transform retenido (aunque sea la
+   identidad) convierte el contenedor en referencia de position: fixed y deja atrapados dentro los modales que viven
+   en estas pantallas (Vestir a Rupi, Tabla de Logros del Aula), en vez de cubrir toda la ventana. */
+.route-enter {
+  animation: route-enter 220ms ease-out backwards;
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.route-stage-loading {
+  animation: route-fade-in 180ms ease-out backwards;
+}
+
+@keyframes route-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.route-stage-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Pantallas del aula (Explorar, Reto diario, Repaso, Perfil): entran con el mismo movimiento que el cambio de ruta
+   (.route-enter) y reservan alto para que cambiar de vista no colapse la página ni mueva el scroll. */
+.view-stage {
+  min-height: 560px;
+}
+
+.view-pending {
+  min-height: 320px;
+}
+
+/* Entrada escalonada muy sutil de listas (tarjetas de Explorar): 35 ms entre elementos, hasta el sexto. */
+.stagger-enter > *,
+.review-stagger .lesson-review > * {
+  animation: route-enter 220ms ease-out backwards;
+}
+.stagger-enter > :nth-child(2), .review-stagger .lesson-review > :nth-child(2) { animation-delay: 35ms; }
+.stagger-enter > :nth-child(3), .review-stagger .lesson-review > :nth-child(3) { animation-delay: 70ms; }
+.stagger-enter > :nth-child(4), .review-stagger .lesson-review > :nth-child(4) { animation-delay: 105ms; }
+.stagger-enter > :nth-child(5), .review-stagger .lesson-review > :nth-child(5) { animation-delay: 140ms; }
+.stagger-enter > :nth-child(n + 6), .review-stagger .lesson-review > :nth-child(n + 6) { animation-delay: 175ms; }
+
+/* La grilla de Explorar declara display:grid, que pisaría el [hidden] del navegador mientras se ve el esqueleto. */
+.roadmaps-grid[hidden] {
+  display: none;
+}
+
+/* Esqueletos de pantalla (components/ViewSkeletons.tsx). */
+.view-skeleton {
+  animation: route-fade-in 180ms ease-out backwards;
+}
+
+.view-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.view-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 2px solid #e6ede0;
+  border-radius: 18px;
+  background: var(--paper, #fffefa);
+}
+
+.view-skeleton-card.is-wide {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.view-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.view-skeleton-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.view-skeleton-media { height: 110px; border-radius: 14px; }
+.view-skeleton-pill { width: 110px; height: 12px; }
+.view-skeleton-heading { width: 75%; height: 18px; }
+.view-skeleton-text { width: 100%; height: 11px; }
+.view-skeleton-text.is-short { width: 55%; }
+.view-skeleton-button { height: 48px; border-radius: 14px; }
+.view-skeleton-avatar { width: 56px; height: 56px; flex: 0 0 56px; }
+.view-skeleton-avatar.is-large { width: 88px; height: 88px; flex-basis: 88px; }
+
+.view-skeleton-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.view-skeleton-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.view-skeleton-stats .skeleton-box { height: 72px; border-radius: 14px; }
+
+@media (max-width: 640px) {
+  .view-skeleton-actions,
+  .view-skeleton-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Encabezado esqueleto: reserva el alto desde el primer instante y se deja ver tras 150 ms. */
+.route-heading-skeleton {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.route-heading-skeleton.is-visible {
+  opacity: 1;
+}
+
+.route-skeleton-chip {
+  width: 150px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.route-skeleton-chip.is-short {
+  width: 120px;
+}
+
+.route-skeleton-title {
+  width: min(420px, 80%);
+  height: 30px;
+  margin-top: 10px;
+  border-radius: 8px;
+}
+
+/* Pestaña de área: el color y la sombra cambian con suavidad y al activarse da un pequeño salto. */
+.course-switch-tab {
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.course-switch-tab.active {
+  animation: tab-activate 180ms ease-out;
+}
+
+@keyframes tab-activate {
+  0% { transform: translateY(1px) scale(0.97); }
+  60% { transform: translateY(-2px) scale(1.03); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter,
+  .route-stage-loading,
+  .course-switch-tab.active,
+  .stagger-enter > *,
+  .review-stagger .lesson-review > *,
+  .view-skeleton {
+    animation: none;
+  }
+  .view-skeleton .skeleton-box,
+  .view-skeleton .skeleton-line,
+  .view-skeleton .skeleton-circle {
+    animation: none;
+  }
+  .route-heading-skeleton {
+    transition: none;
+  }
+  .route-stage .skeleton-box,
+  .route-stage .skeleton-line,
+  .route-stage .skeleton-circle,
+  .route-heading-skeleton .skeleton-box,
+  .route-heading-skeleton .skeleton-line {
+    animation: none;
+  }
 }
 
 .course-heading-actions {

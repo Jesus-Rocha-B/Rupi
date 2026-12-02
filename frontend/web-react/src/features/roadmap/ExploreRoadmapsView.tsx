@@ -29,6 +29,9 @@ import {
   type RouteSummary,
 } from '../../services/learningRoutesApi'
 import { RupiCharacter } from '../../components/RupiCharacter'
+import { friendlyErrorMessage } from '../../services/http'
+import { ExploreSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
 import { RoadmapCard } from '../../components/RoadmapCard'
 import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import './ExploreRoadmapsView.css'
@@ -78,6 +81,9 @@ export function ExploreRoadmapsView({
   const [loading, setLoading] = useState(true)
   const [enrollingId, setEnrollingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [catalogReloadKey, setCatalogReloadKey] = useState(0)
+  // Solo mientras aún no hay tarjetas: al filtrar, las tarjetas anteriores se quedan hasta que llegan las nuevas.
+  const showCatalogSkeleton = useDelayedVisibility(loading && results.length === 0 && !errorMsg)
 
   // Estado para unirse a rutas con código de profesor directamente desde Comunidad
   const [inlineCode, setInlineCode] = useState('')
@@ -118,9 +124,10 @@ export function ExploreRoadmapsView({
         if (!isCancelled) {
           setResults(res.routes || [])
         }
-      } catch {
-        if (!isCancelled) {
-          setErrorMsg('No pudimos cargar el catálogo de roadmaps. Revisa tu conexión e intenta de nuevo.')
+      } catch (error) {
+        // Una cancelación (cambiar de filtro, salir de la pantalla) no es un error que mostrar.
+        if (!isCancelled && !controller.signal.aborted) {
+          setErrorMsg(friendlyErrorMessage(error, 'No pudimos cargar el catálogo de roadmaps. Revisa tu conexión e inténtalo de nuevo.'))
         }
       } finally {
         if (!isCancelled) {
@@ -138,7 +145,13 @@ export function ExploreRoadmapsView({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [searchQuery, filterGrade, filterArea])
+  }, [searchQuery, filterGrade, filterArea, catalogReloadKey])
+
+  // Reintentar: vuelve a pedir el catálogo sin recargar la página.
+  function retryCatalog() {
+    setErrorMsg(null)
+    setCatalogReloadKey((key) => key + 1)
+  }
 
   // Filtrar según la pestaña activa (Roadmaps RUPI oficiales vs Comunidad / Profesores)
   const filteredRoutes = useMemo(() => {
@@ -369,18 +382,25 @@ export function ExploreRoadmapsView({
 
       {/* Mensaje de error si la conexión falla */}
       {errorMsg && (
-        <div className="explore-error-banner" role="alert">
+        <div className="explore-error-banner connection-error" role="alert">
           <p>{errorMsg}</p>
+          <button type="button" className="status-action-btn" onClick={retryCatalog} disabled={loading}>
+            <RefreshCw size={16} aria-hidden="true" />
+            <span>Reintentar</span>
+          </button>
         </div>
       )}
 
       {/* Resultados de la búsqueda */}
       <section className="explore-results-section" aria-live="polite">
         <div className="results-count-bar">
-          <span>
-            Mostrando <strong>{filteredRoutes.length}</strong> {filteredRoutes.length === 1 ? 'roadmap' : 'roadmaps'}{' '}
-            en <em>{activeTab === 'OFICIAL' ? 'Por Defecto (RUPI)' : 'Comunidad y Profesores'}</em>
-          </span>
+          {/* Si la carga falló no se dice «Mostrando 0»: no es que no haya roadmaps, es que no llegaron. */}
+          {!errorMsg && (
+            <span>
+              Mostrando <strong>{filteredRoutes.length}</strong> {filteredRoutes.length === 1 ? 'roadmap' : 'roadmaps'}{' '}
+              en <em>{activeTab === 'OFICIAL' ? 'Por Defecto (RUPI)' : 'Comunidad y Profesores'}</em>
+            </span>
+          )}
           {loading && (
             <span className="loading-indicator">
               <RefreshCw size={14} className="spin-icon" aria-hidden="true" /> Buscando rutas...
@@ -471,7 +491,7 @@ export function ExploreRoadmapsView({
         )}
 
         {/* Estado Vacío */}
-        {!loading && filteredRoutes.length === 0 && (
+        {!loading && !errorMsg && !showCatalogSkeleton && filteredRoutes.length === 0 && (
           <div className="explore-empty-state">
             <RupiCharacter mood={activeTab === 'COMUNIDAD' ? 'cheering' : 'thinking'} role="default" className="explore-empty-rupi" />
             {activeTab === 'COMUNIDAD' ? (
@@ -530,8 +550,11 @@ export function ExploreRoadmapsView({
           </div>
         )}
 
-        {/* Grilla de Tarjetas de Roadmaps Ilustradas */}
-        <div className="roadmaps-grid">
+        {/* Primera carga del catálogo: esqueleto de tarjetas solo si tarda más de 150 ms. */}
+        {showCatalogSkeleton && <ExploreSkeleton />}
+
+        {/* Grilla de Tarjetas de Roadmaps Ilustradas (entran escalonadas, 35 ms entre tarjetas) */}
+        <div className="roadmaps-grid stagger-enter" hidden={showCatalogSkeleton}>
           {filteredRoutes.map((route) => {
             const enrolled = enrolledMap.get(route.versionRouteId)
             const isEnrolled = Boolean(route.isEnrolled || enrolled)

@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowLeft, BookOpen, Clock, Puzzle, Star, Trophy } from 'lucide-react'
+import { ArrowLeft, BookOpen, Clock, House, Puzzle, Star, Trophy } from 'lucide-react'
+import { NotFoundPanel } from '../../components/NotFoundPanel'
+import { ChallengeSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
+import { challengeDateFromIso, normalizeChallengeDate } from '../../routing/appPaths'
 import {
   completeDailyChallenge,
   fetchDailyChallenge,
@@ -15,6 +19,12 @@ interface Props {
   refreshTrigger?: number
   onCompleted?: () => void
   onBack?: () => void
+  /** Fecha que trae la URL (/reto-diario/<fecha>); '' si no trae. */
+  requestedDate?: string
+  /** Fecha del reto cargado (D-M-YYYY) para escribirla en la URL. */
+  onLoadedDate?: (date: string) => void
+  /** Volver al reto de hoy desde el error de fecha. */
+  onGoToday?: () => void
 }
 
 function ChallengeQuestion({
@@ -90,7 +100,7 @@ function ChallengeQuestion({
 }
 
 /** Reto diario de razonamiento lógico o comprensión lectora con contexto peruano (HU-40). */
-export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onCompleted, onBack }) => {
+export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onCompleted, onBack, requestedDate = '', onLoadedDate, onGoToday }) => {
   const [challenge, setChallenge] = useState<DailyChallenge | null>(null)
   const [message, setMessage] = useState('')
   const [open, setOpen] = useState(Boolean(onBack))
@@ -117,6 +127,15 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
     return () => controller.abort()
   }, [refreshTrigger])
 
+  // La fecha del reto sale de la API (YYYY-MM-DD, día de Lima); solo si faltara se usa la fecha local de hoy.
+  const loadedDate = challenge ? challengeDateFromIso(challenge.date) : ''
+  useEffect(() => {
+    if (loadedDate) onLoadedDate?.(loadedDate)
+  }, [loadedDate, onLoadedDate])
+
+  // Esqueleto de la tarjeta solo si el reto tarda más de 150 ms (y al menos 250 ms una vez visible).
+  const showSkeleton = useDelayedVisibility(!challenge && !message)
+
   if (message) {
     return (
       <section className="challenge-card" aria-label="Reto del día">
@@ -124,7 +143,31 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
       </section>
     )
   }
-  if (!challenge) return null
+  // Mientras carga no se decide nada: así el error no aparece por un instante.
+  if (!challenge || showSkeleton) {
+    return showSkeleton ? <ChallengeSkeleton /> : <div className="view-pending" aria-hidden="true" />
+  }
+
+  // Solo existe el reto de hoy: una fecha inválida u otro día no tiene reto.
+  if (requestedDate && normalizeChallengeDate(requestedDate) !== loadedDate) {
+    return (
+      <NotFoundPanel
+        id="challenge-not-found-title"
+        title="No hay reto para esa fecha"
+        message="Revisa la fecha del enlace. Cada día Rupi trae un reto nuevo."
+        primary={{
+          label: 'Ir al reto de hoy',
+          icon: <Puzzle size={16} aria-hidden="true" />,
+          onClick: () => onGoToday?.(),
+        }}
+        secondary={onBack ? {
+          label: 'Ir a Mi Camino',
+          icon: <House size={16} aria-hidden="true" />,
+          onClick: onBack,
+        } : undefined}
+      />
+    )
+  }
 
   const Icon = challenge.skill === 'COMPRENSION_LECTORA' ? BookOpen : Puzzle
   const done = challenge.isCompleted || !!result
@@ -145,7 +188,7 @@ export const DailyChallengeCard: React.FC<Props> = ({ refreshTrigger = 0, onComp
   }
 
   const card = (
-    <section className={`challenge-card ${onBack ? 'is-page' : ''} skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
+    <section className={`challenge-card route-enter ${onBack ? 'is-page' : ''} skill-${challenge.skill.toLowerCase()}`} aria-labelledby="challenge-title">
       <header className="challenge-head">
         <span className="challenge-icon" aria-hidden="true"><Icon size={22} /></span>
         <div className="challenge-head-text">

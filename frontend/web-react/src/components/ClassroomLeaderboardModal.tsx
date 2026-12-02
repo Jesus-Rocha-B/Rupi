@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { friendlyErrorMessage } from '../services/http'
 import {
   X,
   Trophy,
@@ -42,16 +43,18 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
   const [privacySaving, setPrivacySaving] = useState(false)
   const [privacyMsg, setPrivacyMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
+  // Volver a pedir la tabla sin recargar la página (botón Reintentar).
+  const [reloadKey, setReloadKey] = useState(0)
+
   const refreshLeaderboard = (criteria: 'XP' | 'RACHA') => {
     fetchClassroomLeaderboard(criteria)
       .then((board) => {
         setData(board)
         setPrivacyDraft(board.myPrivacy)
+        setError(null)
       })
       .catch((err: unknown) => {
-        if (err instanceof Error) {
-          setError(err.message)
-        }
+        setError(friendlyErrorMessage(err, 'No pudimos cargar la tabla de logros.'))
       })
   }
 
@@ -62,17 +65,25 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
       .then((board) => {
         setData(board)
         setPrivacyDraft(board.myPrivacy)
+        // Un fallo anterior ya no aplica: antes el texto del error quedaba encima de los datos nuevos.
+        setError(null)
       })
       .catch((err: unknown) => {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          setError(err.message || 'Error al cargar la tabla de logros.')
-        }
+        // Una cancelación (cerrar el modal, cambiar de orden) no es un error que mostrar.
+        if (controller.signal.aborted) return
+        setError(friendlyErrorMessage(err, 'No pudimos cargar la tabla de logros.'))
       })
       .finally(() => {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [isOpen, sortBy])
+  }, [isOpen, sortBy, reloadKey])
+
+  const retryLeaderboard = () => {
+    setError(null)
+    setLoading(true)
+    setReloadKey((key) => key + 1)
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -270,8 +281,12 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
 
         {/* Mensaje de error general */}
         {error && (
-          <div className="leaderboard-error-banner" role="alert">
+          <div className="leaderboard-error-banner connection-error" role="alert">
             <span>{error}</span>
+            <button type="button" className="status-action-btn" onClick={retryLeaderboard}>
+              <RotateCcw size={16} aria-hidden="true" />
+              <span>Reintentar</span>
+            </button>
           </div>
         )}
 

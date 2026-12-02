@@ -1,4 +1,5 @@
 import { fileNameFromDisposition, sha256Hex, unitPackagePath } from '../features/roadmap/unitDownloads'
+import { fetchWithRetry } from './http'
 
 export interface Grade {
   number: number
@@ -95,6 +96,8 @@ export interface Curriculum {
 
 export interface RouteDetail {
   versionRouteId: string
+  /** Slug legible para la URL (rupi-matematica-2 o alias-k7x2q). El UUID sigue sirviendo. */
+  slug?: string | null
   code?: string
   title: string
   grade: Grade
@@ -239,6 +242,8 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 export interface Student {
   id: string
   name: string
+  /** Nombre de usuario de la cuenta (nombre_usuario). Da el alias de /perfil/<alias>; si la API no lo envía, la URL queda en /perfil. */
+  username?: string | null
   schoolName?: string
   institutionName?: string
   role?: 'ESTUDIANTE' | 'DOCENTE'
@@ -247,7 +252,8 @@ export interface Student {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}/api/v1/${path}`, {
+  // Las lecturas se reintentan ante un fallo pasajero de red o 502/503/504 (ver services/http.ts).
+  const response = await fetchWithRetry(`${API_BASE}/api/v1/${path}`, {
     credentials: 'same-origin',
     ...options,
     signal: options.signal

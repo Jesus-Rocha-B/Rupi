@@ -27,6 +27,8 @@ import { RupiCustomizerModal } from '../../components/RupiCustomizerModal'
 import { ClassroomLeaderboardModal } from '../../components/ClassroomLeaderboardModal'
 import { StudentBadgesModal } from '../../components/StudentBadgesModal'
 import { speakText } from '../../utils/speech'
+import { ProfileSkeleton } from '../../components/ViewSkeletons'
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility'
 import '../dashboard/StudentDashboardView.css'
 import './StudentProfileView.css'
 
@@ -225,6 +227,8 @@ export function StudentProfileView({
     speakText(msg)
   }
 
+  const showProfileSkeleton = useDelayedVisibility(loading && !data)
+
   function handleOpenBadges() {
     if (onOpenBadges) {
       onOpenBadges()
@@ -233,18 +237,15 @@ export function StudentProfileView({
     }
   }
 
-  if (loading && !data) {
-    return (
-      <div className="dashboard-loading-state" role="status">
-        <div className="dashboard-spinner" aria-hidden="true" />
-        <p>Cargando tu perfil y panel de aprendizaje...</p>
-      </div>
-    )
+  // Sin datos todavía: esqueleto de la tarjeta de perfil solo si tarda más de 150 ms (al menos 250 ms visible);
+  // antes, un espacio reservado para que la pantalla no salte.
+  if ((loading && !data) || showProfileSkeleton) {
+    return showProfileSkeleton ? <ProfileSkeleton /> : <div className="view-pending" aria-hidden="true" />
   }
 
   return (
     <div
-      className="profile-view-container student-dashboard"
+      className="profile-view-container student-dashboard route-enter"
       id="mi-perfil"
       role="region"
       aria-label="Perfil y panel de estudio"

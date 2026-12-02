@@ -229,13 +229,6 @@
   gap: 8px;
 }
 
-.stage-info-text {
-  margin: 0;
-  font-size: 0.78rem;
-  color: #556b61;
-  line-height: 1.35;
-}
-
 .stage-reset-btn {
   background-color: #ffffff;
   border: 2px solid #31724b;
@@ -263,6 +256,21 @@
 .stage-reset-btn:active {
   transform: translateY(2px);
   box-shadow: 0 0 0 #31724b;
+}
+
+.stage-reset-btn:focus-visible {
+  outline: 3px solid #246a91;
+  outline-offset: 3px;
+}
+
+/* Rupi ya está sin accesorios en la vista previa: no hay nada que quitar. */
+.stage-reset-btn:disabled {
+  border-color: #b9c8bc;
+  color: #5f7366;
+  background-color: #f4f6f2;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
 }
 
 /* Columna Derecha: Catálogo */
@@ -326,7 +334,10 @@
   grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   gap: 12px;
   overflow-y: auto;
-  padding-right: 4px;
+  /* Margen para la sombra inferior (3px, 5px al pasar el cursor) y la elevación de 2px de las tarjetas:
+     sin él, el área con scroll recortaba el borde de abajo y los lados (sobre todo en las tarjetas equipadas). */
+  padding: 6px 8px 12px 4px;
+  align-content: start;
   max-height: 420px;
 }
 
@@ -520,46 +531,27 @@
   flex-wrap: wrap;
 }
 
+/* El tip va en una sola línea; si la pantalla es angosta, se corta con «…» (el texto completo queda en el title). */
 .customizer-footer-tip {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: #556b61;
-  max-width: 600px;
+  flex: 1;
+  min-width: 0;
+}
+
+.customizer-footer-tip > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tip-icon {
   color: #f95738;
   flex-shrink: 0;
-}
-
-.customizer-done-btn {
-  background-color: #31724b;
-  color: #ffffff;
-  border: 2px solid #235436;
-  border-radius: 14px;
-  padding: 10px 24px;
-  font-size: 0.92rem;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  box-shadow: 0 4px 0 #1b422a;
-  min-height: 48px;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
-}
-
-.customizer-done-btn:hover {
-  background-color: #2b6542;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 0 #1b422a;
-}
-
-.customizer-done-btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #1b422a;
 }
 
 /* Modo Adaptable a Pantallas Móviles / Tabletas pequeñas */
