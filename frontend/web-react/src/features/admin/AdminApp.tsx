@@ -107,20 +107,30 @@ export function AdminApp() {
   const current = availableSections.find(s => s.id === section) || availableSections[0]
 
   useEffect(() => {
-    if (!admin || !current) return
+    if (checking) return
+    if (!admin) {
+      if (window.location.pathname !== '/admin/login') {
+        window.history.replaceState(null, '', '/admin/login')
+      }
+      return
+    }
+    if (!current) return
     const next = buildAdminPath(current.id, {
       moderationTab,
       accountUsername: current.id === 'cuentas' ? accountUsername : null,
     })
     if (window.location.pathname !== next) {
-      const wasRoot = window.location.pathname === '/admin' || window.location.pathname === '/admin/'
-      if (wasRoot) {
+      const wasEntry =
+        window.location.pathname === '/admin' ||
+        window.location.pathname === '/admin/' ||
+        window.location.pathname === '/admin/login'
+      if (wasEntry) {
         window.history.replaceState(null, '', next)
       } else {
         window.history.pushState(null, '', next)
       }
     }
-  }, [admin, current, moderationTab, accountUsername])
+  }, [checking, admin, current, moderationTab, accountUsername])
 
   useEffect(() => {
     function handlePopState() {
