@@ -927,54 +927,8 @@ fun renderLessonBody(
 				}
 			}
 
-			// PANTALLA FINAL: Experiencia ganada (solo chip amarillo) + Más para repasar en una pantalla
 			else -> {
 				val result = state.completionResult
-				val xp = result?.experienceEarned ?: 0
-
-				val completionCard = heroCard {
-					val mascotBox = LinearLayout(context).apply {
-						orientation = LinearLayout.VERTICAL
-						gravity = Gravity.CENTER_HORIZONTAL
-						setPadding(0, dp(4), 0, dp(6))
-					}
-					val completionMascot = ImageView(context).apply {
-						setImageResource(R.drawable.ic_rupi_mascot)
-						scaleType = ImageView.ScaleType.FIT_CENTER
-						importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-					}
-					mascotBox.addView(completionMascot, LinearLayout.LayoutParams(dp(68), dp(72)))
-					animatePopIn(completionMascot, celebratory = true)
-					mascotBox.addView(
-						TextView(context).apply {
-							text = "¡Parada completada!"
-							typeface = RupiUi.fontTitle(context)
-							textSize = 22f
-							gravity = Gravity.CENTER
-							setTextColor(RupiUi.FOREST)
-							setPadding(0, dp(4), 0, 0)
-						}
-					)
-					addView(mascotBox, LinearLayout.LayoutParams(-1, -2))
-
-					if (xp > 0) {
-						chip("+$xp XP Ganados", Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(107, 71, 5), iconRes = R.drawable.ic_gem)
-						val lastChild = currentContainer().getChildAt(currentContainer().childCount - 1)
-						(lastChild?.layoutParams as? LinearLayout.LayoutParams)?.gravity = Gravity.CENTER_HORIZONTAL
-					} else if (result == null && lesson.state != "COMPLETADO" && node.state != RouteNodeState.COMPLETADO) {
-						muted("Calculando tu experiencia…")
-					}
-					result?.badgeName?.let { badge ->
-						chip("Insignia ganada: $badge", RupiUi.LEAF_SOFT, Color.rgb(148, 208, 161), RupiUi.LEAF_DARK, iconRes = R.drawable.ic_award)
-					}
-					if (result?.isRouteCompleted == true) {
-						val bonus = result.routeBonusExperience.takeIf { it > 0 }?.let { "+$it XP extra" } ?: ""
-						chip("¡Completaste toda la ruta escolar! $bonus", Color.rgb(227, 240, 248), Color.rgb(147, 196, 223), RupiUi.SKY_DARK, iconRes = R.drawable.ic_award)
-					}
-				}
-				animatePopIn(completionCard, celebratory = true)
-
-				text("Más para repasar", 16)
 				val topic = StudyTopic(
 					routeId = route.versionRouteId,
 					nodeId = node.id,
@@ -982,18 +936,70 @@ fun renderLessonBody(
 					routeTitle = route.title,
 					route = route
 				)
-				button("Practicar con Rupi (IA)", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
-				button("Repasar con tarjetas", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_book) { onOpenFlashcards(topic) }
-				button("Ver resumen visual", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
-
-				result?.nextUnlockedNode?.let { next ->
-					button("Continuar a la siguiente parada", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) {
-						onOpenNextNode(route, next)
-					}
-				} ?: run {
-					button("Volver a la ruta", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_check) {
-						onBackToRoute(route)
-					}
+				val config = context.resources.configuration
+				val card = LinearLayout(context).apply {
+					orientation = LinearLayout.VERTICAL
+					background = RupiUi.rounded(Color.rgb(255, 251, 242), dp(22).toFloat(), dp(2), Color.rgb(236, 192, 111))
+					setPadding(dp(12), dp(12), dp(12), dp(16))
+				}
+				addView(card, LinearLayout.LayoutParams(-1, -2))
+				val illustration = ImageView(context).apply {
+					setImageResource(R.drawable.lesson_completed_desk)
+					scaleType = ImageView.ScaleType.FIT_CENTER
+					adjustViewBounds = true
+					maxHeight = dp((config.screenHeightDp * .27f).toInt().coerceIn(90, 265))
+					importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+				}
+				card.addView(illustration, LinearLayout.LayoutParams(-1, -2))
+				fun centered(value: String, size: Float, title: Boolean = false) {
+					card.addView(label(context, value, size, RupiUi.FOREST, title).apply {
+						gravity = Gravity.CENTER
+						setPadding(0, dp(5), 0, dp(2))
+					}, LinearLayout.LayoutParams(-1, -2))
+				}
+				centered("¡Parada completada!", 30f, true)
+				if (totalQ > 0) centered("$answeredQ de $totalQ preguntas respondidas", 17f)
+				if ((result?.experienceEarned ?: 0) > 0) {
+					card.addView(label(context, "★  +${result?.experienceEarned} XP ganados", 17f, RupiUi.FOREST, true).apply {
+						background = RupiUi.rounded(Color.rgb(255, 223, 137), dp(24).toFloat(), dp(1), Color.rgb(228, 170, 58))
+						setPadding(dp(18), dp(6), dp(18), dp(6))
+					}, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
+				}
+				result?.badgeName?.let { centered("Insignia ganada: $it", 16f) }
+				if (result?.isRouteCompleted == true) centered("¡Ruta completada!" + if (result.routeBonusExperience > 0) " +${result.routeBonusExperience} XP extra" else "", 16f)
+				val menu = LinearLayout(context).apply {
+					orientation = LinearLayout.VERTICAL
+					background = RupiUi.rounded(RupiUi.CARD_SURFACE, dp(15).toFloat(), dp(1), RupiUi.LINE)
+					setPadding(dp(8), dp(2), dp(8), dp(2))
+				}
+				fun actionRow(name: String, icon: Int, action: () -> Unit) {
+					if (menu.childCount > 0) menu.addView(View(context).apply { setBackgroundColor(RupiUi.LINE) }, LinearLayout.LayoutParams(-1, dp(1)))
+					menu.addView(android.widget.Button(context).apply {
+						text = name
+						isAllCaps = false
+						typeface = RupiUi.fontBold(context)
+						textSize = 16f
+						setTextColor(RupiUi.FOREST)
+						gravity = Gravity.START or Gravity.CENTER_VERTICAL
+						minHeight = dp(54)
+						stateListAnimator = null
+						val style = android.util.TypedValue()
+						context.theme.resolveAttribute(android.R.attr.selectableItemBackground, style, true)
+						setBackgroundResource(style.resourceId)
+						setPadding(dp(8), dp(8), dp(8), dp(8))
+						fun glyph(id: Int) = context.getDrawable(id)?.mutate()?.apply { setTint(RupiUi.LEAF) }
+						setCompoundDrawablesRelativeWithIntrinsicBounds(glyph(icon), null, glyph(R.drawable.ic_chevron_right), null)
+						compoundDrawablePadding = dp(10)
+						setOnClickListener { action() }
+					}, LinearLayout.LayoutParams(-1, -2))
+				}
+				actionRow("Practicar con Rupi (IA)", R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
+				actionRow("Repasar con tarjetas", R.drawable.ic_book) { onOpenFlashcards(topic) }
+				actionRow("Ver resumen visual", R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
+				addView(menu, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp((config.screenHeightDp / 28).coerceIn(12, 32)); bottomMargin = dp(8) })
+				val next = result?.nextUnlockedNode
+				button(if (next != null) "Continuar a la siguiente parada" else "Volver a la ruta", kind = RupiUi.Kind.TANGERINE) {
+					if (next != null) onOpenNextNode(route, next) else onBackToRoute(route)
 				}
 			}
 		}
