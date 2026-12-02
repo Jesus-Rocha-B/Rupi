@@ -555,6 +555,10 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
     if (routeForEditRef && routeForEditRef.routeId !== selectedRouteId) {
       void handleOpenRouteDetail(routeForEditRef.routeId)
     }
+    // Si la URL trae el id (o un slug viejo) y el roadmap tiene slug, la URL pasa al slug legible.
+    if (routeForEditRef && teacherEditRef(routeForEditRef) !== editRef) {
+      onEditRefChange?.(teacherEditRef(routeForEditRef))
+    }
     // Solo interesa cuando cambia la URL o llega la lista; handleOpenRouteDetail no cambia entre renders útiles.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editRef, loading, routeForEditRef?.routeId])

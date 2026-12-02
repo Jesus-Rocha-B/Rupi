@@ -611,8 +611,10 @@ function App() {
       const key = `docente|${teacherViewMode === 'authoring' ? teacherEdit : 'reportes'}`
       if (next !== current) {
         // Abrir o cerrar un roadmap agrega una entrada (atrás vuelve al panel); llegar al panel desde /inicio u
-        // otra pantalla solo reemplaza, para no dejar /inicio en el historial.
-        if (key !== lastSyncedKey.current && lastSyncedKey.current.startsWith('docente|')) {
+        // otra pantalla, o pasar del id al slug del mismo roadmap abierto, solo reemplaza.
+        const previous = lastSyncedKey.current
+        const openingOrClosing = previous.startsWith('docente|') && (previous === 'docente|') !== (key === 'docente|')
+        if (key !== previous && openingOrClosing) {
           window.history.pushState(null, '', next)
         } else {
           window.history.replaceState(null, '', next)
