@@ -22,7 +22,8 @@ fun renderRoadmapsBody(
  community: Boolean,
  onBack: () -> Unit,
  onSection: (community: Boolean) -> Unit,
- onOpenRoute: (LearningRouteSummary) -> Unit
+ onOpenRoute: (LearningRouteSummary) -> Unit,
+ onExplore: () -> Unit = {}
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
@@ -43,6 +44,7 @@ fun renderRoadmapsBody(
   }
 
   sectionTabs(community, onSection)
+  button("Explorar más roadmaps", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_compass) { onExplore() }
 
   when {
    routes == null -> card { muted("Un momento, estamos abriendo tu mapa…") }

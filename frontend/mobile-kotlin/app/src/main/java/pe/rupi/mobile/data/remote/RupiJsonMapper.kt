@@ -462,4 +462,36 @@ object RupiJsonMapper {
    relation = text("relation")
   )
  }
+
+ fun parseRouteSearch(json: JSONObject): RouteSearchResponse {
+  val routesJson = json.optJSONArray("routes") ?: JSONArray()
+  val routes = List(routesJson.length()) { index ->
+   val r = routesJson.getJSONObject(index)
+   RouteSearchResult(
+    versionRouteId = r.optString("versionRouteId"),
+    title = r.optString("routeTitle"),
+    description = optNonNullString(r, "description").orEmpty(),
+    gradeNumber = r.optInt("gradeNumber"),
+    gradeName = optNonNullString(r, "gradeName").orEmpty(),
+    areaCode = optNonNullString(r, "areaCode").orEmpty(),
+    areaName = optNonNullString(r, "areaName").orEmpty(),
+    totalNodes = r.optInt("totalNodes"),
+    isEnrolled = r.optBoolean("isEnrolled"),
+    enrollmentState = optNonNullString(r, "enrollmentState").orEmpty(),
+    category = optNonNullString(r, "category") ?: "OFICIAL",
+    authorName = optNonNullString(r, "authorName").orEmpty()
+   )
+  }
+  return RouteSearchResponse(
+   query = json.optString("query"),
+   suggestedSubjects = parseStringArray(json.optJSONArray("suggestedSubjects")),
+   routes = routes,
+   totalResults = json.optInt("totalResults", routes.size)
+  )
+ }
+
+ fun parseStringArray(array: JSONArray?): List<String> {
+  if (array == null) return emptyList()
+  return List(array.length()) { array.optString(it) }.filter { it.isNotBlank() && it != "null" }
+ }
 }

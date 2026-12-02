@@ -40,6 +40,9 @@ interface RupiRemoteDataSource {
  suspend fun getLearningRoutes(): List<LearningRouteSummary>
  suspend fun joinRouteByCode(code: String): JoinRouteResult
  suspend fun getRouteDetail(routeId: String): RouteDetail
+ suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse
+ suspend fun getSubjectSuggestions(query: String, limit: Int = 6): List<String>
+ suspend fun enrollInRoute(routeId: String): RouteDetail
  suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail
  suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -138,6 +141,26 @@ class DefaultRupiRemoteDataSource(
   val safeRoute = safePathSegment(routeId)
   val json = JSONObject(client.request("/api/v1/student/learning-routes/$safeRoute"))
   RupiJsonMapper.parseRouteDetail(json)
+ }
+
+ override suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse = withContext(ioDispatcher) {
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/search${filters.toQueryString()}"))
+  RupiJsonMapper.parseRouteSearch(json)
+ }
+
+ /** Igual que `fetchSubjectSuggestions` de la web: `?q=...&limit=6`. */
+ override suspend fun getSubjectSuggestions(query: String, limit: Int): List<String> = withContext(ioDispatcher) {
+  val params = mutableListOf<String>()
+  val q = query.trim()
+  if (q.isNotEmpty()) params += "q=" + RouteSearchFilters.encode(q)
+  if (limit > 0) params += "limit=$limit"
+  val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+  RupiJsonMapper.parseStringArray(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/suggestions$qs")))
+ }
+
+ override suspend fun enrollInRoute(routeId: String): RouteDetail = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseRouteDetail(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/enroll", "POST")))
  }
 
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail = withContext(ioDispatcher) {

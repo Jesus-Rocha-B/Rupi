@@ -59,6 +59,7 @@ import pe.rupi.mobile.ui.state.NoticeMessage
 import pe.rupi.mobile.ui.state.NoticeTone
 import pe.rupi.mobile.ui.state.NotificationEffect
 import pe.rupi.mobile.ui.viewmodel.AuthViewModel
+import pe.rupi.mobile.ui.viewmodel.ExploreViewModel
 import pe.rupi.mobile.ui.viewmodel.GamificationViewModel
 import pe.rupi.mobile.ui.viewmodel.NavigationViewModel
 import pe.rupi.mobile.ui.viewmodel.NotificationsViewModel
@@ -80,6 +81,8 @@ class MainActivity : ComponentActivity() {
  private val gamificationVm: GamificationViewModel by viewModels { container.viewModelFactory }
  private val notificationsVm: NotificationsViewModel by viewModels { container.viewModelFactory }
  private val studyResourcesVm: StudyResourcesViewModel by viewModels { container.viewModelFactory }
+ private val exploreVm: ExploreViewModel by viewModels { container.viewModelFactory }
+ private var exploreViews: pe.rupi.mobile.ui.screens.ExploreViews? = null
 
  private var voice: RupiVoice? = null
  private lateinit var scaffold: ScreenScaffold
@@ -249,6 +252,10 @@ class MainActivity : ComponentActivity() {
         scaffold.isBusy = false
         showRoadmaps()
        }
+       NavDestination.Explore -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
+       }
        NavDestination.Completed -> {
         scaffold.isBusy = false
         showCompleted()
@@ -302,6 +309,15 @@ class MainActivity : ComponentActivity() {
         lastRenderedLessonSignature = signature
         renderLessonScreen(state)
        }
+      }
+     }
+    }
+
+    launch {
+     exploreVm.uiState.collect { state ->
+      val views = exploreViews
+      if (navigationVm.current is NavDestination.Explore && views != null) {
+       pe.rupi.mobile.ui.screens.renderExploreResults(scaffold, views, state, exploreActions())
       }
      }
     }
@@ -604,6 +620,7 @@ class MainActivity : ComponentActivity() {
   mountedDestination = destination
   networkLostDuringView = false
   topicsRoutesContainer = null
+  exploreViews = null
 
   when (destination) {
    NavDestination.Login -> {
@@ -770,6 +787,11 @@ class MainActivity : ComponentActivity() {
    NavDestination.Roadmaps -> {
     scaffold.mountPage("Roadmaps")
     showRoadmaps()
+   }
+
+   NavDestination.Explore -> {
+    exploreViews = pe.rupi.mobile.ui.screens.mountExploreScreen(scaffold, exploreVm.uiState.value, exploreActions())
+    exploreVm.open(roadmapsCommunity)
    }
 
    NavDestination.Completed -> {
@@ -1065,9 +1087,32 @@ class MainActivity : ComponentActivity() {
    community = roadmapsCommunity,
    onBack = { navigationVm.navigateUp() },
    onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
-   onOpenRoute = { route -> selectActiveRoute(route) }
+   onOpenRoute = { route -> selectActiveRoute(route) },
+   onExplore = { navigationVm.navigateTo(NavDestination.Explore) }
   )
  }
+
+ private fun exploreActions() = pe.rupi.mobile.ui.screens.ExploreActions(
+  onTab = { community -> roadmapsCommunity = community; exploreVm.setCommunity(community) },
+  onQuery = { exploreVm.setQuery(it) },
+  onGrade = { exploreVm.setGrade(it) },
+  onArea = { exploreVm.setArea(it) },
+  onRetry = { exploreVm.retry() },
+  onOpenRoute = { result ->
+   val enrolled = topicsVm.uiState.value.routes.map { it.versionRouteId }.toSet()
+   exploreVm.openRoute(result, enrolled) { route ->
+    topicsVm.invalidateCache()
+    topicsVm.loadRoutes(force = true)
+    selectActiveRoute(route)
+   }
+  },
+  onJoinByCode = { code ->
+   topicsVm.joinByCode(code) { joined ->
+    routeLessonVm.loadRouteDetail(joined.route, welcomeNotice = joined.message, force = true)
+    navigationVm.navigateTo(NavDestination.RouteDetail(joined.route))
+   }
+  }
+ )
 
  private fun openCompleted() {
   navigationVm.navigateTo(NavDestination.Completed)
@@ -1143,6 +1188,7 @@ class MainActivity : ComponentActivity() {
   gamificationVm.clear()
   notificationsVm.clear()
   studyResourcesVm.clear()
+  exploreVm.clear()
  }
 
  private fun openExternalLink(link: String) {

@@ -29,6 +29,8 @@ class RupiViewModelFactory(
    AuthViewModel(authRepository) as T
   modelClass.isAssignableFrom(TopicsViewModel::class.java) ->
    TopicsViewModel(learningRepository, authRepository) as T
+  modelClass.isAssignableFrom(ExploreViewModel::class.java) ->
+   ExploreViewModel(learningRepository, authRepository) as T
   modelClass.isAssignableFrom(RouteLessonViewModel::class.java) ->
    RouteLessonViewModel(learningRepository, authRepository) as T
   modelClass.isAssignableFrom(GamificationViewModel::class.java) ->

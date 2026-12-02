@@ -27,6 +27,7 @@ sealed interface NavDestination : Serializable {
  data object Wardrobe : NavDestination
  data object Completed : NavDestination
  data object Roadmaps : NavDestination
+ data object Explore : NavDestination
  data class RouteDetail(val route: LearningRouteSummary) : NavDestination
  data class Lesson(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
  data class AiPractice(val topic: StudyTopic) : NavDestination

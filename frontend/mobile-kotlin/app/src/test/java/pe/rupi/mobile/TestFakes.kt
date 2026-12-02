@@ -107,6 +107,28 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   if (routeDetailDelayMs > 0) kotlinx.coroutines.delay(routeDetailDelayMs)
   return RouteDetail(LearningRouteSummary(routeId, "Ruta"), emptyList(), emptyList())
  }
+ // Explorar roadmaps: guarda los filtros recibidos para comprobar los parámetros de query.
+ val searchCalls = mutableListOf<RouteSearchFilters>()
+ var searchResults: List<RouteSearchResult> = emptyList()
+ var searchError: Exception? = null
+ val suggestionQueries = mutableListOf<String>()
+ var subjectSuggestions: List<String> = listOf("Matemática")
+ val enrolledRouteIds = mutableListOf<String>()
+ var enrollError: Exception? = null
+ override suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse {
+  searchCalls.add(filters)
+  searchError?.let { throw it }
+  return RouteSearchResponse(filters.query, emptyList(), searchResults, searchResults.size)
+ }
+ override suspend fun getSubjectSuggestions(query: String, limit: Int): List<String> {
+  suggestionQueries.add(query)
+  return subjectSuggestions
+ }
+ override suspend fun enrollInRoute(routeId: String): RouteDetail {
+  enrollError?.let { throw it }
+  enrolledRouteIds.add(routeId)
+  return RouteDetail(LearningRouteSummary(routeId, "Ruta inscrita"), emptyList(), emptyList())
+ }
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail =
   startLessonHandler(routeId, nodeId)
  override suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback =
