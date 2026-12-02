@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.content.Intent
 import android.content.ActivityNotFoundException
+import android.media.MediaPlayer
 import android.media.AudioAttributes
 import android.media.SoundPool
 import android.webkit.WebResourceRequest
@@ -140,6 +141,7 @@ class IncaEventActivity : Activity() {
     private var score = 0
     private var choice = -1
     private var graded = false
+    private var fanfare: MediaPlayer? = null
     private var revealPrize = false
     private var muted = false
     private var watched = false
@@ -228,8 +230,15 @@ class IncaEventActivity : Activity() {
                 IncaSkin.mark(this, "equipped")
                 draw()
             }, onMissions = ::finish)
-            revealPrize = false
             syncMusic()
+            if (revealPrize && foreground && !muted) {
+                fanfare = MediaPlayer.create(this, R.raw.inca_fanfare)?.apply {
+                    setVolume(.55f, .55f)
+                    setOnCompletionListener { releaseFanfare() }
+                    start()
+                }
+            }
+            revealPrize = false
             return
         }
         val scroll = ScrollView(this).apply { setBackgroundColor(cream); isFillViewport = true }
@@ -420,6 +429,10 @@ class IncaEventActivity : Activity() {
             else pool?.resume(stream)
         }
     }
+    private fun releaseFanfare() {
+        fanfare?.release()
+        fanfare = null
+    }
     private fun releaseMusic() {
         pool?.release()
         pool = null
@@ -440,6 +453,7 @@ class IncaEventActivity : Activity() {
     }
     override fun onPause() {
         foreground = false
+        releaseFanfare()
         timer.removeCallbacks(advance)
         syncMusic()
         video?.onPause()
