@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="170dp"
+    android:viewportWidth="160"
+    android:viewportHeight="170">
+    <!-- Sombra suave en el suelo -->
+    <path
+        android:fillColor="#2e173e30"
+        android:pathData="M34,157 a47,8 0 1,0 94,0 a47,8 0 1,0 -94,0 Z" />
+    <!-- Cola de plumas andinas -->
+    <path
+        android:fillColor="#f3a13d"
+        android:strokeColor="#b94a30"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,116 L20,131 q11,2 21,-2 l-13,13 q18,-2 30,-15" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#b94a30"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M47,119 l-18,15" />
+    <!-- Cuerpo -->
+    <path
+        android:fillColor="#de5638"
+        android:strokeColor="#9c382e"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M38,112 c-7,-20 0,-45 18,-56 c16,-10 42,-9 58,5 c17,15 20,42 11,62 c-9,19 -29,28 -52,26 c-19,-2 -31,-14 -35,-37 Z" />
+</vector>

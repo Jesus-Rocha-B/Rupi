@@ -121,9 +121,10 @@ internal object IncaSkin {
     }
     private fun key(context: Context, flag: String) = store(context).getString("account", null)?.let { "$it:$flag" }
     fun has(context: Context, flag: String) = key(context, flag)?.let { store(context).getBoolean(it, false) } == true
-    fun mark(context: Context, flag: String) {
-        key(context, flag)?.let { store(context).edit().putBoolean(it, true).apply() }
+    fun set(context: Context, flag: String, value: Boolean) {
+        key(context, flag)?.let { store(context).edit().putBoolean(it, value).apply() }
     }
+    fun mark(context: Context, flag: String) = set(context, flag, true)
 }
 
 class IncaEventActivity : Activity() {

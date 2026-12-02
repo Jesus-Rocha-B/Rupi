@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado desde frontend/web-react/src/components/RupiCharacter.tsx: mismo lienzo y mismas coordenadas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="170dp"
+    android:viewportWidth="160"
+    android:viewportHeight="170">
+    <path
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M36 106 C30 120 34 135 44 146 C56 151 78 152 98 146 C114 140 125 128 126 116 C118 108 104 103 88 102 C70 100 52 102 36 106 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="100" android:endX="0" android:endY="152">
+                <item android:offset="0" android:color="#ffd94432" />
+                <item android:offset="1" android:color="#ffa32819" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:strokeColor="#ffffd26a"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M42 124 L48 118 L54 124 L60 118 L66 124 L72 118 L78 124 L84 118 L90 124 L96 118 L102 124 L108 118 L114 124 L120 118" />
+    <path
+        android:strokeColor="#ffffd26a"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M46 142 L48 148 M56 146 L58 152 M66 147 L68 153 M76 148 L78 154 M86 147 L88 153 M96 145 L98 151 M106 141 L108 147" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="1.5"
+        android:pathData="M66,102 L75,116 L84,102 Z" />
+</vector>

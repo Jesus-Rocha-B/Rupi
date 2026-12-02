@@ -12,6 +12,7 @@ import pe.rupi.mobile.ui.state.AchievementsUiState
 import pe.rupi.mobile.ui.state.DailyChallengeUiState
 import pe.rupi.mobile.ui.state.DailyGoalUiState
 import pe.rupi.mobile.ui.state.ProfileUiState
+import pe.rupi.mobile.ui.state.WardrobeUiState
 
 class GamificationViewModel(
  private val gamificationRepository: GamificationRepository,
@@ -24,12 +25,16 @@ class GamificationViewModel(
  private var profileJob: Job? = null
  private var dailyGoalJob: Job? = null
  private var challengeJob: Job? = null
+ private var wardrobeJob: Job? = null
 
  private val _achievementsState = MutableStateFlow(AchievementsUiState())
  val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
 
  private val _profileState = MutableStateFlow(ProfileUiState())
  val profileState: StateFlow<ProfileUiState> = _profileState.asStateFlow()
+
+ private val _wardrobeState = MutableStateFlow(WardrobeUiState())
+ val wardrobeState: StateFlow<WardrobeUiState> = _wardrobeState.asStateFlow()
 
  private val _dailyGoalState = MutableStateFlow(DailyGoalUiState())
  val dailyGoalState: StateFlow<DailyGoalUiState> = _dailyGoalState.asStateFlow()
@@ -170,15 +175,53 @@ class GamificationViewModel(
   }
  }
 
+ /** Trae el armario del servidor (accesorios, XP y qué lleva puesto Rupi). */
+ fun loadWardrobe(force: Boolean = false) {
+  val current = _wardrobeState.value
+  if (current.isLoading || (!force && current.wardrobe != null)) return
+  _wardrobeState.value = current.copy(isLoading = true, notice = null)
+  wardrobeJob?.cancel()
+  wardrobeJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _wardrobeState.value = _wardrobeState.value.copy(isLoading = false, busyCode = null, notice = errorNotice(msg)) }
+  ) {
+   val wardrobe = gamificationRepository.getWardrobe()
+   _wardrobeState.value = WardrobeUiState(isLoading = false, wardrobe = wardrobe)
+  }
+ }
+
+ /** Desbloquea un accesorio (el servidor comprueba el XP) y vuelve a leer el armario. */
+ fun unlockAccessory(code: String) = changeWardrobe(code) { gamificationRepository.unlockAccessory(code) }
+
+ /** Equipa o quita un accesorio; el servidor deja uno solo por tipo, igual que en la web. */
+ fun equipAccessory(code: String, equip: Boolean) = changeWardrobe(code) { gamificationRepository.equipAccessory(code, equip) }
+
+ private fun changeWardrobe(code: String, action: suspend () -> Unit) {
+  val current = _wardrobeState.value
+  if (current.isLoading || current.busyCode != null) return
+  _wardrobeState.value = current.copy(busyCode = code, notice = null)
+  wardrobeJob?.cancel()
+  wardrobeJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _wardrobeState.value = _wardrobeState.value.copy(isLoading = false, busyCode = null, notice = errorNotice(msg)) }
+  ) {
+   action()
+   val wardrobe = gamificationRepository.getWardrobe()
+   _wardrobeState.value = WardrobeUiState(isLoading = false, wardrobe = wardrobe)
+  }
+ }
+
  fun clear() {
   achievementsJob?.cancel(); achievementsJob = null
   profileJob?.cancel(); profileJob = null
   dailyGoalJob?.cancel(); dailyGoalJob = null
   challengeJob?.cancel(); challengeJob = null
+  wardrobeJob?.cancel(); wardrobeJob = null
 
   _achievementsState.value = AchievementsUiState()
   _profileState.value = ProfileUiState()
   _dailyGoalState.value = DailyGoalUiState()
   _dailyChallengeState.value = DailyChallengeUiState()
+  _wardrobeState.value = WardrobeUiState()
  }
 }

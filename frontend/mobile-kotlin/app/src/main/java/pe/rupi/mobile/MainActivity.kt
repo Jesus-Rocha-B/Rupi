@@ -23,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import pe.rupi.mobile.data.model.RouteNodeState
 import pe.rupi.mobile.data.repository.SessionState
+import pe.rupi.mobile.ui.components.EquippedLook
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.screens.mountLoginScreen
 import pe.rupi.mobile.ui.screens.mountTopicsScreen
@@ -42,6 +43,7 @@ import pe.rupi.mobile.ui.screens.renderLessonBody
 import pe.rupi.mobile.ui.screens.renderNotificationsBody
 import pe.rupi.mobile.ui.screens.renderRouteDetailBody
 import pe.rupi.mobile.ui.screens.renderSavedSummariesBody
+import pe.rupi.mobile.ui.screens.renderWardrobeBody
 import pe.rupi.mobile.ui.screens.renderSavedSummaryDetailBody
 import pe.rupi.mobile.ui.screens.renderTopicsRoutesList
 import pe.rupi.mobile.ui.screens.renderVisualSummaryBody
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
  private var mountedDestination: NavDestination? = null
  private var topicsRoutesContainer: LinearLayout? = null
  private var topicsTab: Int = 0
+ private var wardrobeTab: Int = 0
  private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileBadgesHost: android.widget.LinearLayout? = null
  private var questsHost: android.widget.LinearLayout? = null
@@ -96,6 +99,8 @@ class MainActivity : ComponentActivity() {
  private var lastFlashcardsError: String? = null
  private var lastRenderedVisualSummary: Any? = null
  private var lastRenderedSavedSummaries: Any? = null
+ // Si la skin del evento inca cambió desde el último dibujo del perfil, hay que redibujarlo al volver.
+ private var lastProfileSkinEquipped: Boolean? = null
 
  private var networkLostDuringView = false
  private var connectivityRegistered = false
@@ -155,6 +160,18 @@ class MainActivity : ComponentActivity() {
  override fun onStop() {
   unregisterConnectivityObserver()
   super.onStop()
+ }
+
+ override fun onResume() {
+  super.onResume()
+  // Equipar la skin ocurre en otra pantalla (el evento inca): al volver se refleja en el perfil.
+  val equipped = pe.rupi.mobile.ui.screens.IncaSkin.has(this, "equipped")
+  if (lastProfileSkinEquipped != null && lastProfileSkinEquipped != equipped &&
+   navigationVm.current is NavDestination.Topics
+  ) {
+   profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
+   lastProfileSkinEquipped = equipped
+  }
  }
 
  override fun onDestroy() {
@@ -298,6 +315,23 @@ class MainActivity : ComponentActivity() {
     }
 
     launch {
+     gamificationVm.wardrobeState.collect { state ->
+      // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto.
+      state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
+      when (navigationVm.current) {
+       is NavDestination.Wardrobe -> {
+        scaffold.isBusy = state.isLoading || state.busyCode != null
+        scaffold.updateNotice(state.notice)
+        showWardrobe(state)
+       }
+       is NavDestination.Topics ->
+        profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
+       else -> Unit
+      }
+     }
+    }
+
+    launch {
      gamificationVm.achievementsState.collect { state ->
       if (navigationVm.current is NavDestination.Topics) {
        profileBadgesHost?.let { renderBadgesCard(it, state) }
@@ -330,7 +364,8 @@ class MainActivity : ComponentActivity() {
       val gradeBefore = StudentIdentity.gradeName
       state.summary?.let { StudentIdentity.update(it) }
       if (navigationVm.current is NavDestination.Topics) {
-       profileSummaryHost?.let { renderProfileSummary(scaffold, it, state) }
+       profileSummaryHost?.let { renderProfileSummary(scaffold, it, state, ::openWardrobe) }
+       lastProfileSkinEquipped = pe.rupi.mobile.ui.screens.IncaSkin.has(this@MainActivity, "equipped")
        state.summary?.let { scaffold.updateShellStats(it.streakDays, it.totalXp) }
        if (state.summary != null) {
         refreshStudentGreetings()
@@ -612,11 +647,12 @@ class MainActivity : ComponentActivity() {
      onProfileReady = { host ->
       profileSummaryHost = host
       val profile = gamificationVm.profileState.value
-      renderProfileSummary(scaffold, host, profile)
+      renderProfileSummary(scaffold, host, profile, ::openWardrobe)
       profile.summary?.let { scaffold.updateShellStats(it.streakDays, it.totalXp) }
      },
      onProfileSelected = {
       gamificationVm.loadProfile(force = true)
+      gamificationVm.loadWardrobe(force = true)
       gamificationVm.loadAchievements(force = true)
       notificationsVm.load(force = true)
      },
@@ -641,6 +677,7 @@ class MainActivity : ComponentActivity() {
      onTabChanged = { topicsTab = it }
     )
     gamificationVm.loadProfile()
+    gamificationVm.loadWardrobe()
     gamificationVm.loadAchievements()
     gamificationVm.loadDailyGoal()
     notificationsVm.load()
@@ -700,6 +737,14 @@ class MainActivity : ComponentActivity() {
      },
      onCompleteChallenge = { challengeId -> gamificationVm.completeChallenge(challengeId) }
     )
+    scaffold.updateNotice(state.notice)
+   }
+
+   NavDestination.Wardrobe -> {
+    scaffold.mountPage("Vestuario de Rupi")
+    val state = gamificationVm.wardrobeState.value
+    scaffold.isBusy = state.isLoading || state.busyCode != null
+    showWardrobe(state)
     scaffold.updateNotice(state.notice)
    }
 
@@ -919,9 +964,35 @@ class MainActivity : ComponentActivity() {
   )
  }
 
+ private fun openWardrobe() {
+  gamificationVm.loadWardrobe(force = true)
+  navigationVm.navigateTo(NavDestination.Wardrobe)
+ }
+
+ private fun showWardrobe(state: pe.rupi.mobile.ui.state.WardrobeUiState = gamificationVm.wardrobeState.value) {
+  val skin = pe.rupi.mobile.ui.screens.IncaSkin
+  renderWardrobeBody(
+   scaffold = scaffold,
+   state = state,
+   tab = wardrobeTab,
+   incaWon = skin.has(this, "won"),
+   incaEquipped = skin.has(this, "equipped"),
+   onBack = { navigationVm.navigateUp() },
+   onTab = { wardrobeTab = it; showWardrobe() },
+   onUnlock = { code -> gamificationVm.unlockAccessory(code) },
+   onEquip = { code, equip -> gamificationVm.equipAccessory(code, equip) },
+   onIncaEquip = { equip ->
+    skin.set(this, "equipped", equip)
+    showWardrobe()
+   },
+   onRefresh = { gamificationVm.loadWardrobe(force = true) }
+  )
+ }
+
  private fun clearAllFeatureViewModels() {
   topicsTab = 0
   StudentIdentity.clear()
+  EquippedLook.clear()
   TutorSession.clear()
   topicsVm.clear()
   routeLessonVm.clear()

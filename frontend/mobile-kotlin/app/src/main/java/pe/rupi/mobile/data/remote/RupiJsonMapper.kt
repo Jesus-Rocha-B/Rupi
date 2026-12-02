@@ -9,6 +9,25 @@ import pe.rupi.mobile.data.model.*
  */
 object RupiJsonMapper {
 
+ fun parseWardrobe(json: JSONObject): Wardrobe {
+  val items = json.optJSONArray("items") ?: JSONArray()
+  return Wardrobe(
+   totalXp = json.optInt("totalXp"),
+   items = List(items.length()) { index ->
+    val item = items.getJSONObject(index)
+    AccessoryItem(
+     code = item.optString("codigo"),
+     name = item.optString("nombre"),
+     description = item.optString("descripcion"),
+     type = item.optString("tipo"),
+     cost = item.optInt("costoExperiencia"),
+     unlocked = item.optBoolean("desbloqueado"),
+     equipped = item.optBoolean("equipado")
+    )
+   }
+  )
+ }
+
  private fun optNonNullString(json: JSONObject, key: String): String? =
   json.optString(key).takeIf { it.isNotBlank() && it != "null" }
 

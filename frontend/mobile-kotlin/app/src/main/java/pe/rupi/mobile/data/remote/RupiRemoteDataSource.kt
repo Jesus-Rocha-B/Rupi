@@ -48,6 +48,9 @@ interface RupiRemoteDataSource {
  suspend fun getLeaderboard(): ClassroomLeaderboard
  suspend fun getBadges(): List<StudentBadge>
  suspend fun getProfileSummary(): ProfileSummary
+ suspend fun getWardrobe(): Wardrobe
+ suspend fun unlockAccessory(code: String)
+ suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
@@ -223,6 +226,22 @@ class DefaultRupiRemoteDataSource(
   val overviewJson = JSONObject(client.request("/api/v1/student/daily-goal"))
   val comparisonJson = JSONObject(client.request("/api/v1/student/daily-goal/comparison"))
   RupiJsonMapper.parseDailyGoalDashboard(overviewJson, comparisonJson)
+ }
+
+ override suspend fun getWardrobe(): Wardrobe = withContext(ioDispatcher) {
+  RupiJsonMapper.parseWardrobe(JSONObject(sessionHolder.require().request("/api/v1/student/accessories")))
+ }
+
+ override suspend fun unlockAccessory(code: String) {
+  withContext(ioDispatcher) {
+   sessionHolder.require().request("/api/v1/student/accessories/${safePathSegment(code)}/unlock", "POST")
+  }
+ }
+
+ override suspend fun equipAccessory(code: String, equip: Boolean) {
+  withContext(ioDispatcher) {
+   sessionHolder.require().request("/api/v1/student/accessories/${safePathSegment(code)}/equip?equip=$equip", "PUT")
+  }
  }
 
  override suspend fun updateDailyGoalTarget(target: Int) {

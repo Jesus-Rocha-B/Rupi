@@ -75,6 +75,33 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   joinCodeReceived = code
   return JoinRouteResult(LearningRouteSummary("r-joined", "Ruta $code"), "¡Listo!")
  }
+ // Armario con las mismas reglas del servidor: desbloquear exige el XP y de cada tipo se lleva uno solo.
+ var wardrobeXp = 580
+ val wardrobeItems = mutableListOf(
+  pe.rupi.mobile.data.model.AccessoryItem("CHULLO_ANDINO", "Chullo de Alpaca", "", "SOMBRERO", 0, true, false),
+  pe.rupi.mobile.data.model.AccessoryItem("CORONA_INTI", "Mascapaicha Imperial", "", "SOMBRERO", 350, false, false),
+  pe.rupi.mobile.data.model.AccessoryItem("PONCHO_CUSQUENO", "Poncho Cusqueño", "", "VESTIMENTA", 0, true, false),
+  pe.rupi.mobile.data.model.AccessoryItem("CAPA_SUPER_RUPI", "Capa de Héroe Andino", "", "VESTIMENTA", 400, false, false)
+ )
+ override suspend fun getWardrobe() = pe.rupi.mobile.data.model.Wardrobe(wardrobeXp, wardrobeItems.toList())
+ override suspend fun unlockAccessory(code: String) {
+  val index = wardrobeItems.indexOfFirst { it.code == code }
+  require(index >= 0) { "Accesorio no encontrado: $code" }
+  val item = wardrobeItems[index]
+  require(item.unlocked || wardrobeXp >= item.cost) {
+   "Necesitas ${item.cost} XP para desbloquear este accesorio. Tienes $wardrobeXp XP."
+  }
+  wardrobeItems[index] = item.copy(unlocked = true)
+ }
+ override suspend fun equipAccessory(code: String, equip: Boolean) {
+  val item = wardrobeItems.first { it.code == code }
+  require(item.unlocked) { "Debes desbloquear el accesorio antes de equiparlo." }
+  for (i in wardrobeItems.indices) {
+   val other = wardrobeItems[i]
+   if (other.type == item.type) wardrobeItems[i] = other.copy(equipped = equip && other.code == code)
+  }
+ }
+
  var routeDetailDelayMs: Long = 0
  override suspend fun getRouteDetail(routeId: String): RouteDetail {
   if (routeDetailDelayMs > 0) kotlinx.coroutines.delay(routeDetailDelayMs)

@@ -7,6 +7,7 @@ import pe.rupi.mobile.data.model.DailyChallenge
 import pe.rupi.mobile.data.model.DailyChallengeCompletion
 import pe.rupi.mobile.data.model.DailyGoalDashboard
 import pe.rupi.mobile.data.model.ProfileSummary
+import pe.rupi.mobile.data.model.Wardrobe
 import pe.rupi.mobile.data.model.QuestionFeedback
 import pe.rupi.mobile.data.remote.RupiRemoteDataSource
 
@@ -16,6 +17,9 @@ import pe.rupi.mobile.data.remote.RupiRemoteDataSource
 interface GamificationRepository {
  suspend fun getAchievements(): AchievementsOverview
  suspend fun getProfileSummary(): ProfileSummary
+ suspend fun getWardrobe(): Wardrobe
+ suspend fun unlockAccessory(code: String)
+ suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
  suspend fun getDailyChallenge(): DailyChallenge
@@ -41,6 +45,12 @@ class DefaultGamificationRepository(
  }
 
  override suspend fun getProfileSummary(): ProfileSummary = remote.getProfileSummary()
+
+ override suspend fun getWardrobe(): Wardrobe = remote.getWardrobe()
+
+ override suspend fun unlockAccessory(code: String) = remote.unlockAccessory(code)
+
+ override suspend fun equipAccessory(code: String, equip: Boolean) = remote.equipAccessory(code, equip)
 
  override suspend fun getDailyGoalDashboard(): DailyGoalDashboard =
   remote.getDailyGoalDashboard()

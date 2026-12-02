@@ -18,6 +18,8 @@ import android.widget.TextView
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.ProfileSummary
+import pe.rupi.mobile.ui.components.EquippedLook
+import pe.rupi.mobile.ui.components.RupiAvatar
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.ProfileUiState
 
@@ -29,7 +31,12 @@ import pe.rupi.mobile.ui.state.ProfileUiState
  * (#fffdf9, borde #e2d7c5, sombra sólida) y cajas de icono de color. La primera vez que se
  * muestra entra con un pequeño movimiento; las actualizaciones posteriores no lo repiten.
  */
-fun renderProfileSummary(scaffold: ScreenScaffold, host: LinearLayout, state: ProfileUiState) {
+fun renderProfileSummary(
+ scaffold: ScreenScaffold,
+ host: LinearLayout,
+ state: ProfileUiState,
+ onOpenWardrobe: () -> Unit = {}
+) {
  host.removeAllViews()
  scaffold.into(host) {
   val summary = state.summary
@@ -43,7 +50,7 @@ fun renderProfileSummary(scaffold: ScreenScaffold, host: LinearLayout, state: Pr
   val firstTime = host.tag == null
   host.tag = "animado"
   val blocks = listOf(
-   buildIdentity(summary),
+   buildIdentity(summary, onOpenWardrobe),
    buildPath(summary, firstTime)
   )
   blocks.forEach { addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }) }
@@ -132,7 +139,7 @@ private class AndeanBand(context: Context) : View(context) {
  }
 }
 
-private fun ScreenScaffold.buildIdentity(summary: ProfileSummary): LinearLayout {
+private fun ScreenScaffold.buildIdentity(summary: ProfileSummary, onOpenWardrobe: () -> Unit): LinearLayout {
  val context = currentContainer().context
  val hero = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
@@ -166,11 +173,24 @@ private fun ScreenScaffold.buildIdentity(summary: ProfileSummary): LinearLayout 
    setStroke(dp(2), RupiUi.SUN)
   }
  }, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
+  // Rupi con lo que lleve puesto (accesorios del armario) o con la skin inca si la equipó.
+ val inca = IncaSkin.has(context, "equipped")
+ podium.addView(
+  RupiAvatar.image(context, inca, EquippedLook.byType),
+  if (inca) FrameLayout.LayoutParams(dp(66), dp(66), Gravity.CENTER)
+  else FrameLayout.LayoutParams(dp(64), dp(68), Gravity.CENTER)
+ )
+ // La insignia avisa que el avatar se toca para cambiar el vestuario.
  podium.addView(ImageView(context).apply {
-  setImageResource(R.drawable.ic_rupi_mascot)
-  scaleType = ImageView.ScaleType.FIT_CENTER
+  setImageResource(R.drawable.ic_shirt)
+  setPadding(dp(4), dp(4), dp(4), dp(4))
+  background = RupiUi.rounded(RupiUi.ORANGE, dp(12).toFloat(), dp(2), Color.WHITE)
   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
- }, FrameLayout.LayoutParams(dp(60), dp(66), Gravity.CENTER))
+ }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.BOTTOM or Gravity.END))
+ podium.isClickable = true
+ podium.isFocusable = true
+ podium.contentDescription = "Cambiar el vestuario de Rupi"
+ podium.setOnClickListener { onOpenWardrobe() }
  top.addView(podium, 0, LinearLayout.LayoutParams(dp(74), dp(74)).apply { rightMargin = dp(10) })
  hero.addView(top)
 

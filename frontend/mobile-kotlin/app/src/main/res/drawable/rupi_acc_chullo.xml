@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado desde frontend/web-react/src/components/RupiCharacter.tsx: mismo lienzo y mismas coordenadas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="170dp"
+    android:viewportWidth="160"
+    android:viewportHeight="170">
+    <path
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M52 68 C50 44 64 28 84 28 C104 28 118 44 116 68 C108 65 95 62 84 62 C73 62 60 65 52 68 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="28" android:endX="0" android:endY="68">
+                <item android:offset="0" android:color="#ffc73c2a" />
+                <item android:offset="1" android:color="#ff872013" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#ffffd26a"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="1.8"
+        android:pathData="M78,25 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:pathData="M70,48 L74,43 L78,48 L74,53 Z" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:pathData="M84,48 L88,43 L92,48 L88,53 Z" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:pathData="M98,48 L102,43 L106,48 L102,53 Z" />
+    <path
+        android:fillColor="#ffb93b2a"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:pathData="M54 66 L50 82 L60 82 Z" />
+    <path
+        android:strokeColor="#ffffd26a"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M55 82 L55 90" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:pathData="M52.5,91 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0 Z" />
+</vector>

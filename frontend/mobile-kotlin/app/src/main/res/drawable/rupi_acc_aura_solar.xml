@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado desde frontend/web-react/src/components/RupiCharacter.tsx: mismo lienzo y mismas coordenadas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="170dp"
+    android:viewportWidth="160"
+    android:viewportHeight="170">
+    <path
+        android:pathData="M20,85 a62,62 0 1,0 124,0 a62,62 0 1,0 -124,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="82" android:centerY="85" android:gradientRadius="62">
+                <item android:offset="0" android:color="#bfffd26a" />
+                <item android:offset="0.65" android:color="#4cf95738" />
+                <item android:offset="1" android:color="#00f95738" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:strokeColor="#ffffd26a"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="butt"
+        android:strokeAlpha="0.7"
+        android:pathData="M136.00,85.00 A54,54 0 0,1 135.67,90.99 M134.88,95.92 A54,54 0 0,1 133.35,101.72 M131.58,106.40 A54,54 0 0,1 128.90,111.76 M126.23,115.98 A54,54 0 0,1 122.52,120.70 M119.04,124.29 A54,54 0 0,1 114.46,128.16 M110.33,130.97 A54,54 0 0,1 105.06,133.83 M100.44,135.75 A54,54 0 0,1 94.70,137.48 M89.80,138.43 A54,54 0 0,1 83.82,138.97 M78.82,138.91 A54,54 0 0,1 72.87,138.22 M67.99,137.15 A54,54 0 0,1 62.29,135.27 M57.73,133.24 A54,54 0 0,1 52.53,130.25 M48.47,127.33 A54,54 0 0,1 43.98,123.35 M40.60,119.67 A54,54 0 0,1 37.01,114.87 M34.44,110.58 A54,54 0 0,1 31.90,105.15 M30.25,100.43 A54,54 0 0,1 28.86,94.59 M28.20,89.64 A54,54 0 0,1 28.02,83.65 M28.37,78.66 A54,54 0 0,1 29.41,72.75 M30.76,67.94 A54,54 0 0,1 32.97,62.37 M35.27,57.93 A54,54 0 0,1 38.56,52.92 M41.72,49.04 A54,54 0 0,1 45.95,44.79 M49.82,41.63 A54,54 0 0,1 54.83,38.33 M59.26,36.02 A54,54 0 0,1 64.83,33.80 M69.64,32.43 A54,54 0 0,1 75.55,31.39 M80.53,31.02 A54,54 0 0,1 86.53,31.19 M91.48,31.84 A54,54 0 0,1 97.32,33.22 M102.04,34.86 A54,54 0 0,1 107.48,37.39 M111.77,39.95 A54,54 0 0,1 116.58,43.53 M120.27,46.90 A54,54 0 0,1 124.26,51.38 M127.18,55.43 A54,54 0 0,1 130.18,60.62 M132.23,65.18 A54,54 0 0,1 134.12,70.87 M135.20,75.75 A54,54 0 0,1 135.90,81.71" />
+</vector>

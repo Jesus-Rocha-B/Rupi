@@ -292,4 +292,70 @@ class MvvmViewModelsTest {
   assertTrue("El camino debe terminar de cargar", vm.routeDetailState.value.detail != null)
   assertTrue("La lección debe cargar", vm.lessonState.value.lesson != null)
  }
+
+ private fun gamificationVm(remote: FakeRupiRemoteDataSource) = GamificationViewModel(
+  DefaultGamificationRepository(remote),
+  DefaultAuthRepository(remote, SessionClientHolder(), FakeSessionAlertsDataSource())
+ )
+
+ @Test
+ fun `el armario carga lo del servidor y deja un solo accesorio puesto por tipo`() = runTest {
+  val remote = FakeRupiRemoteDataSource()
+  val vm = gamificationVm(remote)
+
+  vm.loadWardrobe()
+  testScheduler.advanceUntilIdle()
+  assertEquals(580, vm.wardrobeState.value.wardrobe?.totalXp)
+  assertTrue(vm.wardrobeState.value.wardrobe!!.equippedByType.isEmpty())
+
+  vm.equipAccessory("CHULLO_ANDINO", true)
+  testScheduler.advanceUntilIdle()
+  vm.equipAccessory("PONCHO_CUSQUENO", true)
+  testScheduler.advanceUntilIdle()
+  assertEquals(
+   mapOf("SOMBRERO" to "CHULLO_ANDINO", "VESTIMENTA" to "PONCHO_CUSQUENO"),
+   vm.wardrobeState.value.wardrobe!!.equippedByType
+  )
+
+  vm.equipAccessory("CHULLO_ANDINO", false)
+  testScheduler.advanceUntilIdle()
+  assertEquals(mapOf("VESTIMENTA" to "PONCHO_CUSQUENO"), vm.wardrobeState.value.wardrobe!!.equippedByType)
+  assertNull(vm.wardrobeState.value.busyCode)
+ }
+
+ @Test
+ fun `desbloquear con XP suficiente funciona y sin XP muestra lo que dice el servidor`() = runTest {
+  val remote = FakeRupiRemoteDataSource().apply { wardrobeXp = 100 }
+  val vm = gamificationVm(remote)
+  vm.loadWardrobe()
+  testScheduler.advanceUntilIdle()
+
+  vm.unlockAccessory("CORONA_INTI")
+  testScheduler.advanceUntilIdle()
+  assertTrue(vm.wardrobeState.value.notice?.text?.contains("Necesitas 350 XP") == true)
+  assertFalse(vm.wardrobeState.value.wardrobe!!.items.first { it.code == "CORONA_INTI" }.unlocked)
+  assertNull(vm.wardrobeState.value.busyCode)
+
+  remote.wardrobeXp = 580
+  vm.unlockAccessory("CORONA_INTI")
+  testScheduler.advanceUntilIdle()
+  assertTrue(vm.wardrobeState.value.wardrobe!!.items.first { it.code == "CORONA_INTI" }.unlocked)
+  assertNull(vm.wardrobeState.value.notice)
+ }
+
+ @Test
+ fun `no se puede equipar un accesorio bloqueado y clear vacia el armario`() = runTest {
+  val remote = FakeRupiRemoteDataSource()
+  val vm = gamificationVm(remote)
+  vm.loadWardrobe()
+  testScheduler.advanceUntilIdle()
+
+  vm.equipAccessory("CAPA_SUPER_RUPI", true)
+  testScheduler.advanceUntilIdle()
+  assertTrue(vm.wardrobeState.value.notice?.text?.contains("desbloquear") == true)
+  assertTrue(vm.wardrobeState.value.wardrobe!!.equippedByType.isEmpty())
+
+  vm.clear()
+  assertNull(vm.wardrobeState.value.wardrobe)
+ }
 }

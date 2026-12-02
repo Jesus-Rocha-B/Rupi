@@ -24,6 +24,7 @@ sealed interface NavDestination : Serializable {
  data object DailyGoal : NavDestination
  data object DailyChallenge : NavDestination
  data object Notifications : NavDestination
+ data object Wardrobe : NavDestination
  data class RouteDetail(val route: LearningRouteSummary) : NavDestination
  data class Lesson(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
  data class AiPractice(val topic: StudyTopic) : NavDestination
@@ -71,6 +72,14 @@ data class AchievementsUiState(
 data class ProfileUiState(
  val isLoading: Boolean = false,
  val summary: ProfileSummary? = null,
+ val notice: NoticeMessage? = null
+)
+
+/** Armario de Rupi: lo que ofrece el servidor y qué accesorio se está procesando (para bloquear su botón). */
+data class WardrobeUiState(
+ val isLoading: Boolean = false,
+ val wardrobe: pe.rupi.mobile.data.model.Wardrobe? = null,
+ val busyCode: String? = null,
  val notice: NoticeMessage? = null
 )
 

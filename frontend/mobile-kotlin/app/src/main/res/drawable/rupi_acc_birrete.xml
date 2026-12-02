@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado desde frontend/web-react/src/components/RupiCharacter.tsx: mismo lienzo y mismas coordenadas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="170dp"
+    android:viewportWidth="160"
+    android:viewportHeight="170">
+    <path
+        android:fillColor="#ff173e30"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="2"
+        android:pathData="M60 58 C60 48 106 48 106 58 Z" />
+    <path
+        android:fillColor="#ff212529"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M83,28 L128,42 L83,56 L38,42 Z" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="1.2"
+        android:pathData="M80,42 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z" />
+    <path
+        android:strokeColor="#ffffd26a"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M83 42 Q105 48 112 60" />
+    <path
+        android:fillColor="#ffffd26a"
+        android:strokeColor="#ff173e30"
+        android:strokeWidth="1"
+        android:pathData="M109,60 L115,60 L114,72 L110,72 Z" />
+</vector>
