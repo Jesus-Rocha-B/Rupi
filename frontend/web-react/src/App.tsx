@@ -3,6 +3,7 @@ import { DailyChallengeCard } from './features/dashboard/DailyChallengeCard'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Calculator,
@@ -912,6 +913,8 @@ function App() {
         {/* Pantalla 3: Mi Camino (Mapa interactivo despejado y enfocado en la lección actual) */}
         {currentView === 'camino' && (
           <>
+            {/* Ruta inexistente: sin encabezado ni barra de materias, para no aparentar una ruta cargada. */}
+            {errorType !== 'NOT_FOUND' && (
             <section className="course-heading" aria-labelledby="course-title">
               <div className="course-heading-layout">
                 <div className="course-heading-main">
@@ -988,9 +991,10 @@ function App() {
                 })()}
               </div>
             </section>
+            )}
 
             {/* Barra interactiva única para rutas oficiales RUPI: materias + Reto diario + Repasar y jugar + Cambiar roadmap en la misma línea */}
-            {!(
+            {errorType !== 'NOT_FOUND' && !(
               selectedRoute && (
                 routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
                 (selectedRoute as { category?: string }).category === 'COMUNIDAD'
@@ -1081,18 +1085,33 @@ function App() {
             )}
 
             {errorType === 'NOT_FOUND' && (
-              <section className="status-panel" role="alert">
-                <h2>Esta ruta ya no está disponible</h2>
-                <p>Puede haber cambiado tu inscripción. Consulta tus rutas de nuevo.</p>
-                <button
-                  className="status-action-btn"
-                  onClick={() => {
-                    resetView()
-                    setRouteId('')
-                  }}
-                >
-                  Volver a mis rutas
-                </button>
+              <section className="status-panel route-not-found" role="alert" aria-labelledby="route-not-found-title">
+                <div className="route-not-found-mascot" aria-hidden="true">
+                  <RupiCharacter mood="thinking" className="route-not-found-rupi" />
+                </div>
+                <h2 id="route-not-found-title">No encontramos esta ruta</h2>
+                <p>Revisa que el enlace esté bien escrito. Puede que la ruta ya no esté disponible o que no estés inscrito.</p>
+                <div className="route-not-found-actions">
+                  <button
+                    type="button"
+                    className="status-action-btn"
+                    onClick={() => {
+                      resetView()
+                      setRouteId('')
+                    }}
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    <span>Volver a mis rutas</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="status-action-btn secondary"
+                    onClick={() => setCurrentView('explorar')}
+                  >
+                    <Compass size={16} aria-hidden="true" />
+                    <span>Explorar roadmaps</span>
+                  </button>
+                </div>
               </section>
             )}
 
