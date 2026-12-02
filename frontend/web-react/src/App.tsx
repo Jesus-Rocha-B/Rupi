@@ -63,7 +63,7 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
-import { buildAppPath, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
+import { buildAppPath, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
 import { NotFoundPanel } from './components/NotFoundPanel'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
@@ -169,6 +169,13 @@ function App() {
   const [student, setStudent] = useState<Student | null>(null)
   // Alias que trae la URL del perfil (/perfil/<alias>); '' significa "mi perfil".
   const [profileAlias, setProfileAlias] = useState(INITIAL_PATH?.view === 'perfil' ? INITIAL_PATH.alias ?? '' : '')
+  // Reto diario: fecha que trae la URL (tal cual) y fecha del reto que devolvió la API (D-M-YYYY).
+  const [retoUrlDate, setRetoUrlDate] = useState(INITIAL_PATH?.view === 'reto-diario' ? INITIAL_PATH.date ?? '' : '')
+  const [retoLoadedDate, setRetoLoadedDate] = useState('')
+  // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
+  const retoPathDate = retoLoadedDate && (!retoUrlDate || normalizeChallengeDate(retoUrlDate) === retoLoadedDate)
+    ? retoLoadedDate
+    : retoUrlDate
   // Alias de la cuenta con sesión: el nombre de usuario normalizado, nunca el nombre para mostrar.
   const myAlias = slugifyAlias(student?.username)
   const foreignProfile = Boolean(myAlias && profileAlias && slugifyAlias(profileAlias) !== myAlias)
@@ -560,7 +567,9 @@ function App() {
       : currentView === 'perfil'
         // Un alias ajeno se queda en la URL mientras se muestra el error; sin alias se usa el propio.
         ? buildAppPath('perfil', profileAlias || myAlias)
-        : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
+        : currentView === 'reto-diario'
+          ? buildAppPath('reto-diario', retoPathDate)
+          : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
@@ -579,7 +588,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -611,6 +620,7 @@ function App() {
       setSelectedNode(null)
       if (parsed.view === 'camino') setRouteId(parsed.routeId)
       if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
+      if (parsed.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
       setCurrentView(parsed.view)
     }
     window.addEventListener('popstate', handlePopState)
@@ -651,7 +661,14 @@ function App() {
     }
     if (parsed?.view === 'camino') setRouteId(parsed.routeId)
     if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
+    if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
     setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
+  }
+
+  // El reto de hoy: /reto-diario, que pasa a /reto-diario/<fecha> en cuanto llega el reto.
+  function openDailyChallenge() {
+    setRetoUrlDate('')
+    setCurrentView('reto-diario')
   }
 
   // Mi perfil: la URL pasa a /perfil/<mi alias> (o /perfil si la sesión no trae nombre de usuario).
@@ -1041,6 +1058,9 @@ function App() {
           <DailyChallengeCard
             refreshTrigger={dailyGoalRefreshKey}
             onBack={() => setCurrentView('camino')}
+            requestedDate={retoUrlDate}
+            onLoadedDate={setRetoLoadedDate}
+            onGoToday={() => setRetoUrlDate('')}
             onCompleted={() => {
               setDailyGoalRefreshKey(n => n + 1)
               setReloadKey(value => value + 1)
@@ -1099,7 +1119,7 @@ function App() {
                           <button
                             type="button"
                             className="course-switch-tab review-nav"
-                            onClick={() => setCurrentView('reto-diario')}
+                            onClick={openDailyChallenge}
                           >
                             <Puzzle size={18} aria-hidden="true" />
                             <span>Reto diario</span>
@@ -1179,7 +1199,7 @@ function App() {
                       <button
                         type="button"
                         className="course-switch-tab review-nav"
-                        onClick={() => setCurrentView('reto-diario')}
+                        onClick={openDailyChallenge}
                       >
                         <Puzzle size={18} aria-hidden="true" />
                         <span>Reto diario</span>

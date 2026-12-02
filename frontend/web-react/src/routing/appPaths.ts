@@ -22,16 +22,13 @@ export interface ParsedAppPath {
   nodeId: string
   /** Solo en la vista perfil: el alias que trae la URL ('' en /perfil). */
   alias?: string
+  /** Solo en el reto diario: la fecha tal como viene en la URL ('' en /reto-diario). Se valida con normalizeChallengeDate. */
+  date?: string
 }
 
 const MAX_ALIAS_LENGTH = 30
 
-/**
- * Alias legible para la URL: "Ana Gómez_2" → "ana-gomez-2".
- * Misma lógica que RouteSlugs.normalizeAlias del backend: minúsculas, sin tildes, todo lo demás pasa a guion,
- * sin guiones en los extremos y como máximo 30 caracteres.
- */
-export function slugifyAlias(text: string | null | undefined): string {
+function slugify(text: string | null | undefined, maxLength: number): string {
   if (!text) return ''
   const slug = text
     .normalize('NFD')
@@ -39,7 +36,37 @@ export function slugifyAlias(text: string | null | undefined): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return slug.length > MAX_ALIAS_LENGTH ? slug.slice(0, MAX_ALIAS_LENGTH).replace(/-+$/, '') : slug
+  return slug.length > maxLength ? slug.slice(0, maxLength).replace(/-+$/, '') : slug
+}
+
+/**
+ * Alias legible para la URL: "Ana Gómez_2" → "ana-gomez-2".
+ * Misma lógica que RouteSlugs.normalizeAlias del backend: minúsculas, sin tildes, todo lo demás pasa a guion,
+ * sin guiones en los extremos y como máximo 30 caracteres.
+ */
+export function slugifyAlias(text: string | null | undefined): string {
+  return slugify(text, MAX_ALIAS_LENGTH)
+}
+
+/**
+ * Fecha del reto en la URL, formato D-M-YYYY sin ceros a la izquierda ("2-12-2026").
+ * Acepta también "02-12-2026"; devuelve null si no es una fecha real (31-2-2026, 0-1-2026, texto).
+ */
+export function normalizeChallengeDate(raw: string | null | undefined): string | null {
+  const match = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(raw ?? '')
+  if (!match) return null
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  if (month < 1 || month > 12 || day < 1) return null
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  if (day > daysInMonth) return null
+  return `${day}-${month}-${year}`
+}
+
+/** "2026-12-02" (fecha que envía la API) → "2-12-2026". Si no trae una fecha válida, usa la fecha local de hoy. */
+export function challengeDateFromIso(iso: string | null | undefined, today: Date = new Date()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '')
+  const fromApi = match ? normalizeChallengeDate(`${match[3]}-${match[2]}-${match[1]}`) : null
+  return fromApi ?? `${today.getDate()}-${today.getMonth() + 1}-${today.getFullYear()}`
 }
 
 const STANDALONE_VIEWS: Record<string, AppPathView> = {
@@ -84,6 +111,12 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return null
   }
 
+  if (first === 'reto-diario') {
+    if (rest.length === 0) return { view: 'reto-diario', routeId: '', nodeId: '', date: '' }
+    if (rest.length === 1 && rest[0]) return { view: 'reto-diario', routeId: '', nodeId: '', date: rest[0] }
+    return null
+  }
+
   if (rest.length === 0 && STANDALONE_VIEWS[first]) {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
@@ -97,6 +130,8 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
  */
 export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): string {
   if (view === 'perfil') return routeId ? `/perfil/${encodeURIComponent(routeId)}` : '/perfil'
+  // En el reto diario el segundo argumento es la fecha (D-M-YYYY).
+  if (view === 'reto-diario') return routeId ? `/reto-diario/${encodeURIComponent(routeId)}` : '/reto-diario'
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`
   if (view === 'leccion') {
     if (!routeId) return `/${CAMINO_ROOT}`

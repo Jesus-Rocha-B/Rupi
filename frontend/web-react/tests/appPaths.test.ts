@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAppPath, parseAppPath, sanitizeReturnPath, slugifyAlias } from '../src/routing/appPaths.ts'
+import {
+  buildAppPath,
+  challengeDateFromIso,
+  normalizeChallengeDate,
+  parseAppPath,
+  sanitizeReturnPath,
+  slugifyAlias,
+} from '../src/routing/appPaths.ts'
 
 test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
   assert.deepEqual(parseAppPath('/'), { view: 'inicio', routeId: '', nodeId: '' })
@@ -93,6 +100,35 @@ test('sanitizeReturnPath solo acepta rutas internas conocidas', () => {
   assert.equal(sanitizeReturnPath('/\\evil.com'), null)
   assert.equal(sanitizeReturnPath('/no-existe'), null)
   assert.equal(sanitizeReturnPath('/mi-camino/../login'), null)
+})
+
+test('/reto-diario y /reto-diario/:fecha abren el reto', () => {
+  assert.deepEqual(parseAppPath('/reto-diario'), { view: 'reto-diario', routeId: '', nodeId: '', date: '' })
+  assert.deepEqual(parseAppPath('/reto-diario/2-12-2026'), { view: 'reto-diario', routeId: '', nodeId: '', date: '2-12-2026' })
+  assert.equal(parseAppPath('/reto-diario/2-12-2026/extra'), null)
+  assert.equal(buildAppPath('reto-diario'), '/reto-diario')
+  assert.equal(buildAppPath('reto-diario', '2-12-2026'), '/reto-diario/2-12-2026')
+  assert.equal(parseAppPath(buildAppPath('reto-diario', '2-12-2026'))?.date, '2-12-2026')
+})
+
+test('normalizeChallengeDate acepta D-M-YYYY real y quita los ceros', () => {
+  assert.equal(normalizeChallengeDate('2-12-2026'), '2-12-2026')
+  assert.equal(normalizeChallengeDate('02-12-2026'), '2-12-2026')
+  assert.equal(normalizeChallengeDate('29-2-2028'), '29-2-2028')
+  assert.equal(normalizeChallengeDate('31-2-2026'), null)
+  assert.equal(normalizeChallengeDate('29-2-2026'), null)
+  assert.equal(normalizeChallengeDate('0-1-2026'), null)
+  assert.equal(normalizeChallengeDate('1-13-2026'), null)
+  assert.equal(normalizeChallengeDate('hoy'), null)
+  assert.equal(normalizeChallengeDate('2026-12-02'), null)
+  assert.equal(normalizeChallengeDate(''), null)
+})
+
+test('challengeDateFromIso usa la fecha de la API y, sin ella, la fecha local', () => {
+  assert.equal(challengeDateFromIso('2026-12-02'), '2-12-2026')
+  assert.equal(challengeDateFromIso('2026-01-09'), '9-1-2026')
+  assert.equal(challengeDateFromIso(null, new Date(2026, 11, 2)), '2-12-2026')
+  assert.equal(challengeDateFromIso('2026-02-31', new Date(2026, 0, 5)), '5-1-2026')
 })
 
 test('una lección sin ruta o sin parada cae al mapa', () => {
