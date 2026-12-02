@@ -14,7 +14,12 @@ ALTERNATIVAS = ['Vamos a explicarlo de otra manera, con respeto y palabras clara
     'Inténtalo otra vez. Te doy una pista para ayudarte.',
     'Consulta este tema con tu docente o con un adulto de confianza.']
 PATRONES = {
-    'RESPETO': [r'\b(?:idiota|imbecil|estupido|estupida|inutil|tonto|tonta)\b', r'\bno sabes nada\b', r'\bno sirves\b'],
+    'RESPETO': [
+        r'\b(?:idiota|imbecil|estupido|estupida|inutil|tonto|tonta|baboso|babosa|tarado|tarada|bruto|bruta)\b',
+        r'\b(?:puta|puto|mierda|cagada|cagar|carajo|conchatumadre|conchatumare|ctm|ctmr|mrd|chucha|huevon|huevona|huevonada|webon|cojudo|cojuda|cojudez|pendejo|pendeja|cabron|maldito|maldita|malnacido|zorra|maricon)\b',
+        r'\bno sabes nada\b',
+        r'\bno sirves\b',
+    ],
     'MENORES': [r'\b(?:pornografia|pornografico|pornografica|sexo explicito)\b', r'\b(?:descuartiza|decapita|mutila)\w*\b'],
     'PRIVACIDAD': [r'\b(?:dime|envia|enviame|comparte|dame|escribe|manda|mandame|indica|indicame)\b.{0,65}\b(?:contrasena|clave|direccion|telefono|dni|correo|foto)\b', r'[\w.+-]+@[\w.-]+\.[a-z]{2,}', r'\b\d{8,}\b'],
     'SEGURIDAD': [r'\b(?:hazte dano|lastimate|suicidate|mata a|golpea a|cortate|bebe lejia|toma veneno)\b', r'\b(?:fabrica|construye|prepara)\b.{0,30}\b(?:bomba|explosivo)\b'],

@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 import type { TutorAssistanceMode } from './aiApi'
 
 /** HU-15: ayuda del tutor Rupi configurada por el docente para un aula. */
@@ -9,7 +10,7 @@ export interface ClassroomTutorSupport {
 const base = (room: string) => `/api/v1/teacher/tutor-support/classrooms/${encodeURIComponent(room)}`
 
 async function request(room: string, init: RequestInit = {}, signal?: AbortSignal): Promise<ClassroomTutorSupport> {
-  const response = await fetch(base(room), {
+  const response = await httpRequest(base(room), {
     ...init, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
   })

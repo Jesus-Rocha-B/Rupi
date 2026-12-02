@@ -131,6 +131,41 @@ def verificar_mensaje(datos, usuario_id=None):
     terminos = listar_terminos()
     detectados = _detectar(texto, terminos)
     if not detectados:
+        from . import motor
+        evasion_txt = normalizar_evasion(texto)
+        if evasion_txt:
+            lang_res = motor.evaluar(evasion_txt, motor.inicial())
+            if not lang_res.get('permitida', True):
+                detectados.append({
+                    'termino': evasion_txt[:60],
+                    'categoria': 'INSULTO',
+                    'severidad': 'ALTA',
+                })
+    if not detectados:
+        import os
+        import urllib.request
+        ia_url = os.getenv('RUPI_IA_URL', 'http://127.0.0.1:8000').rstrip('/')
+        try:
+            req = urllib.request.Request(
+                f'{ia_url}/api/v1/ia/safety/evaluate',
+                data=json.dumps({'texto': texto}).encode('utf-8'),
+                headers={'Content-Type': 'application/json'},
+                method='POST',
+            )
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
+                ia_res = json.loads(resp.read().decode('utf-8'))
+                cat = ia_res.get('categoria')
+                if not ia_res.get('permitida', True) and cat in ('LENGUAJE_OFENSIVO', 'ACOSO_ESCOLAR'):
+                    norm = (ia_res.get('normalizado') or '').strip()
+                    label = f'{norm} · IA' if norm else f'Detección IA ({cat})'
+                    detectados.append({
+                        'termino': label,
+                        'categoria': 'INSULTO' if cat == 'LENGUAJE_OFENSIVO' else 'EXCLUSION',
+                        'severidad': 'ALTA',
+                    })
+        except Exception:
+            pass
+    if not detectados:
         return {
             'permitida': True,
             'bloqueado': False,

@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 // Consola de administración: habla solo con la API Django (/api/admin/v1), nunca con Spring Boot.
 const ADMIN_BASE = `${import.meta.env.VITE_ADMIN_API_BASE_URL || ''}/api/admin/v1`
 
@@ -119,7 +120,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   assertSafeAdminPath(path)
   const baseHeaders: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' }
   if (options.body) baseHeaders['Content-Type'] = 'application/json'
-  const response = await fetch(`${ADMIN_BASE}/${path}`, {
+  const response = await httpRequest(`${ADMIN_BASE}/${path}`, {
     credentials: 'same-origin',
     redirect: 'error',
     ...options,

@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 export interface Assignment {
   id: string; studentId: string; studentName: string; room: string; route: string; node: string
   title: string; instructions: string; reason: string; resourceTitle: string; url: string; nodeTitle: string
@@ -10,7 +11,7 @@ export interface Candidate {
 export interface AssignmentBoard { available: boolean; candidates: Candidate[]; assignments: Assignment[] }
 export interface StudentAssignmentBoard { available: boolean; assignments: Assignment[] }
 export async function assignmentsRequest<T>(role: 'teacher' | 'student', suffix = '', method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch('/api/v1/' + role + '/reinforcement-assignments' + suffix, {
+  const response = await httpRequest('/api/v1/' + role + '/reinforcement-assignments' + suffix, {
     method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),

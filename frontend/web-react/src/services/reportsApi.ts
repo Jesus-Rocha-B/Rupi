@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 import { ApiError } from './learningRoutesApi'
 export interface ReportClassroom { id: string; name: string; grade: number }
 export interface ReportRoute { id: string; title: string; version: number; state: string }
@@ -14,7 +15,7 @@ export interface ResultsReport {
 }
 export const REPORTS_BASE = '/api/v1/teacher/results-reports'
 export async function reportsResponse(path: string, signal?: AbortSignal) {
-  const response = await fetch(REPORTS_BASE + path, { credentials: 'same-origin',
+  const response = await httpRequest(REPORTS_BASE + path, { credentials: 'same-origin',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000) })
   if (!response.ok) throw new ApiError(response.status, 'No pudimos consultar los resultados. Verifica tu conexión y el acceso al aula.')
   return response

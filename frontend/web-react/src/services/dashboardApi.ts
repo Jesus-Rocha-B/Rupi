@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 /**
  * dashboardApi.ts
  * Cliente API para el panel principal y resumen métrico del estudiante (HU-33).
@@ -110,7 +111,7 @@ export async function fetchDashboardSummary(
   }
 
   try {
-    const res = await fetch(`${BASE_URL}/student/dashboard/summary`, {
+    const res = await httpRequest(`${BASE_URL}/student/dashboard/summary`, {
       method: 'GET',
       headers,
       credentials: 'same-origin',

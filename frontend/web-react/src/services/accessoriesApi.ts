@@ -45,7 +45,7 @@ export async function fetchWardrobe(signal?: AbortSignal): Promise<StudentWardro
 }
 
 export async function unlockAccessory(codigo: string): Promise<AccessoryItem> {
-  const res = await fetch(
+  const res = await fetchWithRetry(
     `/api/v1/student/accessories/${encodeURIComponent(codigo)}/unlock`,
     buildOptions({ method: 'POST' })
   )
@@ -60,7 +60,7 @@ export async function unlockAccessory(codigo: string): Promise<AccessoryItem> {
 
 export async function equipAccessory(codigo: string, equip = true): Promise<AccessoryItem[]> {
   const flag = encodeURIComponent(String(Boolean(equip)))
-  const res = await fetch(
+  const res = await fetchWithRetry(
     `/api/v1/student/accessories/${encodeURIComponent(codigo)}/equip?equip=${flag}`,
     buildOptions({ method: 'PUT' })
   )

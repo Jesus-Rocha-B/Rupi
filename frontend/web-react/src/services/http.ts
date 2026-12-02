@@ -5,9 +5,15 @@
  * (a los 400 ms y a los 1200 ms). Nunca se reintentan escrituras ni respuestas 4xx, y una cancelación (AbortError)
  * no se reintenta ni se muestra: es el aviso normal de que la pantalla ya no necesita esa respuesta.
  */
+import axios from 'axios'
 import { isAbortError } from '../routing/caminoRef.ts'
 
 export { isAbortError }
+
+export const apiClient = axios.create({
+  withCredentials: true,
+  validateStatus: () => true,
+})
 
 export const CONNECTION_MESSAGE = 'No pudimos conectar con Rupi. Revisa tu conexión e inténtalo de nuevo.'
 
@@ -61,15 +67,71 @@ function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
   })
 }
 
+const NULL_BODY_STATUS = new Set([204, 205, 304])
+
+function normalizeHeaders(raw?: HeadersInit): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!raw) return out
+  new Headers(raw).forEach((value, key) => {
+    out[key] = value
+  })
+  return out
+}
+
+export async function axiosTransport(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  const headers = normalizeHeaders(init.headers)
+  if (init.body instanceof FormData) {
+    delete headers['content-type']
+    delete headers['Content-Type']
+  }
+  try {
+    const res = await apiClient.request<ArrayBuffer>({
+      url,
+      method: (init.method ?? 'GET').toUpperCase(),
+      headers,
+      data: init.body,
+      withCredentials: init.credentials !== 'omit',
+      signal: init.signal ?? undefined,
+      responseType: 'arraybuffer',
+    })
+    const resHeaders = new Headers()
+    Object.entries(res.headers).forEach(([key, value]) => {
+      if (Array.isArray(value)) {
+        value.forEach(v => resHeaders.append(key, String(v)))
+      } else if (value !== undefined) {
+        resHeaders.set(key, String(value))
+      }
+    })
+    const body = NULL_BODY_STATUS.has(res.status) ? null : res.data
+    return new Response(body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: resHeaders,
+    })
+  } catch (error) {
+    if (axios.isCancel(error) || init.signal?.aborted) {
+      throw init.signal?.reason ?? new DOMException('Cancelado', 'AbortError')
+    }
+    if (axios.isAxiosError(error)) {
+      if (error.code === 'ECONNABORTED') {
+        throw new DOMException(error.message, 'TimeoutError')
+      }
+      throw new TypeError(error.message || 'Network Error', { cause: error })
+    }
+    throw error
+  }
+}
+
 /**
- * fetch con reintento para lecturas: solo GET/HEAD, solo ante fallo de red o 502/503/504, y nunca después de que
- * la petición se canceló. Las escrituras pasan tal cual, sin reintento.
+ * Petición HTTP vía Axios con reintento para lecturas: solo GET/HEAD, solo ante fallo de red o 502/503/504,
+ * y nunca después de que la petición se canceló. Las escrituras pasan tal cual, sin reintento.
  */
 export async function fetchWithRetry(
   input: RequestInfo | URL,
   init: RequestInit = {},
   delays: readonly number[] = RETRY_DELAYS_MS,
-  fetcher: typeof fetch = fetch,
+  fetcher: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> = axiosTransport,
 ): Promise<Response> {
   if (!isReadOnly(init)) return fetcher(input, init)
   for (let attempt = 0; ; attempt++) {
@@ -83,6 +145,8 @@ export async function fetchWithRetry(
     await wait(delays[attempt], init.signal)
   }
 }
+
+export const httpRequest = fetchWithRetry
 
 /**
  * Texto para mostrar a la persona, o null si no hay nada que mostrar (una cancelación).

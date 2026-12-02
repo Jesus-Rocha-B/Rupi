@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 import { ApiError } from './learningRoutesApi'
 export interface EvaluationReminder {
   id: string
@@ -8,7 +9,7 @@ export interface EvaluationReminder {
   read: boolean
 }
 export async function remindersRequest<T>(routeId: string, suffix = '', options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api/v1/student/learning-routes/${encodeURIComponent(routeId)}/reminders${suffix}`, {
+  const response = await httpRequest(`/api/v1/student/learning-routes/${encodeURIComponent(routeId)}/reminders${suffix}`, {
     ...options, credentials: 'same-origin',
     signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     headers: { 'X-Requested-With': 'XMLHttpRequest' },

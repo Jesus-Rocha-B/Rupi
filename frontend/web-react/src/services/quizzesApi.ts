@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 export interface QuizQuestion {
  id: string; text: string; options: { id: string; text: string }[]
  selectedOption: string | null; correct: boolean | null; explanation: string | null; correctOption: string | null
@@ -11,7 +12,7 @@ export const HINT_LEVEL_LABEL: Record<QuizHint['level'], string> = {
 export interface QuizAvailability { configured: boolean; reviewedAvailable: boolean; practice: QuizView | null }
 export interface QuizReview { id: string; topic: string; state: string; provider: string; model: string; questions: QuizQuestion[]; reports: string[] }
 export async function quizRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
- const response = await fetch('/api/v1/' + path, {
+ const response = await httpRequest('/api/v1/' + path, {
   method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
   body: body === undefined ? undefined : JSON.stringify(body),
   signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : AbortSignal.timeout(45000),

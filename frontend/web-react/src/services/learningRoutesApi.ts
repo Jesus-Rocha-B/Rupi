@@ -301,7 +301,7 @@ export async function downloadUnitPackage(
 }
 export async function downloadStudyPackage(path: string, fallbackName: string, signal?: AbortSignal): Promise<UnitPackage> {
   const timeout = AbortSignal.timeout(60000)
-  const response = await fetch(`${API_BASE}/api/v1/${path}`, {
+  const response = await fetchWithRetry(`${API_BASE}/api/v1/${path}`, {
     credentials: 'same-origin',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })

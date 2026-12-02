@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 /**
  * dailyGoalApi.ts
  * Cliente API para el indicador gráfico y meta de progreso diario del estudiante (HU-34).
@@ -35,7 +36,7 @@ export interface DailyGoalOverview {
 }
 
 export async function fetchDailyGoalOverview(signal?: AbortSignal): Promise<DailyGoalOverview> {
-  const res = await fetch(`${BASE_URL}/student/daily-goal`, {
+  const res = await httpRequest(`${BASE_URL}/student/daily-goal`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -55,7 +56,7 @@ export async function updateDailyGoalTarget(
   target: number,
   signal?: AbortSignal
 ): Promise<DailyGoalOverview> {
-  const res = await fetch(`${BASE_URL}/student/daily-goal/target?target=${target}`, {
+  const res = await httpRequest(`${BASE_URL}/student/daily-goal/target?target=${target}`, {
     method: 'PUT',
     headers: {
       Accept: 'application/json',
@@ -85,7 +86,7 @@ export interface ScoreComparison {
 }
 
 export async function fetchScoreComparison(signal?: AbortSignal): Promise<ScoreComparison> {
-  const res = await fetch(`${BASE_URL}/student/daily-goal/comparison`, {
+  const res = await httpRequest(`${BASE_URL}/student/daily-goal/comparison`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',

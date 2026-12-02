@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 /**
  * Servicio de integración con la IA de RUPI (FastAPI / Gemini Flash)
  */
@@ -44,7 +45,7 @@ export interface TutorSupport { mode: TutorAssistanceMode; classroomName: string
 export async function fetchTutorSupport(routeId: string, signal?: AbortSignal): Promise<TutorSupport> {
   const fallback: TutorSupport = { mode: 'PISTAS_GUIADAS', classroomName: null, source: 'PREDETERMINADO' }
   try {
-    const res = await fetch(`/api/v1/student/tutor-support?routeId=${encodeURIComponent(routeId)}`, {
+    const res = await httpRequest(`/api/v1/student/tutor-support?routeId=${encodeURIComponent(routeId)}`, {
       credentials: 'same-origin',
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
     })
@@ -84,7 +85,7 @@ export async function generateRoadmapFromFile(
     formData.append('subjectCode', subjectCode)
   }
 
-  const res = await fetch('/api/v1/ia/roadmap/generate-from-file', {
+  const res = await httpRequest('/api/v1/ia/roadmap/generate-from-file', {
     method: 'POST',
     body: formData,
   })
@@ -103,7 +104,7 @@ export async function generateRoadmapFromText(
   gradeNumber?: number,
   subjectCode?: string
 ): Promise<GeneratedRoadmap> {
-  const res = await fetch('/api/v1/ia/roadmap/generate-from-text', {
+  const res = await httpRequest('/api/v1/ia/roadmap/generate-from-text', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, gradeNumber, subjectCode }),
@@ -123,7 +124,7 @@ export async function askRupiTutor(
   context?: ChatContext,
   history?: ChatMessage[]
 ): Promise<string> {
-  const res = await fetch('/api/v1/ia/tutor/chat', {
+  const res = await httpRequest('/api/v1/ia/tutor/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message, context, history }),
@@ -148,7 +149,7 @@ export interface TutorConsent {
 }
 
 export async function fetchTutorConsent(signal?: AbortSignal): Promise<TutorConsent> {
-  const res = await fetch('/api/v1/student/tutor/consent', {
+  const res = await httpRequest('/api/v1/student/tutor/consent', {
     credentials: 'same-origin',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
   })
@@ -161,7 +162,7 @@ export async function updateTutorConsent(
   tutorName?: string,
   relation?: string
 ): Promise<TutorConsent> {
-  const res = await fetch('/api/v1/student/tutor/consent', {
+  const res = await httpRequest('/api/v1/student/tutor/consent', {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },

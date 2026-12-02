@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 import { ApiError } from './learningRoutesApi'
 
 /** Racha de días seguidos con alguna parada completada (historia 30). Se calcula en el servidor en hora de Perú. */
@@ -9,7 +10,7 @@ export interface StudyStreak {
 }
 
 export async function fetchStudyStreak(signal?: AbortSignal): Promise<StudyStreak> {
-  const response = await fetch('/api/v1/student/streak', {
+  const response = await httpRequest('/api/v1/student/streak', {
     credentials: 'same-origin',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     headers: { 'X-Requested-With': 'XMLHttpRequest' },

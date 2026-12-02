@@ -1,3 +1,4 @@
+import { httpRequest } from './http'
 export interface TeacherGrade {
   number: number
   name: string
@@ -151,7 +152,7 @@ async function teacherRequest<T>(path: string, options: RequestInit = {}): Promi
   const headers = new Headers(options.headers || {})
   headers.set('X-Requested-With', 'XMLHttpRequest')
 
-  const res = await fetch(url, {
+  const res = await httpRequest(url, {
     ...options,
     headers,
     credentials: 'same-origin',
@@ -249,7 +250,7 @@ export const uploadTeacherMaterial = async (file: File): Promise<UploadMaterialR
   const formData = new FormData()
   formData.append('file', file)
 
-  const res = await fetch('/api/v1/teacher/materials/upload', {
+  const res = await httpRequest('/api/v1/teacher/materials/upload', {
     method: 'POST',
     body: formData,
     credentials: 'same-origin',

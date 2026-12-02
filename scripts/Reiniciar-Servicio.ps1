@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Script de reinicio y recuperación automática de servicios críticos de RUPI (HU-47).
 .DESCRIPTION
@@ -116,13 +116,13 @@ if ($Servicio -in @('mysql', 'todos')) {
     $esRemota = $dbHost -notin @('127.0.0.1', 'localhost', '::1')
 
     if ($esRemota) {
-        Write-Host "[VERIFICACIÓN] Base de datos en host remoto/cloud ($($dbHost):$($dbPort))..." -ForegroundColor Cyan
+        Write-Host "[VERIFICACIÓN] Base de datos en host remoto/cloud (${dbHost}:${dbPort})..." -ForegroundColor Cyan
         $ok = Wait-TcpPort -Port $dbPort -TimeoutSeconds 10 -HostName $dbHost
         $resultados += [PSCustomObject]@{
             Servicio = 'mysql'
             Puerto = $dbPort
             Exito = $ok
-            Mensaje = $(if ($ok) { "Base de datos remota ($dbHost) operativa en puerto $dbPort." } else { "Base de datos remota ($($dbHost):$($dbPort)) inaccesible. Verifique firewall o conexión de red." })
+            Mensaje = $(if ($ok) { "Base de datos remota ($dbHost) operativa en puerto $dbPort." } else { "Base de datos remota (${dbHost}:${dbPort}) inaccesible. Verifique firewall o conexión de red." })
         }
     } else {
         Write-Host "[REINICIO] Restableciendo Base de Datos MySQL local..." -ForegroundColor Cyan
@@ -158,6 +158,11 @@ if ($Servicio -in @('mysql', 'todos')) {
 if ($Servicio -in @('ia', 'todos')) {
     Write-Host "[REINICIO] Restableciendo Microservicio de IA..." -ForegroundColor Cyan
     Stop-RupiProcess 'ia.pid' 8000
+
+    $cargarIa = "$root\scripts\Cargar-IA.ps1"
+    if (Test-Path $cargarIa) {
+        . $cargarIa
+    }
 
     $iaPython = "$root\backend\service-ia\.venv\Scripts\python.exe"
     if (!(Test-Path $iaPython)) {

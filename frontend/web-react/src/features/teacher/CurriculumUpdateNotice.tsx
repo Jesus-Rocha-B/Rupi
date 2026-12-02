@@ -1,3 +1,4 @@
+import { httpRequest } from '../../services/http'
 import { useEffect, useState } from 'react'
 import { ArrowRight, BookMarked, CheckCircle2, ExternalLink } from 'lucide-react'
 import './CurriculumUpdateNotice.css'
@@ -25,7 +26,7 @@ export function CurriculumUpdateNotice({ routeId, onUpdated }: { routeId: string
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(base(routeId), { credentials: 'same-origin', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
+    httpRequest(base(routeId), { credentials: 'same-origin', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
       .then(r => (r.ok ? r.json() : null)).then((data: Plan | null) => { if (!controller.signal.aborted) setPlan(data) })
       .catch(() => { /* Sin aviso si no se pudo consultar: el editor sigue funcionando. */ })
     return () => controller.abort()
@@ -34,7 +35,7 @@ export function CurriculumUpdateNotice({ routeId, onUpdated }: { routeId: string
   async function apply() {
     setBusy(true); setError('')
     try {
-      const response = await fetch(base(routeId), { method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(20000) })
+      const response = await httpRequest(base(routeId), { method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(20000) })
       const data = await response.json().catch(() => null)
       if (!response.ok) throw new Error(data?.detail || 'No pudimos actualizar la ruta. Inténtalo otra vez.')
       setDone(`Listo: tu ruta ya sigue ${data.toVersion}. Tus paradas y el avance de tus estudiantes se conservaron.`)
