@@ -4870,6 +4870,24 @@ body, button, input, select, textarea {
   gap: 12px;
 }
 
+/* Barra de materias de las rutas oficiales: sin fondo propio, como el encabezado de las rutas de comunidad.
+   Las pestañas de área quedan a la izquierda y Reto diario / Repasar y jugar / Cambiar roadmap a la derecha. */
+.course-switch-bar.route-switch-bar {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.route-switch-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
 .course-heading-actions {
   display: flex;
   align-items: center;

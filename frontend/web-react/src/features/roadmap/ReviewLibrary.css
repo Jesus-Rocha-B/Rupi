@@ -1,4 +1,4 @@
-.course-switch-bar .review-nav { margin-left:auto; flex-shrink:0; background:#ffd26a; color:#173e30; border:2px solid #b98628; border-radius:14px; box-shadow:0 3px 0 #b98628; min-height:48px; }
+.course-switch-bar .review-nav { flex-shrink:0; }
 .course-switch-bar:has(.review-nav) { flex-wrap:wrap; overflow-x:visible; }
 .review-library-page { width:100%; margin:0; padding:16px 24px 28px; box-sizing:border-box; }
 .review-library-page.is-detail { display:flex; align-items:flex-start; justify-content:center; gap:16px; }

@@ -1035,7 +1035,7 @@ function App() {
                 (selectedRoute as { category?: string }).category === 'COMUNIDAD'
               )
             ) && (
-              <nav className="course-switch-bar" aria-label="Cambiar de materia">
+              <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
                 <button
                   type="button"
                   className={`course-switch-tab ${selectedCourse === 'COMUNICACION' ? 'active comunicacion' : ''}`}
@@ -1069,7 +1069,8 @@ function App() {
                   <span>Ciencia y Tecnología</span>
                 </button>
 
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginLeft: 'auto', flexShrink: 0 }}>
+                {/* Mismos botones que el encabezado de las rutas de comunidad (course-switch-tab review-nav + change-grade-btn). */}
+                <div className="course-heading-meta route-switch-actions">
                   {student.role === 'ESTUDIANTE' && (
                     <>
                       <button
