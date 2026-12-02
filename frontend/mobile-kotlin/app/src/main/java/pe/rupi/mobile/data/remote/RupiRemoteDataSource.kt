@@ -57,7 +57,9 @@ interface RupiRemoteDataSource {
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
  suspend fun getExperience(): ExperienceSummary
  suspend fun getStreak(): StreakSummary
- suspend fun getLeaderboard(): ClassroomLeaderboard
+ suspend fun getLeaderboard(sort: String = LeaderboardPrivacy.SORT_XP): ClassroomLeaderboard
+ suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy
+ suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getBadges(): List<StudentBadge>
  suspend fun getProfileSummary(): ProfileSummary
  suspend fun getWardrobe(): Wardrobe
@@ -266,9 +268,25 @@ class DefaultRupiRemoteDataSource(
   StreakSummary(days = json.optInt("days"), atRisk = json.optBoolean("atRisk"))
  }
 
- override suspend fun getLeaderboard(): ClassroomLeaderboard = withContext(ioDispatcher) {
-  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard"))
+ /** `?sort=XP|RACHA` como fetchClassroomLeaderboard de la web. */
+ override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard = withContext(ioDispatcher) {
+  val safeSort = if (sort == LeaderboardPrivacy.SORT_STREAK) LeaderboardPrivacy.SORT_STREAK else LeaderboardPrivacy.SORT_XP
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard?sort=$safeSort"))
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), json, JSONArray()).leaderboard
+ }
+
+ override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = withContext(ioDispatcher) {
+  RupiJsonMapper.parseLeaderboardPrivacy(JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard/privacy")))
+ }
+
+ override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy = withContext(ioDispatcher) {
+  val body = JSONObject()
+   .put("mostrarEnClasificacion", privacy.mostrarEnClasificacion)
+   .put("aliasPublico", privacy.aliasPublico?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+   .put("mostrarComo", privacy.mostrarComo)
+  RupiJsonMapper.parseLeaderboardPrivacy(
+   JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard/privacy", "PUT", body))
+  )
  }
 
  override suspend fun getBadges(): List<StudentBadge> = withContext(ioDispatcher) {

@@ -176,9 +176,21 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  override suspend fun getStreak(): StreakSummary = StreakSummary(3, false)
  /** Pausa de la red simulada para que una carga siga en curso cuando empieza otra. */
  var leaderboardDelayMs: Long = 0
- override suspend fun getLeaderboard(): ClassroomLeaderboard {
+ val leaderboardSorts = mutableListOf<String>()
+ var leaderboardPrivacy = LeaderboardPrivacy(true, "puma_lector", LeaderboardPrivacy.ALIAS)
+ val privacyUpdates = mutableListOf<LeaderboardPrivacy>()
+ var privacyError: Exception? = null
+ override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard {
   if (leaderboardDelayMs > 0) kotlinx.coroutines.delay(leaderboardDelayMs)
-  return ClassroomLeaderboard("3A", 1, 20, emptyList())
+  leaderboardSorts += sort
+  return ClassroomLeaderboard("3A", 1, 20, emptyList(), sortBy = sort, myPrivacy = leaderboardPrivacy)
+ }
+ override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = leaderboardPrivacy
+ override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy {
+  privacyError?.let { throw it }
+  privacyUpdates += privacy
+  leaderboardPrivacy = privacy
+  return privacy
  }
  override suspend fun getBadges(): List<StudentBadge> = emptyList()
  override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =

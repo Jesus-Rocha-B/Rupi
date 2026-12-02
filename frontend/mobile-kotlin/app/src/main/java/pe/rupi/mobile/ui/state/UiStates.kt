@@ -75,7 +75,13 @@ data class LessonUiState(
 data class AchievementsUiState(
  val isLoading: Boolean = false,
  val overview: AchievementsOverview? = null,
- val notice: NoticeMessage? = null
+ val notice: NoticeMessage? = null,
+ /** Orden de la tabla del aula: XP o RACHA. */
+ val sort: String = pe.rupi.mobile.data.model.LeaderboardPrivacy.SORT_XP,
+ val leaderboardLoading: Boolean = false,
+ val leaderboardError: String? = null,
+ val privacySaving: Boolean = false,
+ val privacyMessage: NoticeMessage? = null
 )
 
 data class ProfileUiState(

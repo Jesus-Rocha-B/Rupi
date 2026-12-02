@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pe.rupi.mobile.data.model.DailyChallengeCompletion
+import pe.rupi.mobile.data.model.LeaderboardPrivacy
+import pe.rupi.mobile.data.remote.RupiHttpException
+import pe.rupi.mobile.ui.state.NoticeMessage
+import pe.rupi.mobile.ui.state.NoticeTone
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.data.repository.GamificationRepository
 import pe.rupi.mobile.ui.state.AchievementsUiState
@@ -26,6 +30,8 @@ class GamificationViewModel(
  private var dailyGoalJob: Job? = null
  private var challengeJob: Job? = null
  private var wardrobeJob: Job? = null
+ private var leaderboardJob: Job? = null
+ private var privacyJob: Job? = null
 
  private val _achievementsState = MutableStateFlow(AchievementsUiState())
  val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
@@ -51,8 +57,87 @@ class GamificationViewModel(
    authRepository = authRepository,
    onError = { msg -> _achievementsState.value = _achievementsState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
-   val overview = gamificationRepository.getAchievements()
-   _achievementsState.value = AchievementsUiState(isLoading = false, overview = overview, notice = null)
+   val overview = gamificationRepository.getAchievements(_achievementsState.value.sort)
+   _achievementsState.value = _achievementsState.value.copy(isLoading = false, overview = overview, notice = null, leaderboardError = null)
+  }
+ }
+
+ /** Cambia el orden de la tabla (Por Puntos XP / Por Racha de Estudio) y la vuelve a pedir con `?sort=`. */
+ fun setLeaderboardSort(sort: String) {
+  val current = _achievementsState.value
+  if (current.sort == sort && !current.leaderboardLoading) return
+  _achievementsState.value = current.copy(sort = sort)
+  refreshLeaderboard()
+ }
+
+ private fun refreshLeaderboard(afterSave: NoticeMessage? = null) {
+  val sort = _achievementsState.value.sort
+  _achievementsState.value = _achievementsState.value.copy(leaderboardLoading = true, leaderboardError = null)
+  leaderboardJob?.cancel()
+  leaderboardJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _achievementsState.value = _achievementsState.value.copy(leaderboardLoading = false, leaderboardError = msg) }
+  ) {
+   val board = gamificationRepository.getLeaderboard(sort)
+   val state = _achievementsState.value
+   _achievementsState.value = state.copy(
+    leaderboardLoading = false,
+    overview = state.overview?.copy(leaderboard = board),
+    privacyMessage = afterSave ?: state.privacyMessage
+   )
+  }
+ }
+
+ /** Si el servidor no mandó `myPrivacy` con la tabla, se consulta aparte (GET /leaderboard/privacy). */
+ fun loadLeaderboardPrivacy() {
+  val overview = _achievementsState.value.overview ?: return
+  if (overview.leaderboard.myPrivacy != null) return
+  privacyJob?.cancel()
+  privacyJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { _achievementsState.value = _achievementsState.value.copy(privacyMessage = NoticeMessage(LeaderboardPrivacy.PRIVACY_LOAD_ERROR, NoticeTone.ERROR)) }
+  ) {
+   val privacy = gamificationRepository.getLeaderboardPrivacy()
+   val state = _achievementsState.value
+   _achievementsState.value = state.copy(
+    overview = state.overview?.let { it.copy(leaderboard = it.leaderboard.copy(myPrivacy = privacy)) }
+   )
+  }
+ }
+
+ /** Guarda visibilidad, nombre o seudónimo y recarga la tabla, como handleSavePrivacy de la web. */
+ fun saveLeaderboardPrivacy(privacy: LeaderboardPrivacy, onSaved: (LeaderboardPrivacy) -> Unit = {}) {
+  val current = _achievementsState.value
+  if (current.privacySaving) return
+  LeaderboardPrivacy.aliasProblem(privacy.aliasPublico)?.let {
+   _achievementsState.value = current.copy(privacyMessage = NoticeMessage(it, NoticeTone.ERROR))
+   return
+  }
+  _achievementsState.value = current.copy(privacySaving = true, privacyMessage = null)
+  privacyJob?.cancel()
+  privacyJob = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _achievementsState.value = _achievementsState.value.copy(privacySaving = false, privacyMessage = NoticeMessage(msg, NoticeTone.ERROR)) }
+  ) {
+   val saved = try {
+    gamificationRepository.updateLeaderboardPrivacy(privacy)
+   } catch (e: RupiHttpException) {
+    // El servidor no envía su texto (include-message: never): se usa el mismo mensaje según el código.
+    val text = when (e.status) {
+     409 -> LeaderboardPrivacy.ALIAS_TAKEN
+     400 -> LeaderboardPrivacy.ALIAS_INVALID
+     else -> LeaderboardPrivacy.SAVE_ERROR
+    }
+    _achievementsState.value = _achievementsState.value.copy(privacySaving = false, privacyMessage = NoticeMessage(text, NoticeTone.ERROR))
+    return@launchSessionAware
+   }
+   val state = _achievementsState.value
+   _achievementsState.value = state.copy(
+    privacySaving = false,
+    overview = state.overview?.let { it.copy(leaderboard = it.leaderboard.copy(myPrivacy = saved)) }
+   )
+   onSaved(saved)
+   refreshLeaderboard(afterSave = NoticeMessage(LeaderboardPrivacy.SAVED, NoticeTone.OK))
   }
  }
 
@@ -217,6 +302,8 @@ class GamificationViewModel(
   dailyGoalJob?.cancel(); dailyGoalJob = null
   challengeJob?.cancel(); challengeJob = null
   wardrobeJob?.cancel(); wardrobeJob = null
+  leaderboardJob?.cancel(); leaderboardJob = null
+  privacyJob?.cancel(); privacyJob = null
 
   _achievementsState.value = AchievementsUiState()
   _profileState.value = ProfileUiState()

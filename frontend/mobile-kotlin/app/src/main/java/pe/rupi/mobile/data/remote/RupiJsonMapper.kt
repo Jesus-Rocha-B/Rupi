@@ -194,7 +194,8 @@ object RupiJsonMapper {
     displayName = entry.optString("displayName"),
     totalXp = entry.optInt("totalXp"),
     streakDays = entry.optInt("streakDays"),
-    isCurrentUser = entry.optBoolean("esUsuarioActual")
+    isCurrentUser = entry.optBoolean("esUsuarioActual"),
+    aliasPublico = optNonNullString(entry, "aliasPublico")?.takeIf { it.isNotBlank() }
    )
   }
   val badges = List(badgesJson.length()) { i ->
@@ -213,7 +214,9 @@ object RupiJsonMapper {
     classroomName = leaderboardJson.optString("classroomName"),
     myRank = leaderboardJson.optInt("myRank"),
     totalStudents = leaderboardJson.optInt("totalStudents"),
-    entries = entries
+    entries = entries,
+    sortBy = optNonNullString(leaderboardJson, "sortBy") ?: LeaderboardPrivacy.SORT_XP,
+    myPrivacy = leaderboardJson.optJSONObject("myPrivacy")?.let { parseLeaderboardPrivacy(it) }
    ),
    badges = badges
   )
@@ -623,4 +626,10 @@ object RupiJsonMapper {
    source = optNonNullString(json, "source") ?: "PREDETERMINADO"
   )
  }
+
+ fun parseLeaderboardPrivacy(json: JSONObject): LeaderboardPrivacy = LeaderboardPrivacy(
+  mostrarEnClasificacion = json.optBoolean("mostrarEnClasificacion", true),
+  aliasPublico = optNonNullString(json, "aliasPublico")?.takeIf { it.isNotBlank() },
+  mostrarComo = if (json.optString("mostrarComo") == LeaderboardPrivacy.NOMBRE) LeaderboardPrivacy.NOMBRE else LeaderboardPrivacy.ALIAS
+ )
 }

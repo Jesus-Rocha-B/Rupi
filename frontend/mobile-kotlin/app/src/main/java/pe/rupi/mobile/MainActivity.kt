@@ -109,6 +109,27 @@ class MainActivity : ComponentActivity() {
  private var lessonStepIndex: Int = 0
  private var lessonStepKey: String? = null
  private var lastRenderedAchievements: Any? = null
+ private val leaderboardDraft = pe.rupi.mobile.ui.screens.LeaderboardPrivacyDraft()
+ private val leaderboardActions by lazy {
+  pe.rupi.mobile.ui.screens.LeaderboardActions(
+   draft = leaderboardDraft,
+   onSort = { gamificationVm.setLeaderboardSort(it) },
+   onTogglePrivacy = {
+    leaderboardDraft.panelOpen = !leaderboardDraft.panelOpen
+    if (leaderboardDraft.panelOpen) gamificationVm.loadLeaderboardPrivacy()
+    redrawAchievements()
+   },
+   onSavePrivacy = { gamificationVm.saveLeaderboardPrivacy(it) },
+   onRedraw = { redrawAchievements() }
+  )
+ }
+
+ private fun redrawAchievements() {
+  if (navigationVm.current != NavDestination.Achievements) return
+  val state = gamificationVm.achievementsState.value
+  lastRenderedAchievements = state
+  renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
+ }
  private var lastRenderedDailyGoal: Any? = null
  private var lastRenderedChallengeSignature: Any? = null
  private var lastRenderedNotifications: Any? = null
@@ -474,9 +495,9 @@ class MainActivity : ComponentActivity() {
        is NavDestination.Achievements -> {
         scaffold.isBusy = state.isLoading
         scaffold.updateNotice(state.notice)
-        if (lastRenderedAchievements !== state.overview) {
-         lastRenderedAchievements = state.overview
-         renderAchievementsBody(scaffold, state) { backToTopics() }
+        if (lastRenderedAchievements !== state) {
+         lastRenderedAchievements = state
+         renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
         }
        }
        NavDestination.Completed -> {
@@ -810,8 +831,9 @@ class MainActivity : ComponentActivity() {
     scaffold.mountPage("Mis logros")
     gamificationVm.loadAchievements()
     val state = gamificationVm.achievementsState.value
-    lastRenderedAchievements = state.overview
-    renderAchievementsBody(scaffold, state) { backToTopics() }
+    lastRenderedAchievements = state
+    leaderboardDraft.panelOpen = false
+    renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
     scaffold.updateNotice(state.notice)
    }
 

@@ -328,8 +328,9 @@ class RupiHttpException(
  val retryAfterSeconds: Long? = null
 ) : IllegalStateException(message)
 
-/** La cuenta inició sesión bien pero no es de estudiante (DOCENTE, ADMIN…): la app no la atiende. */
 /** El archivo descargado no coincide con el SHA-256 que anunció el servidor (`X-Rupi-Paquete-Sha256`). */
 class PackageIntegrityException : IllegalStateException("La descarga no pasó la verificación de integridad. Vuelve a intentarlo.")
+
+/** La cuenta inició sesión bien pero no es de estudiante (DOCENTE, ADMIN…): la app no la atiende. */
 
 class NotStudentAccount(val role: String) : IllegalStateException("Esta app es para estudiantes.")

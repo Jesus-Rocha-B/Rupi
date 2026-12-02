@@ -12,15 +12,49 @@ data class LeaderboardEntry(
  val displayName: String,
  val totalXp: Int,
  val streakDays: Int,
- val isCurrentUser: Boolean
+ val isCurrentUser: Boolean,
+ val aliasPublico: String? = null
 )
 
 data class ClassroomLeaderboard(
  val classroomName: String,
  val myRank: Int,
  val totalStudents: Int,
- val entries: List<LeaderboardEntry>
+ val entries: List<LeaderboardEntry>,
+ /** XP o RACHA, como `?sort=` de la web. */
+ val sortBy: String = LeaderboardPrivacy.SORT_XP,
+ val myPrivacy: LeaderboardPrivacy? = null
 )
+
+/** Privacidad en la tabla del aula (`/student/leaderboard/privacy`), como PrivacySettings de leaderboardApi.ts. */
+data class LeaderboardPrivacy(
+ val mostrarEnClasificacion: Boolean = true,
+ val aliasPublico: String? = null,
+ /** NOMBRE o ALIAS. */
+ val mostrarComo: String = ALIAS
+) {
+ companion object {
+  const val ALIAS = "ALIAS"
+  const val NOMBRE = "NOMBRE"
+  const val SORT_XP = "XP"
+  const val SORT_STREAK = "RACHA"
+  /** Misma regla que el servidor (ClassroomLeaderboardService.ALIAS_PATTERN). */
+  private val ALIAS_PATTERN = Regex("^[a-zA-Z0-9_]{3,30}$")
+
+  const val LOAD_ERROR = "No se pudo cargar la tabla de posiciones del aula."
+  const val PRIVACY_LOAD_ERROR = "No se pudo consultar tus opciones de privacidad."
+  const val SAVE_ERROR = "No se pudo actualizar la privacidad."
+  const val SAVED = "¡Tus opciones de privacidad se guardaron correctamente!"
+  const val ALIAS_INVALID = "El seudónimo debe tener entre 3 y 30 caracteres alfanuméricos o guion bajo."
+  const val ALIAS_TAKEN = "Este seudónimo ya está siendo usado por otro compañero. Elige uno diferente."
+
+  /** null si el seudónimo es aceptable (vacío también: el servidor conserva o genera uno). */
+  fun aliasProblem(alias: String?): String? {
+   val clean = alias?.trim().orEmpty()
+   return if (clean.isEmpty() || ALIAS_PATTERN.matches(clean)) null else ALIAS_INVALID
+  }
+ }
+}
 
 data class AchievementsOverview(
  val experience: ExperienceSummary,
