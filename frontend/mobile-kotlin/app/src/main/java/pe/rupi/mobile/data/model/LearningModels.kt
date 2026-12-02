@@ -70,7 +70,10 @@ data class RouteNode(
 
 data class CurriculumUnitGroup(
  val title: String,
- val nodes: List<RouteNode>
+ val nodes: List<RouteNode>,
+ /** Id y código de la unidad del currículo (para descargar su paquete); null en la unidad "otras". */
+ val id: String? = null,
+ val code: String? = null
 )
 
 data class RouteDetail(

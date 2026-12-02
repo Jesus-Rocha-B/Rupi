@@ -13,6 +13,12 @@ import pe.rupi.mobile.data.model.RouteDiploma
 import pe.rupi.mobile.data.model.EvaluationReminder
 import pe.rupi.mobile.data.model.Reinforcement
 import pe.rupi.mobile.data.model.RouteSchedule
+import pe.rupi.mobile.data.model.DownloadItem
+import pe.rupi.mobile.data.model.DownloadStatus
+import pe.rupi.mobile.data.model.OfficialStudyResource
+import pe.rupi.mobile.data.model.UnitDownloads
+import pe.rupi.mobile.data.remote.PackageIntegrityException
+import pe.rupi.mobile.data.remote.RupiHttpException
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.data.repository.LearningRepository
 
@@ -141,6 +147,8 @@ class RouteToolsViewModel(
    authRepository = authRepository,
    onError = {
     _readingReminder.value = null
+  _studyResources.value = LoadState()
+  _downloads.value = emptyMap()
     if (_reminders.value.key == routeId) _reminders.value = _reminders.value.copy(error = EvaluationReminder.READ_ERROR)
     loadReminders(routeId)
    }
@@ -151,6 +159,45 @@ class RouteToolsViewModel(
    if (state.key == routeId) {
     _reminders.value = state.copy(error = null, data = state.data?.map { if (it.id == reminderId) it.copy(read = true) else it })
    }
+  }
+ }
+
+ private val _studyResources = MutableStateFlow(LoadState<List<OfficialStudyResource>>())
+ val studyResources: StateFlow<LoadState<List<OfficialStudyResource>>> = _studyResources.asStateFlow()
+ private val _downloads = MutableStateFlow<Map<String, DownloadStatus>>(emptyMap())
+ val downloads: StateFlow<Map<String, DownloadStatus>> = _downloads.asStateFlow()
+
+ fun loadStudyResources(routeId: String, force: Boolean = false) =
+  load("studyResources", _studyResources, routeId, force, UnitDownloads.RESOURCES_ERROR) { learningRepository.getStudyResources(routeId) }
+
+ /**
+  * Descarga una unidad o parada y la guarda con [save] (devuelve dónde quedó). Los mensajes de error son los
+  * de UnitDownloadPanel.tsx: 404/409 muestran el texto del servidor y un archivo que no coincide con su SHA-256
+  * no se guarda.
+  */
+ fun download(routeId: String, routeTitle: String, item: DownloadItem, save: suspend (fileName: String, bytes: ByteArray) -> String) {
+  val statusKey = (if (item.isNode) "node:" else "unit:") + item.key
+  if (_downloads.value[statusKey] == DownloadStatus.Loading) return
+  _downloads.value = _downloads.value + (statusKey to DownloadStatus.Loading)
+  jobs["download:$statusKey"]?.cancel()
+  jobs["download:$statusKey"] = launchSessionAware(
+   authRepository = authRepository,
+   onError = { msg -> _downloads.value = _downloads.value + (statusKey to DownloadStatus.Failed(msg)) }
+  ) {
+   val status = try {
+    val pack = learningRepository.downloadStudyPackage(routeId, item.key, item.isNode)
+    val name = UnitDownloads.fileName(pack.contentDisposition, "rupi-$routeTitle-${item.title}")
+    DownloadStatus.Done(name, save(name, pack.bytes))
+   } catch (e: PackageIntegrityException) {
+    DownloadStatus.Failed(UnitDownloads.INCOMPLETE)
+   } catch (e: java.net.SocketTimeoutException) {
+    DownloadStatus.Failed(UnitDownloads.TIMEOUT)
+   } catch (e: RupiHttpException) {
+    DownloadStatus.Failed(if (e.status == 404 || e.status == 409) e.message ?: UnitDownloads.GENERIC else UnitDownloads.GENERIC)
+   } catch (e: java.io.IOException) {
+    DownloadStatus.Failed(UnitDownloads.GENERIC)
+   }
+   _downloads.value = _downloads.value + (statusKey to status)
   }
  }
 

@@ -159,6 +159,13 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  override suspend fun markReminderRead(routeId: String, reminderId: String) { readReminders.add(reminderId) }
  var schedule: RouteSchedule = RouteSchedule.EMPTY
  override suspend fun getStudentCalendar(routeId: String): RouteSchedule = schedule
+ var studyResources: List<OfficialStudyResource> = emptyList()
+ override suspend fun getStudyResources(routeId: String): List<OfficialStudyResource> = studyResources
+ var packageHandler: suspend (String, String, Boolean) -> DownloadedPackage = { _, _, _ ->
+  DownloadedPackage(byteArrayOf(1, 2, 3), "attachment; filename=\"unidad-1.zip\"")
+ }
+ override suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage =
+  packageHandler(routeId, key, isNode)
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail =
   startLessonHandler(routeId, nodeId)
  override suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback =

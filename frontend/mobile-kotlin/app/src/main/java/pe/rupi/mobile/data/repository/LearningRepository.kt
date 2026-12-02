@@ -14,6 +14,8 @@ import pe.rupi.mobile.data.model.RouteNodeState
 import pe.rupi.mobile.data.model.Reinforcement
 import pe.rupi.mobile.data.model.EvaluationReminder
 import pe.rupi.mobile.data.model.RouteSchedule
+import pe.rupi.mobile.data.model.OfficialStudyResource
+import pe.rupi.mobile.data.model.DownloadedPackage
 import pe.rupi.mobile.data.model.RouteSearchFilters
 import pe.rupi.mobile.data.model.RouteSearchResponse
 import pe.rupi.mobile.data.model.TutorConsent
@@ -37,6 +39,8 @@ interface LearningRepository {
  suspend fun getReminders(routeId: String): List<EvaluationReminder>
  suspend fun markReminderRead(routeId: String, reminderId: String)
  suspend fun getStudentCalendar(routeId: String): RouteSchedule
+ suspend fun getStudyResources(routeId: String): List<OfficialStudyResource>
+ suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage
  suspend fun startLesson(routeId: String, nodeId: String): LessonDetail
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -99,6 +103,11 @@ class DefaultLearningRepository(
  override suspend fun markReminderRead(routeId: String, reminderId: String) = remote.markReminderRead(routeId, reminderId)
 
  override suspend fun getStudentCalendar(routeId: String): RouteSchedule = remote.getStudentCalendar(routeId)
+
+ override suspend fun getStudyResources(routeId: String): List<OfficialStudyResource> = remote.getStudyResources(routeId)
+
+ override suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage =
+  remote.downloadStudyPackage(routeId, key, isNode)
 
  override suspend fun startLesson(routeId: String, nodeId: String): LessonDetail =
   remote.startLessonNode(routeId, nodeId)

@@ -50,6 +50,8 @@ interface RupiRemoteDataSource {
  suspend fun getReminders(routeId: String): List<EvaluationReminder>
  suspend fun markReminderRead(routeId: String, reminderId: String)
  suspend fun getStudentCalendar(routeId: String): RouteSchedule
+ suspend fun getStudyResources(routeId: String): List<OfficialStudyResource>
+ suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage
  suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail
  suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -214,6 +216,19 @@ class DefaultRupiRemoteDataSource(
    if (e.status == 404 || e.status == 403) RouteSchedule.EMPTY else throw e
   }
  }
+
+ override suspend fun getStudyResources(routeId: String): List<OfficialStudyResource> = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseStudyResources(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/study-resources")))
+ }
+
+ /** `units/{unidad}/package` o `nodes/{parada}/package`, como `downloadUnitPackage` de la web. */
+ override suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage =
+  withContext(ioDispatcher) {
+   val path = if (isNode) nodePath(routeId, key, "package")
+   else "/api/v1/student/learning-routes/${safePathSegment(routeId)}/units/${safePathSegment(key)}/package"
+   sessionHolder.require().downloadPackage(path)
+  }
 
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail = withContext(ioDispatcher) {
   val client = sessionHolder.require()

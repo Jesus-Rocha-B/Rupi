@@ -153,6 +153,18 @@ class RupiApi(
  fun download(path: String): ByteArray = requestBytes(path, "GET", null, MAX_DOWNLOAD_BYTES)
 
  /**
+  * Paquete de estudio con su `Content-Disposition`. Como `downloadStudyPackage` de la web, no se reintenta
+  * (son hasta 15 MB) y si trae `X-Rupi-Paquete-Sha256` se comprueba antes de entregarlo.
+  */
+ fun downloadPackage(path: String): pe.rupi.mobile.data.model.DownloadedPackage {
+  var disposition: String? = null
+  val bytes = requestOnce(path, "GET", null, MAX_DOWNLOAD_BYTES, true) { connection ->
+   disposition = connection.getHeaderField("Content-Disposition")
+  }
+  return pe.rupi.mobile.data.model.DownloadedPackage(bytes, disposition)
+ }
+
+ /**
   * [sessionRequest] = false solo en el login: ahí un 401 significa "usuario o clave incorrectos",
   * no "tu sesión terminó", y se entrega como [RupiHttpException] para mostrar el mismo aviso que la web.
   */
@@ -171,7 +183,8 @@ class RupiApi(
   method: String,
   body: JSONObject?,
   maxBytes: Int,
-  sessionRequest: Boolean
+  sessionRequest: Boolean,
+  onSuccess: ((HttpURLConnection) -> Unit)? = null
  ): ByteArray {
   val uri = validateApiPath(base, path)
   val connection = uri.toURL().openConnection() as HttpURLConnection
@@ -222,10 +235,9 @@ class RupiApi(
    val bytes = if (status == 204) byteArrayOf() else connection.inputStream.use { readBoundedBytes(it, maxBytes) }
    val expected = connection.getHeaderField("X-Rupi-Paquete-Sha256")
    if (expected != null) {
-    check(verifySha256ConstantTime(bytes, expected)) {
-     "La descarga no pasó la verificación de integridad. Vuelve a intentarlo."
-    }
+    if (!verifySha256ConstantTime(bytes, expected)) throw PackageIntegrityException()
    }
+   onSuccess?.invoke(connection)
    return bytes
   } finally {
    connection.disconnect()
@@ -317,4 +329,7 @@ class RupiHttpException(
 ) : IllegalStateException(message)
 
 /** La cuenta inició sesión bien pero no es de estudiante (DOCENTE, ADMIN…): la app no la atiende. */
+/** El archivo descargado no coincide con el SHA-256 que anunció el servidor (`X-Rupi-Paquete-Sha256`). */
+class PackageIntegrityException : IllegalStateException("La descarga no pasó la verificación de integridad. Vuelve a intentarlo.")
+
 class NotStudentAccount(val role: String) : IllegalStateException("Esta app es para estudiantes.")

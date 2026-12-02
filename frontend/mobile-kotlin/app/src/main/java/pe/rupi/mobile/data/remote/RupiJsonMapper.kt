@@ -94,7 +94,14 @@ object RupiJsonMapper {
      ?: emptyList()
     val inUnit = ids.mapNotNull { byId[it] }.filter { shown.add(it.id) }
     if (inUnit.isNotEmpty()) {
-     unitGroups.add(CurriculumUnitGroup(title = unit.optString("title").ifBlank { "Unidad ${u + 1}" }, nodes = inUnit))
+     unitGroups.add(
+      CurriculumUnitGroup(
+       title = unit.optString("title").ifBlank { "Unidad ${u + 1}" },
+       nodes = inUnit,
+       id = optNonNullString(unit, "id"),
+       code = optNonNullString(unit, "code")
+      )
+     )
     }
    }
   }
@@ -590,6 +597,19 @@ object RupiJsonMapper {
      periodName = optNonNullString(e, "periodName")
     )
    }
+  )
+ }
+
+ fun parseStudyResources(array: JSONArray): List<OfficialStudyResource> = List(array.length()) { i ->
+  val r = array.getJSONObject(i)
+  OfficialStudyResource(
+   grade = r.optInt("grade"),
+   areaCode = r.optString("areaCode"),
+   title = r.optString("title"),
+   publisher = optNonNullString(r, "publisher").orEmpty(),
+   year = r.optInt("year"),
+   sourceUrl = r.optString("sourceUrl"),
+   note = optNonNullString(r, "note").orEmpty()
   )
  }
 }

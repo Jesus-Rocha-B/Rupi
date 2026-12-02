@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
  private var reviewLibraryViews: pe.rupi.mobile.ui.screens.ReviewLibraryViews? = null
  private var reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
  private var calendarSelection = pe.rupi.mobile.ui.screens.CalendarSelection()
+ private var downloadsByNode = false
 
  private var voice: RupiVoice? = null
  private lateinit var scaffold: ScreenScaffold
@@ -280,6 +281,7 @@ class MainActivity : ComponentActivity() {
          renderTopicsRoutes()
         }
        }
+       is NavDestination.Downloads -> showDownloads((navigationVm.current as NavDestination.Downloads).route)
        is NavDestination.RouteDetail -> {
         scaffold.isBusy = state.isLoading
         scaffold.updateNotice(state.notice)
@@ -364,6 +366,13 @@ class MainActivity : ComponentActivity() {
       kotlinx.coroutines.delay(60_000)
       val dest = navigationVm.current
       if (dest is NavDestination.Calendar) routeToolsVm.loadReminders(dest.route.versionRouteId)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.downloads, routeToolsVm.studyResources) { a, b -> a to b }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Downloads) showDownloads(dest.route)
      }
     }
 
@@ -874,6 +883,13 @@ class MainActivity : ComponentActivity() {
     showReinforcement(destination.route, destination.node)
    }
 
+   is NavDestination.Downloads -> {
+    scaffold.mountPage("Mochila escolar")
+    routeToolsVm.loadStudyResources(destination.route.versionRouteId)
+    if (downloadsDetailFor(destination.route) == null) routeLessonVm.loadRouteDetail(destination.route)
+    showDownloads(destination.route)
+   }
+
    is NavDestination.Calendar -> {
     scaffold.mountPage("Calendario")
     routeToolsVm.loadCalendar(destination.route.versionRouteId)
@@ -1086,6 +1102,7 @@ class MainActivity : ComponentActivity() {
    button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) { openReviewLibrary() }
   }
   button("Calendario y evaluaciones", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_clock) { openCalendar(route) }
+  button("Descargar para estudiar sin internet", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) { openDownloads(route) }
  }
 
  private fun openReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
@@ -1106,6 +1123,37 @@ class MainActivity : ComponentActivity() {
    onOpenResource = { url -> openExternalLink(url) },
    onComplete = { id -> routeToolsVm.completeReinforcement(route.versionRouteId, node.id, id) },
    onBack = { navigationVm.navigateUp() }
+  )
+ }
+
+ private fun openDownloads(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  downloadsByNode = false
+  routeToolsVm.loadStudyResources(route.versionRouteId, force = true)
+  navigationVm.navigateTo(NavDestination.Downloads(route))
+ }
+
+ private fun downloadsDetailFor(route: pe.rupi.mobile.data.model.LearningRouteSummary): pe.rupi.mobile.data.model.RouteDetail? {
+  val state = routeLessonVm.routeDetailState.value
+  val detail = state.detail ?: return null
+  return detail.takeIf {
+   state.route?.versionRouteId == route.versionRouteId || detail.route.versionRouteId == route.versionRouteId
+  }
+ }
+
+ private fun showDownloads(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  val id = route.versionRouteId
+  pe.rupi.mobile.ui.screens.renderDownloadsBody(
+   scaffold = scaffold,
+   detail = downloadsDetailFor(route),
+   byNode = downloadsByNode,
+   statuses = routeToolsVm.downloads.value,
+   resources = routeToolsVm.studyResources.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   onScope = { byNode -> downloadsByNode = byNode; showDownloads(route) },
+   onDownload = { item ->
+    routeToolsVm.download(id, route.title, item) { name, bytes -> PackageSaver.save(applicationContext, name, bytes) }
+   },
+   onOpenLink = { url -> openExternalLink(url) },
+   onRetryResources = { routeToolsVm.loadStudyResources(id, force = true) }
   )
  }
 
