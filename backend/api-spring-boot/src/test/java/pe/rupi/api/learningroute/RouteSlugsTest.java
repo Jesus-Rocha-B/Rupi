@@ -1,7 +1,7 @@
 package pe.rupi.api.learningroute;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertMatch;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +30,7 @@ class RouteSlugsTest {
 
     @Test
     void rutaDeComunidadUsaAliasMasCincoCaracteres() {
-        assertMatch("ana-gomez-[a-z0-9]{5}", RouteSlugs.communitySlug("Ana Gómez"));
-        assertMatch("docente-[a-z0-9]{5}", RouteSlugs.communitySlug(""));
+        assertTrue(RouteSlugs.communitySlug("Ana Gómez").matches("ana-gomez-[a-z0-9]{5}"));
+        assertTrue(RouteSlugs.communitySlug("").matches("docente-[a-z0-9]{5}"));
     }
 }
