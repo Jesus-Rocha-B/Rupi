@@ -453,14 +453,28 @@ class MainActivity : ComponentActivity() {
 
     launch {
      gamificationVm.wardrobeState.collect { state ->
-      // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto.
-      state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
+      // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto; manda
+      // `accessories/equipped` y el armario solo cubre mientras esa lectura no ha llegado.
+      if (gamificationVm.equipped.value == null) state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
       when (navigationVm.current) {
        is NavDestination.Wardrobe -> {
         scaffold.isBusy = state.isLoading || state.busyCode != null
         scaffold.updateNotice(state.notice)
         showWardrobe(state)
        }
+       is NavDestination.Topics ->
+        profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
+       else -> Unit
+      }
+     }
+    }
+
+    launch {
+     gamificationVm.equipped.collect { equipped ->
+      if (equipped == null) return@collect
+      EquippedLook.update(equipped)
+      when (navigationVm.current) {
+       is NavDestination.Wardrobe -> showWardrobe()
        is NavDestination.Topics ->
         profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
        else -> Unit
@@ -1466,7 +1480,8 @@ class MainActivity : ComponentActivity() {
     skin.set(this, "equipped", equip)
     showWardrobe()
    },
-   onRefresh = { gamificationVm.loadWardrobe(force = true) }
+   onRefresh = { gamificationVm.loadWardrobe(force = true) },
+   equipped = gamificationVm.equipped.value
   )
  }
 

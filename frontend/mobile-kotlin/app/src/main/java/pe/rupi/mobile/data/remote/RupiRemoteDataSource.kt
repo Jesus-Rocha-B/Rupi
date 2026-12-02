@@ -66,6 +66,7 @@ interface RupiRemoteDataSource {
  suspend fun getBadges(): List<StudentBadge>
  suspend fun getProfileSummary(): ProfileSummary
  suspend fun getWardrobe(): Wardrobe
+ suspend fun getEquippedAccessories(): Map<String, String>
  suspend fun unlockAccessory(code: String)
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
@@ -387,6 +388,10 @@ class DefaultRupiRemoteDataSource(
   val overviewJson = JSONObject(client.request("/api/v1/student/daily-goal"))
   val comparisonJson = JSONObject(client.request("/api/v1/student/daily-goal/comparison"))
   RupiJsonMapper.parseDailyGoalDashboard(overviewJson, comparisonJson)
+ }
+
+ override suspend fun getEquippedAccessories(): Map<String, String> = withContext(ioDispatcher) {
+  RupiJsonMapper.parseEquippedAccessories(JSONObject(sessionHolder.require().request("/api/v1/student/accessories/equipped")))
  }
 
  override suspend fun getWardrobe(): Wardrobe = withContext(ioDispatcher) {

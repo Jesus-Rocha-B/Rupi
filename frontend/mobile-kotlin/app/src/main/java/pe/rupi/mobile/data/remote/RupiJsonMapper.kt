@@ -632,4 +632,15 @@ object RupiJsonMapper {
   aliasPublico = optNonNullString(json, "aliasPublico")?.takeIf { it.isNotBlank() },
   mostrarComo = if (json.optString("mostrarComo") == LeaderboardPrivacy.NOMBRE) LeaderboardPrivacy.NOMBRE else LeaderboardPrivacy.ALIAS
  )
+
+ /**
+  * `GET /student/accessories/equipped`: tipo → código. Acepta claves en minúscula o mayúscula, como
+  * `normalizeAccessories` de useEquippedAccessories.ts, y devuelve SOMBRERO/VESTIMENTA/FONDO.
+  */
+ fun parseEquippedAccessories(json: JSONObject): Map<String, String> = buildMap {
+  listOf("SOMBRERO", "VESTIMENTA", "FONDO").forEach { type ->
+   val code = optNonNullString(json, type.lowercase()) ?: optNonNullString(json, type)
+   if (code != null) put(type, code)
+  }
+ }
 }

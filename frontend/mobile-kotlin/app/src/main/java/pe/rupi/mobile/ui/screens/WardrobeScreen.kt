@@ -34,13 +34,15 @@ fun renderWardrobeBody(
  onUnlock: (String) -> Unit,
  onEquip: (code: String, equip: Boolean) -> Unit,
  onIncaEquip: (Boolean) -> Unit,
- onRefresh: () -> Unit
+ onRefresh: () -> Unit,
+ /** Lo puesto según `accessories/equipped`; si aún no llega se usa lo que marca el armario. */
+ equipped: Map<String, String>? = null
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
 
   val wardrobe = state.wardrobe
-  val worn = wardrobe?.equippedByType.orEmpty()
+  val worn = equipped ?: wardrobe?.equippedByType.orEmpty()
 
   heroCard {
    chip("VESTUARIO DE RUPI", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST)

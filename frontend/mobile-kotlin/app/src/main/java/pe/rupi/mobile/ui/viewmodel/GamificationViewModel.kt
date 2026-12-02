@@ -32,6 +32,22 @@ class GamificationViewModel(
  private var wardrobeJob: Job? = null
  private var leaderboardJob: Job? = null
  private var privacyJob: Job? = null
+ private var equippedJob: Job? = null
+
+ private val _equipped = MutableStateFlow<Map<String, String>?>(null)
+ /** Lo que Rupi lleva puesto según `student/accessories/equipped`; null hasta la primera lectura. */
+ val equipped: StateFlow<Map<String, String>?> = _equipped.asStateFlow()
+
+ /**
+  * Lee lo equipado con el endpoint liviano, como useEquippedAccessories.ts. Si falla se conserva lo último
+  * conocido (la web también ignora el error) y el perfil sigue usando lo que diga el armario.
+  */
+ fun loadEquipped() {
+  equippedJob?.cancel()
+  equippedJob = launchSessionAware(authRepository = authRepository, onError = { }) {
+   _equipped.value = gamificationRepository.getEquippedAccessories()
+  }
+ }
 
  private val _achievementsState = MutableStateFlow(AchievementsUiState())
  val achievementsState: StateFlow<AchievementsUiState> = _achievementsState.asStateFlow()
@@ -265,6 +281,7 @@ class GamificationViewModel(
   val current = _wardrobeState.value
   if (current.isLoading || (!force && current.wardrobe != null)) return
   _wardrobeState.value = current.copy(isLoading = true, notice = null)
+  loadEquipped()
   wardrobeJob?.cancel()
   wardrobeJob = launchSessionAware(
    authRepository = authRepository,
@@ -293,6 +310,8 @@ class GamificationViewModel(
    action()
    val wardrobe = gamificationRepository.getWardrobe()
    _wardrobeState.value = WardrobeUiState(isLoading = false, wardrobe = wardrobe)
+   // Igual que el evento rupi:accessories-changed de la web: tras equipar se vuelve a leer lo puesto.
+   loadEquipped()
   }
  }
 
@@ -304,6 +323,8 @@ class GamificationViewModel(
   wardrobeJob?.cancel(); wardrobeJob = null
   leaderboardJob?.cancel(); leaderboardJob = null
   privacyJob?.cancel(); privacyJob = null
+  equippedJob?.cancel(); equippedJob = null
+  _equipped.value = null
 
   _achievementsState.value = AchievementsUiState()
   _profileState.value = ProfileUiState()

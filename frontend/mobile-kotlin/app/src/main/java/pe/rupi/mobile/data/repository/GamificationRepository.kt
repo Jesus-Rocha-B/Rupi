@@ -23,6 +23,7 @@ interface GamificationRepository {
  suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getProfileSummary(): ProfileSummary
  suspend fun getWardrobe(): Wardrobe
+ suspend fun getEquippedAccessories(): Map<String, String>
  suspend fun unlockAccessory(code: String)
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
@@ -59,6 +60,8 @@ class DefaultGamificationRepository(
  override suspend fun getProfileSummary(): ProfileSummary = remote.getProfileSummary()
 
  override suspend fun getWardrobe(): Wardrobe = remote.getWardrobe()
+
+ override suspend fun getEquippedAccessories(): Map<String, String> = remote.getEquippedAccessories()
 
  override suspend fun unlockAccessory(code: String) = remote.unlockAccessory(code)
 

@@ -195,6 +195,14 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   return ClassroomLeaderboard("3A", 1, 20, emptyList(), sortBy = sort, myPrivacy = leaderboardPrivacy)
  }
  override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = leaderboardPrivacy
+ var equippedAccessories: Map<String, String> = emptyMap()
+ var equippedCalls = 0
+ var equippedError: Exception? = null
+ override suspend fun getEquippedAccessories(): Map<String, String> {
+  equippedCalls++
+  equippedError?.let { throw it }
+  return equippedAccessories
+ }
  override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy {
   privacyError?.let { throw it }
   privacyUpdates += privacy
