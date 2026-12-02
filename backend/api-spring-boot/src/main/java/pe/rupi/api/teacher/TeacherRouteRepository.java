@@ -8,6 +8,7 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import pe.rupi.api.learningroute.RouteSlugs;
 
 @Repository
 public class TeacherRouteRepository {
@@ -150,20 +151,39 @@ public class TeacherRouteRepository {
         return nodes;
     }
 
+    /** Slug de comunidad: alias-k7x2q. Reintenta si el sufijo aleatorio ya existe. */
+    private String uniqueCommunitySlug(String ownerId) {
+        String alias = null;
+        try {
+            alias = jdbc.queryForObject("SELECT nombre_usuario FROM identidad_cuenta_usuario WHERE id = ?", String.class, ownerId);
+        } catch (EmptyResultDataAccessException ignored) {
+            // Sin cuenta visible: el slug usa "docente".
+        }
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String candidate = RouteSlugs.communitySlug(alias);
+            Integer taken = jdbc.queryForObject("SELECT COUNT(*) FROM aprendizaje_ruta WHERE slug = ?", Integer.class, candidate);
+            if (taken == null || taken == 0) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("No se pudo generar un slug único para la ruta");
+    }
+
     @Transactional
     public TeacherDtos.CreateRouteResponse createRoute(String teacherId, TeacherDtos.CreateRouteRequest req) {
         String routeId = UUID.randomUUID().toString();
         String versionRouteId = UUID.randomUUID().toString();
         String routeCode = "RO-DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String slug = uniqueCommunitySlug(teacherId);
 
         String catalogId = getActiveCatalogId();
         String gradeId = getGradeIdByNumber(req.gradeNumber());
         String areaId = getAreaIdByCode(req.areaCode(), catalogId);
 
         jdbc.update("""
-                INSERT INTO aprendizaje_ruta (id, propietario_id, codigo, titulo, descripcion, creado_en, actualizado_en)
-                VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
-                """, routeId, teacherId, routeCode, req.title().trim(), req.description() != null ? req.description().trim() : null);
+                INSERT INTO aprendizaje_ruta (id, propietario_id, codigo, slug, titulo, descripcion, creado_en, actualizado_en)
+                VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, routeId, teacherId, routeCode, slug, req.title().trim(), req.description() != null ? req.description().trim() : null);
 
         jdbc.update("""
                 INSERT INTO aprendizaje_version_ruta (

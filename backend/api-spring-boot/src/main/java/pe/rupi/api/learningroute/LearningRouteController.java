@@ -32,21 +32,21 @@ public class LearningRouteController {
     }
 
     @GetMapping("/{versionRouteId}")
-    public RouteDetailResponse get(@PathVariable UUID versionRouteId, Principal principal) {
+    public RouteDetailResponse get(@PathVariable("versionRouteId") String versionRouteRef, Principal principal) {
         UUID studentId = studentIdFrom(principal);
-        return service.getForStudent(studentId, versionRouteId);
+        return service.getForStudent(studentId, service.resolveVersionRouteId(versionRouteRef));
     }
 
     @GetMapping("/{versionRouteId}/diploma")
-    public LearningRouteDtos.RouteDiplomaResponse getDiploma(@PathVariable UUID versionRouteId, Principal principal) {
+    public LearningRouteDtos.RouteDiplomaResponse getDiploma(@PathVariable("versionRouteId") String versionRouteRef, Principal principal) {
         UUID studentId = studentIdFrom(principal);
-        return activityService.getRouteDiploma(studentId, versionRouteId);
+        return activityService.getRouteDiploma(studentId, service.resolveVersionRouteId(versionRouteRef));
     }
 
     @org.springframework.web.bind.annotation.PostMapping("/{versionRouteId}/enroll")
-    public RouteDetailResponse enroll(@PathVariable UUID versionRouteId, Principal principal) {
+    public RouteDetailResponse enroll(@PathVariable("versionRouteId") String versionRouteRef, Principal principal) {
         UUID studentId = studentIdFrom(principal);
-        return service.enroll(studentId, versionRouteId);
+        return service.enroll(studentId, service.resolveVersionRouteId(versionRouteRef));
     }
 
     @GetMapping("/search")

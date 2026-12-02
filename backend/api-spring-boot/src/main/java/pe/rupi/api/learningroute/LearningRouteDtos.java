@@ -87,8 +87,24 @@ public final class LearningRouteDtos {
             Progress progress,
             List<RouteNode> nodes,
             CulturalContext culturalContext,
-            Curriculum curriculum
+            Curriculum curriculum,
+            String slug
     ) {
+        public RouteDetailResponse(
+                UUID versionRouteId,
+                String code,
+                String title,
+                Grade grade,
+                Area area,
+                Enrollment enrollment,
+                Progress progress,
+                List<RouteNode> nodes,
+                CulturalContext culturalContext,
+                Curriculum curriculum
+        ) {
+            this(versionRouteId, code, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum, null);
+        }
+
         public RouteDetailResponse(
                 UUID versionRouteId,
                 String title,
@@ -100,7 +116,7 @@ public final class LearningRouteDtos {
                 CulturalContext culturalContext,
                 Curriculum curriculum
         ) {
-            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum);
+            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum, null);
         }
 
         public RouteDetailResponse(
@@ -113,7 +129,7 @@ public final class LearningRouteDtos {
                 List<RouteNode> nodes,
                 CulturalContext culturalContext
         ) {
-            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, culturalContext, null);
+            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, culturalContext, null, null);
         }
 
         public RouteDetailResponse(
@@ -125,7 +141,7 @@ public final class LearningRouteDtos {
                 Progress progress,
                 List<RouteNode> nodes
         ) {
-            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, null, null);
+            this(versionRouteId, null, title, grade, area, enrollment, progress, nodes, null, null, null);
         }
     }
 

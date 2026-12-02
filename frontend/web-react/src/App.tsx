@@ -456,7 +456,8 @@ function App() {
 
   // Abrir la parada de la URL (/mi-camino/:routeId/parada/:nodeId) cuando su ruta ya cargó.
   useEffect(() => {
-    if (!pendingNode || !selectedRoute || selectedRoute.versionRouteId !== pendingNode.routeId) return
+    if (!pendingNode || !selectedRoute) return
+    if (selectedRoute.versionRouteId !== pendingNode.routeId && selectedRoute.slug !== pendingNode.routeId) return
     const node = selectedRoute.nodes.find(n => n.id === pendingNode.nodeId)
     setPendingNode(null)
     if (node) {
@@ -475,9 +476,15 @@ function App() {
     if (pendingNode) return
     if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
 
+    // Si la ruta mostrada tiene slug, la URL usa el slug legible; el UUID anterior también sigue funcionando.
+    const shownRoute = selectedRoute && (!routeId || selectedRoute.versionRouteId === routeId || selectedRoute.slug === routeId)
+      ? selectedRoute
+      : null
+    const routeRef = shownRoute?.slug || routeId || shownRoute?.versionRouteId || ''
+
     const target = currentView === 'leccion' && selectedNode && selectedRoute
-      ? buildAppPath('leccion', selectedRoute.versionRouteId, selectedNode.id)
-      : buildAppPath(currentView, currentView === 'camino' ? (routeId || selectedRoute?.versionRouteId || '') : '')
+      ? buildAppPath('leccion', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
+      : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
