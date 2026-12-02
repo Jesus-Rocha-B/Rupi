@@ -105,7 +105,15 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  var routeDetailDelayMs: Long = 0
  override suspend fun getRouteDetail(routeId: String): RouteDetail {
   if (routeDetailDelayMs > 0) kotlinx.coroutines.delay(routeDetailDelayMs)
-  return RouteDetail(LearningRouteSummary(routeId, "Ruta"), emptyList(), emptyList())
+  return RouteDetail(LearningRouteSummary(routeId, "Ruta"), emptyList(), routeDetailNodes[routeId].orEmpty())
+ }
+ /** Paradas que devuelve el detalle de cada ruta (por id). */
+ var routeDetailNodes: Map<String, List<RouteNode>> = emptyMap()
+ val reviewCalls = mutableListOf<Pair<String, String>>()
+ var reviewHandler: suspend (String, String) -> NodeReview = { _, _ -> NodeReview(emptyList(), emptyMap()) }
+ override suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview {
+  reviewCalls.add(routeId to nodeId)
+  return reviewHandler(routeId, nodeId)
  }
  // Explorar roadmaps: guarda los filtros recibidos para comprobar los parámetros de query.
  val searchCalls = mutableListOf<RouteSearchFilters>()

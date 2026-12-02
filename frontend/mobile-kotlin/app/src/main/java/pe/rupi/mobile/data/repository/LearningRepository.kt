@@ -7,6 +7,10 @@ import pe.rupi.mobile.data.model.NodeCompletionResult
 import pe.rupi.mobile.data.model.QuestionFeedback
 import pe.rupi.mobile.data.model.RouteDetail
 import pe.rupi.mobile.data.model.RouteDiploma
+import pe.rupi.mobile.data.model.NodeReview
+import pe.rupi.mobile.data.model.ReviewSubjects
+import pe.rupi.mobile.data.model.ReviewTopic
+import pe.rupi.mobile.data.model.RouteNodeState
 import pe.rupi.mobile.data.model.RouteSearchFilters
 import pe.rupi.mobile.data.model.RouteSearchResponse
 import pe.rupi.mobile.data.model.TutorConsent
@@ -23,6 +27,8 @@ interface LearningRepository {
  suspend fun getSubjectSuggestions(query: String): List<String>
  suspend fun enrollInRoute(routeId: String): RouteDetail
  suspend fun getRouteDiploma(routeId: String): RouteDiploma
+ suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview
+ suspend fun getReviewTopics(routes: List<LearningRouteSummary>): List<ReviewTopic>
  suspend fun startLesson(routeId: String, nodeId: String): LessonDetail
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -54,6 +60,25 @@ class DefaultLearningRepository(
  override suspend fun enrollInRoute(routeId: String): RouteDetail = remote.enrollInRoute(routeId)
 
  override suspend fun getRouteDiploma(routeId: String): RouteDiploma = remote.getRouteDiploma(routeId)
+
+ override suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview = remote.getNodeReview(routeId, nodeId)
+
+ /**
+  * Temas estudiados como ReviewLibrary.tsx: de las rutas de Matemática, Comunicación y Ciencia y Tecnología con
+  * avance, cada parada completada es un tema para repasar.
+  */
+ override suspend fun getReviewTopics(routes: List<LearningRouteSummary>): List<ReviewTopic> {
+  val topics = mutableListOf<ReviewTopic>()
+  for (route in routes.filter { it.completedNodes > 0 }) {
+   val subject = ReviewSubjects.subjectOf(route.areaName) ?: continue
+   val detail = remote.getRouteDetail(route.versionRouteId)
+   val nodes = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
+    .filter { it.state == RouteNodeState.COMPLETADO }
+    .sortedBy { it.sequence }
+   nodes.forEach { topics += ReviewTopic(route, it, subject) }
+  }
+  return topics
+ }
 
  override suspend fun startLesson(routeId: String, nodeId: String): LessonDetail =
   remote.startLessonNode(routeId, nodeId)

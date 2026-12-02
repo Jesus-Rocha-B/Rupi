@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
  private val exploreVm: ExploreViewModel by viewModels { container.viewModelFactory }
  private val routeToolsVm: pe.rupi.mobile.ui.viewmodel.RouteToolsViewModel by viewModels { container.viewModelFactory }
  private var exploreViews: pe.rupi.mobile.ui.screens.ExploreViews? = null
+ private var reviewLibraryViews: pe.rupi.mobile.ui.screens.ReviewLibraryViews? = null
+ private var reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
 
  private var voice: RupiVoice? = null
  private lateinit var scaffold: ScreenScaffold
@@ -322,6 +324,22 @@ class MainActivity : ComponentActivity() {
        scaffold.isBusy = state.isLoading
        showDiploma(dest.route)
       }
+     }
+    }
+
+    launch {
+     routeToolsVm.reviewTopics.collect { state ->
+      val views = reviewLibraryViews
+      if (navigationVm.current is NavDestination.ReviewLibrary && views != null) {
+       pe.rupi.mobile.ui.screens.renderReviewLibrary(scaffold, views, state)
+      }
+     }
+    }
+
+    launch {
+     routeToolsVm.review.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Review) showReview(dest.topic)
      }
     }
 
@@ -633,6 +651,7 @@ class MainActivity : ComponentActivity() {
   networkLostDuringView = false
   topicsRoutesContainer = null
   exploreViews = null
+  reviewLibraryViews = null
 
   when (destination) {
    NavDestination.Login -> {
@@ -805,6 +824,22 @@ class MainActivity : ComponentActivity() {
     scaffold.mountPage("Mi diploma")
     routeToolsVm.loadDiploma(destination.route.versionRouteId)
     showDiploma(destination.route)
+   }
+
+   NavDestination.ReviewLibrary -> {
+    routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes)
+    reviewLibraryViews = pe.rupi.mobile.ui.screens.mountReviewLibrary(
+     scaffold = scaffold,
+     state = routeToolsVm.reviewTopics.value,
+     onOpen = { topic -> openReview(topic) },
+     onRetry = { routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes, force = true) }
+    )
+   }
+
+   is NavDestination.Review -> {
+    scaffold.mountPage("Repaso")
+    routeToolsVm.loadReview(destination.topic)
+    showReview(destination.topic)
    }
 
    NavDestination.Explore -> {
@@ -1008,6 +1043,36 @@ class MainActivity : ComponentActivity() {
     openDiploma(route.copy(completedNodes = summary.completedNodes, totalNodes = summary.totalNodes))
    }
   }
+  if (summary.completedNodes > 0) {
+   button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) { openReviewLibrary() }
+  }
+ }
+
+ private fun openReviewLibrary() {
+  // Los temas se calculan con las rutas ya inscritas: se vuelven a pedir por si hubo avance.
+  routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes, force = true)
+  navigationVm.navigateTo(NavDestination.ReviewLibrary)
+ }
+
+ private fun openReview(topic: pe.rupi.mobile.data.model.ReviewTopic) {
+  reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
+  routeToolsVm.loadReview(topic, force = true)
+  navigationVm.navigateTo(NavDestination.Review(topic))
+ }
+
+ private fun showReview(topic: pe.rupi.mobile.data.model.ReviewTopic) {
+  val key = "${topic.route.versionRouteId}:${topic.node.id}"
+  val state = routeToolsVm.review.value
+  scaffold.isBusy = state.isLoading && state.key == key
+  pe.rupi.mobile.ui.screens.renderReviewPractice(
+   scaffold = scaffold,
+   topic = topic,
+   state = state.takeIf { it.key == key } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   round = routeToolsVm.reviewRound,
+   progress = reviewProgress,
+   onRetry = { reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress(); routeToolsVm.loadReview(topic, force = true) },
+   onBack = { navigationVm.navigateUp() }
+  )
  }
 
  private fun openDiploma(route: pe.rupi.mobile.data.model.LearningRouteSummary) {

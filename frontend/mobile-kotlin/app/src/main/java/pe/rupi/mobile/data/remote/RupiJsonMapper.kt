@@ -516,4 +516,17 @@ object RupiJsonMapper {
    honorMessage = optNonNullString(json, "rupiHonorMessage").orEmpty()
   )
  }
+
+ fun parseNodeReview(json: JSONObject): NodeReview {
+  val feedback = json.optJSONObject("feedback") ?: JSONObject()
+  val answers = mutableMapOf<String, ReviewAnswer>()
+  for (key in feedback.keys()) {
+   val entry = feedback.optJSONObject(key) ?: continue
+   answers[key] = ReviewAnswer(
+    correctOptionId = optNonNullString(entry, "correctOptionId").orEmpty(),
+    explanation = optNonNullString(entry, "explanation").orEmpty()
+   )
+  }
+  return NodeReview(parseLessonQuestions(json.optJSONArray("questions") ?: JSONArray()), answers)
+ }
 }
