@@ -110,8 +110,14 @@ public class StudentSessionService {
             String schoolName,
             String role,
             Integer gradeNumber,
-            String gradeName
+            String gradeName,
+            /** Nombre de usuario de la cuenta (nombre_usuario): da el alias de la URL /perfil/<alias> en la web. */
+            String username
     ) {
+        public Student(String id, String name, String schoolName, String role, Integer gradeNumber, String gradeName) {
+            this(id, name, schoolName, role, gradeNumber, gradeName, null);
+        }
+
         public Student(String id, String name, String schoolName, String role) {
             this(id, name, schoolName, role, 2, "2.° de primaria");
         }
@@ -237,6 +243,7 @@ public class StudentSessionService {
         byte[] hash = sha256(token);
         return jdbc.query("""
                 SELECT u.id,
+                       u.nombre_usuario,
                        COALESCE(p.nombre_preferido, p.nombre, u.nombre_usuario) AS nombre,
                 """ + ROLE_AND_CLASSROOM_COLUMNS + """
                 FROM identidad_sesion_usuario s
@@ -252,7 +259,8 @@ public class StudentSessionService {
                         rs.getString("school_name"),
                         rs.getString("rol_codigo"),
                         rs.getInt("numero_grado"),
-                        rs.getString("grado_nombre")
+                        rs.getString("grado_nombre"),
+                        rs.getString("nombre_usuario")
                 ), hash)
                 .stream().findFirst()
                 .map(student -> {
@@ -493,7 +501,7 @@ public class StudentSessionService {
                 VALUES (?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6) + INTERVAL 30 DAY)
                 """, sessionId, account.id(), tokenHash, sessionClient);
 
-        return AuthenticationResult.success(new Student(account.id(), account.displayName(), account.schoolName(), account.role(), account.gradeNumber(), account.gradeName()), token);
+        return AuthenticationResult.success(new Student(account.id(), account.displayName(), account.schoolName(), account.role(), account.gradeNumber(), account.gradeName(), account.username()), token);
     }
 
     /** La política vigente; antes de aplicar V46 (o si la fila falta) valen los límites de siempre. */
