@@ -10,6 +10,20 @@
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
   </activity>
+  <!-- Enlaces de la web (appPaths.ts). Solo se activan con un rupiServerUrl https; el host sale de esa misma propiedad. -->
+  <activity-alias android:name=".RupiWebLinks" android:targetActivity=".MainActivity" android:exported="true" android:enabled="${rupiDeepLinksEnabled}">
+   <intent-filter android:autoVerify="true">
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="https" android:host="${rupiDeepLinkHost}" />
+    <data android:pathPrefix="/mi-camino" />
+    <data android:pathPrefix="/perfil" />
+    <data android:pathPrefix="/reto-diario" />
+    <data android:pathPrefix="/repaso" />
+    <data android:path="/login" />
+   </intent-filter>
+  </activity-alias>
   <service android:name=".StudyAlertJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
  </application>
 </manifest>

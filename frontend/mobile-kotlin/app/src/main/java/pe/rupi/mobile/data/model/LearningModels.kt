@@ -14,7 +14,9 @@ data class LearningRouteSummary(
  val totalNodes: Int = 0,
  /** "OFICIAL" (creado por RUPI) o "COMUNIDAD" (creado por un docente): lo decide el servidor, igual que en la web. */
  val category: String = "OFICIAL",
- val authorName: String = ""
+ val authorName: String = "",
+ /** Slug legible de la ruta (/mi-camino/<slug>); opcional: los servidores sin slugs no lo envían. */
+ val slug: String? = null
 ) : Serializable {
  val isCommunity: Boolean
   get() = category.equals("COMUNIDAD", ignoreCase = true)

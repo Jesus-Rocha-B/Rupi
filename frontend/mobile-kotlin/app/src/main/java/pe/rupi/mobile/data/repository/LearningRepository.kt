@@ -86,10 +86,12 @@ class DefaultLearningRepository(
   for (route in routes.filter { it.completedNodes > 0 }) {
    val subject = ReviewSubjects.subjectOf(route.areaName) ?: continue
    val detail = remote.getRouteDetail(route.versionRouteId)
-   val nodes = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
+   val allNodes = detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes
+   val slugs = pe.rupi.mobile.data.model.DeepLinks.buildNodeSlugs(allNodes)
+   val nodes = allNodes
     .filter { it.state == RouteNodeState.COMPLETADO }
     .sortedBy { it.sequence }
-   nodes.forEach { topics += ReviewTopic(route, it, subject) }
+   nodes.forEach { topics += ReviewTopic(route, it, subject, slugs[it.id].orEmpty()) }
   }
   return topics
  }

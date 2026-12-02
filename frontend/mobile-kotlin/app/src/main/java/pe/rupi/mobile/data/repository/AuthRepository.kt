@@ -28,6 +28,8 @@ interface AuthRepository {
  suspend fun logout()
  suspend fun handleSessionExpired(error: RupiSessionExpired)
  fun consumeUnauthenticatedNotice()
+ /** Nombre de usuario de la sesión actual, si se conoce (para /perfil/<alias>). */
+ fun currentUsername(): String? = null
 }
 
 class DefaultAuthRepository(
@@ -38,6 +40,8 @@ class DefaultAuthRepository(
 
  private val _sessionState = MutableStateFlow<SessionState>(SessionState.Unauthenticated())
  override val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+
+ override fun currentUsername(): String? = sessionHolder.get()?.username
 
  override fun restoreInitialSession(): Boolean {
   if (sessionHolder.get() == null) {

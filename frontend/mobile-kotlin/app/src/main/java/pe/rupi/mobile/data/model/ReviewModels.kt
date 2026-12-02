@@ -34,7 +34,9 @@ data class NodeReview(
 data class ReviewTopic(
  val route: LearningRouteSummary,
  val node: RouteNode,
- val subjectCode: String
+ val subjectCode: String,
+ /** Slug de la parada para /repaso/<slug>, calculado sobre todas las paradas de su ruta (como la web). */
+ val slug: String = ""
 ) : Serializable
 
 /** Materias del repaso y su búsqueda, iguales a reviewSubjects.ts y ReviewLibrary.tsx. */

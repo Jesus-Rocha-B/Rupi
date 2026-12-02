@@ -43,7 +43,8 @@ object RupiJsonMapper {
     completedNodes = item.optInt("completedNodes"),
     totalNodes = item.optInt("totalNodes"),
     category = item.optString("category").ifBlank { "OFICIAL" },
-    authorName = optNonNullString(item, "authorName").orEmpty()
+    authorName = optNonNullString(item, "authorName").orEmpty(),
+    slug = optNonNullString(item, "slug")
    )
   }
  }

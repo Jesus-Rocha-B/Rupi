@@ -28,6 +28,11 @@ class RupiApi(
  private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
  val pending = mutableMapOf<String, String>()
 
+ /** Nombre de usuario de la sesión (el campo opcional "username" del servidor o el escrito al ingresar). */
+ @Volatile
+ var username: String? = null
+  private set
+
  init {
   require(
    base.host != null &&
@@ -255,6 +260,7 @@ class RupiApi(
    ).toString(Charsets.UTF_8)
   )
   requireStudent(user)
+  this.username = user.optString("username").takeIf { it.isNotBlank() && it != "null" } ?: username.trim()
  }
 
  /** `GET auth/options`: el servidor dice si ofrece la sesión de prueba local (solo en su propio equipo). */
@@ -268,6 +274,7 @@ class RupiApi(
    requestBytes("/api/v1/auth/demo", "POST", null, MAX_JSON_RESPONSE_BYTES, sessionRequest = false).toString(Charsets.UTF_8)
   )
   requireStudent(user)
+  username = user.optString("username").takeIf { it.isNotBlank() && it != "null" }
  }
 
  private fun requireStudent(user: JSONObject) {

@@ -109,6 +109,108 @@ class MainActivity : ComponentActivity() {
  private var lessonStepIndex: Int = 0
  private var lessonStepKey: String? = null
  private var lastRenderedAchievements: Any? = null
+ /** Enlace de la web pendiente de abrir (llega antes de iniciar sesión o antes de cargar las rutas). */
+ private var pendingDeepLink: pe.rupi.mobile.data.model.DeepLink? = null
+ private var pendingReviewSlug: String? = null
+ private var pendingChallengeDate: String? = null
+
+ private fun captureDeepLink(intent: android.content.Intent?): Boolean {
+  val data = intent?.data ?: return false
+  val link = pe.rupi.mobile.data.model.DeepLinks.fromUri(data.scheme, data.host, data.encodedPath, BuildConfig.RUPI_DEEP_LINK_HOST)
+   ?: return false
+  pendingDeepLink = link
+  return true
+ }
+
+ /** Abre el enlace pendiente cuando ya hay sesión y rutas; si falta algo, espera a que llegue. */
+ private fun resolveDeepLink() {
+  val link = pendingDeepLink ?: return
+  if (authVm.sessionState.value !is SessionState.Authenticated) {
+   if (link != pe.rupi.mobile.data.model.DeepLink.Login && navigationVm.current is NavDestination.Login) {
+    scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.LOGIN_FIRST)
+   }
+   if (link == pe.rupi.mobile.data.model.DeepLink.Login) pendingDeepLink = null
+   return
+  }
+  val routes = topicsVm.uiState.value
+  val needsRoutes = link is pe.rupi.mobile.data.model.DeepLink.Camino && link.ref.isNotEmpty() ||
+   link is pe.rupi.mobile.data.model.DeepLink.Review
+  if (needsRoutes && !routes.routesLoaded) {
+   if (!routes.isLoading) topicsVm.loadRoutes()
+   return
+  }
+  pendingDeepLink = null
+  pendingAutoResumeRoute = false
+  when (link) {
+   pe.rupi.mobile.data.model.DeepLink.Login -> Unit
+   is pe.rupi.mobile.data.model.DeepLink.Camino -> {
+    topicsTab = 0
+    if (link.ref.isEmpty()) {
+     navigationVm.resetTo(NavDestination.Topics)
+    } else {
+     val route = pe.rupi.mobile.data.model.DeepLinks.findRoute(routes.routes, link.ref)
+     navigationVm.resetTo(NavDestination.Topics)
+     if (route != null) {
+      saveLastRouteId(route.versionRouteId)
+      routeLessonVm.loadRouteDetail(route, force = true)
+      renderTopicsRoutes()
+     } else {
+      scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.ROUTE_NOT_FOUND, NoticeTone.ERROR)
+     }
+    }
+   }
+   is pe.rupi.mobile.data.model.DeepLink.Profile -> {
+    topicsTab = 4
+    navigationVm.resetTo(NavDestination.Topics)
+    if (pe.rupi.mobile.data.model.DeepLinks.isForeignProfile(link.alias, authVm.currentUsername())) {
+     scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.PROFILE_NOT_FOUND, NoticeTone.ERROR)
+    }
+   }
+   is pe.rupi.mobile.data.model.DeepLink.DailyChallenge -> {
+    navigationVm.resetTo(NavDestination.Topics)
+    pendingChallengeDate = link.date.takeIf { it.isNotEmpty() }
+    lastRenderedChallengeSignature = null
+    gamificationVm.loadDailyChallenge(force = true)
+    navigationVm.navigateTo(NavDestination.DailyChallenge)
+   }
+   is pe.rupi.mobile.data.model.DeepLink.Review -> {
+    navigationVm.resetTo(NavDestination.Topics)
+    pendingReviewSlug = link.slug.takeIf { it.isNotEmpty() }
+    openReviewLibrary()
+    resolveReviewSlug()
+   }
+  }
+ }
+
+ /** /repaso/<slug>: cuando cargan los temas se abre el de ese slug (la primera ruta que lo tenga gana). */
+ private fun resolveReviewSlug() {
+  val slug = pendingReviewSlug ?: return
+  val state = routeToolsVm.reviewTopics.value
+  if (state.isLoading) return
+  val topics = state.data ?: if (state.error != null) emptyList() else return
+  pendingReviewSlug = null
+  val topic = topics.firstOrNull { it.slug == slug }
+  if (topic != null) openReview(topic)
+  else if (state.error == null) scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.REVIEW_NOT_FOUND, NoticeTone.ERROR)
+ }
+
+ /** /reto-diario/<fecha>: solo existe el reto de hoy; otra fecha (o una inválida) se avisa como la web. */
+ private fun checkChallengeDate(challenge: pe.rupi.mobile.data.model.DailyChallenge?) {
+  val requested = pendingChallengeDate ?: return
+  if (challenge == null) return
+  pendingChallengeDate = null
+  val loaded = pe.rupi.mobile.data.model.DeepLinks.challengeDateFromIso(challenge.date)
+  if (pe.rupi.mobile.data.model.DeepLinks.normalizeChallengeDate(requested) != loaded) {
+   scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.CHALLENGE_NOT_FOUND, NoticeTone.ERROR)
+  }
+ }
+
+ override fun onNewIntent(intent: android.content.Intent) {
+  super.onNewIntent(intent)
+  setIntent(intent)
+  if (captureDeepLink(intent)) resolveDeepLink()
+ }
+
  private var demoSlot: android.widget.LinearLayout? = null
  private var demoServer: String = ""
 
@@ -130,6 +232,7 @@ class MainActivity : ComponentActivity() {
   topicsVm.invalidateCache()
   topicsVm.loadRoutes(force = true)
   navigationVm.resetTo(NavDestination.Topics)
+  resolveDeepLink()
  }
  private val leaderboardDraft = pe.rupi.mobile.ui.screens.LeaderboardPrivacyDraft()
  private val leaderboardActions by lazy {
@@ -209,10 +312,12 @@ class MainActivity : ComponentActivity() {
 
   val authenticated = authVm.restoreSession()
   val openNotifications = intent.getBooleanExtra("notifications", false)
-  pendingAutoResumeRoute = savedInstanceState == null && !openNotifications
+  val fromLink = savedInstanceState == null && captureDeepLink(intent)
+  pendingAutoResumeRoute = savedInstanceState == null && !openNotifications && !fromLink
   navigationVm.initialize(authenticated = authenticated, openNotifications = openNotifications)
 
   observeState()
+  if (fromLink) resolveDeepLink()
  }
 
  override fun onStart() {
@@ -284,6 +389,7 @@ class MainActivity : ComponentActivity() {
 
     launch {
      topicsVm.uiState.collect { state ->
+      if (state.routesLoaded && pendingDeepLink != null) resolveDeepLink()
       when (navigationVm.current) {
        is NavDestination.Topics -> {
         scaffold.isBusy = state.isLoading
@@ -380,6 +486,7 @@ class MainActivity : ComponentActivity() {
       if (navigationVm.current is NavDestination.ReviewLibrary && views != null) {
        pe.rupi.mobile.ui.screens.renderReviewLibrary(scaffold, views, state)
       }
+      if (navigationVm.current is NavDestination.ReviewLibrary) resolveReviewSlug()
      }
     }
 
@@ -587,6 +694,7 @@ class MainActivity : ComponentActivity() {
          }
         )
        }
+       checkChallengeDate(state.challenge)
       }
      }
     }

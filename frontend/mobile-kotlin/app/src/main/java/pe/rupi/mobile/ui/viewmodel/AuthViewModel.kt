@@ -27,6 +27,8 @@ class AuthViewModel(
 
  fun restoreSession(): Boolean = authRepository.restoreInitialSession()
 
+ fun currentUsername(): String? = authRepository.currentUsername()
+
  fun showSessionNotice(message: String) {
   _uiState.value = _uiState.value.copy(
    isLoading = false,
