@@ -293,12 +293,10 @@ class DefaultRupiRemoteDataSource(
   val client = sessionHolder.require()
   val json = try {
    JSONArray(client.request("/api/v1/student/badges/catalog"))
-  } catch (e: RupiSessionExpired) {
-   throw e
-  } catch (e: kotlinx.coroutines.CancellationException) {
-   throw e
-  } catch (_: Exception) {
-   // Servidor anterior sin catálogo: se muestran al menos las insignias ganadas, sin romper Logros.
+  } catch (e: RupiHttpException) {
+   // Solo un servidor anterior sin catálogo (404) cae en las insignias ganadas; cualquier otro error
+   // (500, sin red, JSON roto) se muestra en Logros en vez de esconderse tras una lista incompleta.
+   if (e.status != 404) throw e
    JSONArray(client.request("/api/v1/student/badges"))
   }
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), JSONObject(), json).badges
