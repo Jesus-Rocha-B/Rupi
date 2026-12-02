@@ -96,8 +96,16 @@ class MvvmViewModelsTest {
   val node2 = RouteNode("n-2", "Lectura 2", 2, RouteNodeState.DISPONIBLE)
 
   vm.openLesson(route, node1)
+  remote.answerQuestionHandler = { _, question, option ->
+   pe.rupi.mobile.data.model.QuestionFeedback(question, option == "opt-a", "opt-a", "")
+  }
+  vm.submitLessonAnswer(route, node1, "act-1", "q-1", "opt-b")
+  val firstTry = vm.lessonState.value.answers.getValue("q-1")
+  assertFalse(firstTry.isCorrect)
+  assertEquals("opt-b", firstTry.selectedOptionId)
   vm.submitLessonAnswer(route, node1, "act-1", "q-1", "opt-a")
-  assertTrue(vm.lessonState.value.answers.containsKey("q-1"))
+  assertTrue(vm.lessonState.value.answers.getValue("q-1").isCorrect)
+  assertEquals("opt-a", vm.lessonState.value.answers.getValue("q-1").selectedOptionId)
 
   vm.openLesson(route, node2)
   assertFalse(vm.lessonState.value.answers.containsKey("q-1"))

@@ -817,11 +817,8 @@ fun renderLessonBody(
 				val qIndex = activeStep - firstQuestionStepIdx
 				val q = lesson.questions[qIndex]
 				val answer = state.answers[q.id]
-				val questionCard = stickerCard(fill = when {
-					answer?.isCorrect == true -> Color.rgb(248, 253, 246)
-					answer != null -> Color.rgb(255, 251, 240)
-					else -> Color.WHITE
-				}) {
+				val solved = answer?.isCorrect == true
+				stickerCard(fill = Color.WHITE) {
 					val qHeaderRow = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.CENTER_VERTICAL
@@ -830,13 +827,8 @@ fun renderLessonBody(
 						text = "PREGUNTA ${qIndex + 1} DE $totalQ"
 						typeface = RupiUi.fontExtraBold(context)
 						textSize = 11.5f
-						setTextColor(if (answer?.isCorrect == true) RupiUi.LEAF_DARK else RupiUi.SUN_DARK)
-						background = RupiUi.rounded(
-							if (answer?.isCorrect == true) RupiUi.LEAF_SOFT else Color.rgb(255, 246, 218),
-							dp(14).toFloat(),
-							dp(1),
-							if (answer?.isCorrect == true) RupiUi.LEAF else RupiUi.GOLD_STROKE
-						)
+						setTextColor(RupiUi.SKY_DARK)
+						background = RupiUi.rounded(Color.rgb(222, 242, 252), dp(14).toFloat())
 						setPadding(dp(10), dp(4), dp(10), dp(4))
 					}
 					qHeaderRow.addView(qChip, LinearLayout.LayoutParams(-2, -2))
@@ -852,37 +844,47 @@ fun renderLessonBody(
 						contentDescription = "Escuchar la pregunta ${qIndex + 1}"
 						setOnClickListener { speak { RupiVoice.question(q.statement, q.options.map { it.text }) } }
 					}
-					qHeaderRow.addView(audioIcon, LinearLayout.LayoutParams(dp(38), dp(38)))
+					qHeaderRow.addView(audioIcon, LinearLayout.LayoutParams(dp(48), dp(48)))
 					addView(qHeaderRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
-					text(q.statement, 18)
+					addView(label(context, q.statement, 18f, RupiUi.INK, true).apply {
+						background = RupiUi.rounded(Color.rgb(240, 248, 252), dp(14).toFloat())
+						setPadding(dp(12), dp(10), dp(12), dp(10))
+					}, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 					val group = RadioGroup(context)
 					val ids = mutableMapOf<Int, String>()
 					q.options.forEachIndexed { j, option ->
+						val submitted = answer?.selectedOptionId == option.id
+						val incorrect = submitted && !solved
 						val radio = RadioButton(context).apply {
 							id = j + 1
-							text = option.text
+							text = when {
+								incorrect -> "✕  ${option.text}"
+								submitted -> "✓  ${option.text}"
+								else -> option.text
+							}
 							gravity = Gravity.CENTER_VERTICAL
 							minWidth = dp(48)
 							minHeight = dp(48)
 							setSingleLine(false)
 							setHorizontallyScrolling(false)
 							compoundDrawablePadding = 0
-							isEnabled = answer == null
+							isEnabled = !solved && !incorrect
 							setTextColor(RupiUi.INK)
 						}
 						styleOption(radio)
-						radio.background = lessonChoiceBackground(context)
+						radio.background = if (incorrect) RupiUi.rounded(Color.rgb(255, 239, 236), dp(14).toFloat(), dp(2), RupiUi.DANGER) else lessonChoiceBackground(context)
+						radio.buttonTintList = ColorStateList.valueOf(when { incorrect -> RupiUi.DANGER; submitted -> RupiUi.LEAF; else -> RupiUi.SKY_DARK })
 						radio.setPadding(dp(2), dp(8), dp(12), dp(8))
 						ids[j + 1] = option.id
 						group.addView(radio)
 					}
 					if (answer != null) {
-						val correctIndex = q.options.indexOfFirst { it.id == answer.correctOptionId }
-						if (correctIndex >= 0) group.check(correctIndex + 1)
+						val submittedIndex = q.options.indexOfFirst { it.id == answer.selectedOptionId }
+						if (submittedIndex >= 0) group.check(submittedIndex + 1)
 					}
 					addView(group)
 					if (answer != null) {
-						val explanation = answer.explanation.ifBlank { q.explanation }
+						val explanation = if (solved) answer.explanation.ifBlank { q.explanation } else ""
 						val isOk = answer.isCorrect
 						val fillCol = if (isOk) Color.rgb(236, 249, 238) else Color.rgb(255, 246, 229)
 						val strokeCol = if (isOk) RupiUi.LEAF else RupiUi.SUN_DARK
@@ -903,12 +905,12 @@ fun renderLessonBody(
 							}, LinearLayout.LayoutParams(dp(16), dp(16)).apply { rightMargin = dp(6) })
 						}
 						alertTop.addView(TextView(context).apply {
-							text = if (isOk) "¡Muy bien!" else "💡 ¡Buen intento! La correcta está en verde"
+							text = if (isOk) "¡Muy bien!" else "¡Vuelve a intentarlo! Elige otra opción."
 							typeface = RupiUi.fontExtraBold(context)
 							textSize = 13f
 							setTextColor(titleCol)
 						}, LinearLayout.LayoutParams(0, -2, 1f))
-						alertTop.addView(ImageView(context).apply {
+						if (explanation.isNotBlank()) alertTop.addView(ImageView(context).apply {
 							setImageResource(R.drawable.ic_volume_2)
 							drawable?.mutate()?.setTint(titleCol)
 							scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -918,7 +920,7 @@ fun renderLessonBody(
 							isFocusable = true
 							contentDescription = "Escuchar la explicación ${qIndex + 1}"
 							setOnClickListener { speak { explanation } }
-						}, LinearLayout.LayoutParams(dp(30), dp(30)))
+						}, LinearLayout.LayoutParams(dp(48), dp(48)))
 						alertBox.addView(alertTop, LinearLayout.LayoutParams(-1, -2))
 						if (explanation.isNotBlank()) {
 							alertBox.addView(TextView(context).apply {
@@ -930,7 +932,9 @@ fun renderLessonBody(
 							})
 						}
 						addView(alertBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-					} else {
+						animatePopIn(alertBox, celebratory = isOk)
+					}
+					if (!solved) {
 						val submit = button("Comprobar respuesta", kind = RupiUi.Kind.TANGERINE, enabled = false) {
 							val selected = ids[group.checkedRadioButtonId] ?: return@button
 							onSubmitAnswer(lesson.activityId, q.id, selected)
@@ -938,6 +942,7 @@ fun renderLessonBody(
 						group.setOnCheckedChangeListener { _, checked ->
 							submit.isEnabled = ids.containsKey(checked)
 							group.findViewById<RadioButton>(checked)?.let { selected ->
+								selected.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
 								selected.animate().cancel()
 								selected.scaleX = 1f
 								selected.scaleY = 1f
@@ -949,22 +954,19 @@ fun renderLessonBody(
 						}
 					}
 				}
-				if (answer != null) animatePopIn(questionCard)
 
 				val isLastQuestion = qIndex == totalQ - 1
 				val completed = lesson.state == "COMPLETADO" || node.state == RouteNodeState.COMPLETADO
-				val nextEnabled = answer != null
+				if (!solved) return@rebuildBody
 				val nextLabel = when {
-					!nextEnabled -> "Comprueba tu respuesta para continuar"
 					isLastQuestion && !completed -> "Finalizar y ver mi experiencia"
 					isLastQuestion -> "Ver resumen de la parada"
 					else -> "Siguiente pregunta"
 				}
 				button(
 					label = nextLabel,
-					kind = if (nextEnabled) RupiUi.Kind.LEAF else RupiUi.Kind.QUIET,
-					iconRes = if (nextEnabled) R.drawable.ic_chevron_right else null,
-					enabled = nextEnabled
+					kind = RupiUi.Kind.TANGERINE,
+					iconRes = if (isLastQuestion) R.drawable.ic_star else R.drawable.ic_chevron_right
 				) {
 					if (isLastQuestion && !completed && state.completionResult == null) {
 						onCompleteNode()

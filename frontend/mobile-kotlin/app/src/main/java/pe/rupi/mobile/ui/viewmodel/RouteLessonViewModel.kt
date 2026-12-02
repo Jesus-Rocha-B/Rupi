@@ -136,7 +136,7 @@ class RouteLessonViewModel(
    }
   ) {
    val feedback = learningRepository.answerLessonQuestion(activityId, questionId, selectedOptionId)
-   val updatedAnswers = _lessonState.value.answers + (questionId to feedback)
+   val updatedAnswers = _lessonState.value.answers + (questionId to feedback.copy(selectedOptionId = selectedOptionId))
    val refreshedLesson = learningRepository.startLesson(route.versionRouteId, node.id)
    _lessonState.value = _lessonState.value.copy(
     isLoading = false,

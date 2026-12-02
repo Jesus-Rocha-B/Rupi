@@ -118,7 +118,8 @@ data class QuestionFeedback(
  val questionId: String,
  val isCorrect: Boolean,
  val correctOptionId: String,
- val explanation: String
+ val explanation: String,
+ val selectedOptionId: String? = null
 )
 
 data class LessonDetail(
