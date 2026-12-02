@@ -36,6 +36,9 @@ class SessionClientHolder {
  */
 interface RupiRemoteDataSource {
  suspend fun login(serverUrl: String, username: String, password: String): RupiApi
+ /** true solo si el servidor ofrece la sesión de prueba; cualquier fallo cuenta como "no". */
+ suspend fun isDemoAvailable(serverUrl: String): Boolean
+ suspend fun loginDemo(serverUrl: String): RupiApi
  suspend fun logout()
  suspend fun getLearningRoutes(): List<LearningRouteSummary>
  suspend fun joinRouteByCode(code: String): JoinRouteResult
@@ -124,6 +127,23 @@ class DefaultRupiRemoteDataSource(
    sessionHolder.set(client)
    client
   }
+
+ override suspend fun isDemoAvailable(serverUrl: String): Boolean = withContext(ioDispatcher) {
+  try {
+   RupiApi(serverUrl).demoAvailable()
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (_: Exception) {
+   false
+  }
+ }
+
+ override suspend fun loginDemo(serverUrl: String): RupiApi = withContext(ioDispatcher) {
+  val client = RupiApi(serverUrl)
+  client.loginDemo()
+  sessionHolder.set(client)
+  client
+ }
 
  override suspend fun logout() {
   withContext(ioDispatcher) {

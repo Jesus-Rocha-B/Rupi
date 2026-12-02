@@ -109,6 +109,28 @@ class MainActivity : ComponentActivity() {
  private var lessonStepIndex: Int = 0
  private var lessonStepKey: String? = null
  private var lastRenderedAchievements: Any? = null
+ private var demoSlot: android.widget.LinearLayout? = null
+ private var demoServer: String = ""
+
+ /** Botón de sesión de prueba (LoginView.tsx): aparece solo cuando `auth/options` dice demoAvailable. */
+ private fun renderDemoSlot() {
+  val slot = demoSlot ?: return
+  slot.removeAllViews()
+  if (!authVm.uiState.value.demoAvailable) return
+  scaffold.into(slot) {
+   muted("Acceso de prueba local (solo desarrollo, sin datos personales)")
+   button("Estudiante (Carlos Rivas)", enabled = !authVm.uiState.value.isLoading, kind = RupiUi.Kind.STICKER) {
+    authVm.loginDemo(demoServer) { afterLogin(demoServer, "estudiante.demo") }
+   }.apply { contentDescription = "Acceder con sesión de prueba local de estudiante" }
+  }
+ }
+
+ private fun afterLogin(serverText: String, username: String) {
+  pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
+  topicsVm.invalidateCache()
+  topicsVm.loadRoutes(force = true)
+  navigationVm.resetTo(NavDestination.Topics)
+ }
  private val leaderboardDraft = pe.rupi.mobile.ui.screens.LeaderboardPrivacyDraft()
  private val leaderboardActions by lazy {
   pe.rupi.mobile.ui.screens.LeaderboardActions(
@@ -255,6 +277,7 @@ class MainActivity : ComponentActivity() {
       if (navigationVm.current is NavDestination.Login) {
        scaffold.isBusy = state.isLoading
        scaffold.updateNotice(state.notice)
+       renderDemoSlot()
       }
      }
     }
@@ -712,16 +735,17 @@ class MainActivity : ComponentActivity() {
     mountLoginScreen(
      scaffold = scaffold,
      onLogin = { serverText, username, secret ->
-      authVm.login(serverText, username, secret) {
-       pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
-       topicsVm.invalidateCache()
-       topicsVm.loadRoutes(force = true)
-       navigationVm.resetTo(NavDestination.Topics)
-      }
+      authVm.login(serverText, username, secret) { afterLogin(serverText, username) }
      },
      onOpenSavedSummaries = {
       studyResourcesVm.loadSavedSummaries()
       navigationVm.navigateTo(NavDestination.SavedSummaries)
+     },
+     onDemoSlotReady = { slot, server ->
+      demoSlot = slot
+      demoServer = server
+      renderDemoSlot()
+      authVm.checkDemoOptions(server)
      }
     )
     scaffold.updateNotice(authVm.uiState.value.notice)

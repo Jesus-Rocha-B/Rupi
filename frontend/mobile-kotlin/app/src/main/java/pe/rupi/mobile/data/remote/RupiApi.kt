@@ -254,6 +254,23 @@ class RupiApi(
     sessionRequest = false
    ).toString(Charsets.UTF_8)
   )
+  requireStudent(user)
+ }
+
+ /** `GET auth/options`: el servidor dice si ofrece la sesión de prueba local (solo en su propio equipo). */
+ fun demoAvailable(): Boolean = JSONObject(
+  requestBytes("/api/v1/auth/options", "GET", null, MAX_JSON_RESPONSE_BYTES, sessionRequest = false).toString(Charsets.UTF_8)
+ ).optBoolean("demoAvailable", false)
+
+ /** `POST auth/demo`: sesión de prueba del estudiante de ejemplo, como `loginDemo` de la web. */
+ fun loginDemo() {
+  val user = JSONObject(
+   requestBytes("/api/v1/auth/demo", "POST", null, MAX_JSON_RESPONSE_BYTES, sessionRequest = false).toString(Charsets.UTF_8)
+  )
+  requireStudent(user)
+ }
+
+ private fun requireStudent(user: JSONObject) {
   if (user.optString("role") != "ESTUDIANTE") {
    // La app es del aula del estudiante; docentes y administración usan la web. Se cierra en el
    // servidor la sesión recién abierta para no dejarla viva sin dueño en este celular.

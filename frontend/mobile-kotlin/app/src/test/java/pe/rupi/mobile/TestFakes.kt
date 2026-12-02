@@ -70,6 +70,15 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   RupiApi(serverUrl)
 
  override suspend fun logout() {}
+ var demoAvailable = false
+ var demoLogins = 0
+ var demoError: Exception? = null
+ override suspend fun isDemoAvailable(serverUrl: String): Boolean = demoAvailable
+ override suspend fun loginDemo(serverUrl: String): RupiApi {
+  demoError?.let { throw it }
+  demoLogins++
+  return RupiApi(serverUrl)
+ }
  override suspend fun getLearningRoutes(): List<LearningRouteSummary> = routes
  override suspend fun joinRouteByCode(code: String): JoinRouteResult {
   joinCodeReceived = code

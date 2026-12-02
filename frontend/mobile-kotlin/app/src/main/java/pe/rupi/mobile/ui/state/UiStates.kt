@@ -45,7 +45,9 @@ sealed interface NavDestination : Serializable {
 
 data class LoginUiState(
  val isLoading: Boolean = false,
- val notice: NoticeMessage? = null
+ val notice: NoticeMessage? = null,
+ /** El servidor ofrece la sesión de prueba local (`auth/options` → demoAvailable). */
+ val demoAvailable: Boolean = false
 )
 
 data class TopicsUiState(

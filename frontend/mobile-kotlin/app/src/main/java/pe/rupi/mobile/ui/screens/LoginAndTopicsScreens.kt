@@ -54,7 +54,8 @@ internal fun refreshStudentGreetings() {
 fun mountLoginScreen(
 	scaffold: ScreenScaffold,
 	onLogin: (serverUrl: String, username: String, password: String) -> Unit,
-	onOpenSavedSummaries: () -> Unit
+	onOpenSavedSummaries: () -> Unit,
+	onDemoSlotReady: (slot: LinearLayout, serverUrl: String) -> Unit = { _, _ -> }
 ) {
 	scaffold.mountLoginPage()
 
@@ -229,6 +230,13 @@ fun mountLoginScreen(
 				}
 				toggleRow.addView(toggleButton, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
 				addView(toggleRow, LinearLayout.LayoutParams(-1, -2))
+			}
+
+			// Acceso técnico de prueba local: solo si el servidor lo ofrece y en compilación de desarrollo, como la web.
+			if (!isRegister && BuildConfig.DEBUG) {
+				val demoSlot = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+				addView(demoSlot, LinearLayout.LayoutParams(-1, -2))
+				onDemoSlotReady(demoSlot, defaultServer)
 			}
 
 			// Botón de resúmenes sin conexión

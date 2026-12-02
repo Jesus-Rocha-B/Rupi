@@ -60,6 +60,36 @@ class AuthViewModel(
   }
  }
 
+ /** Pregunta al servidor si ofrece la sesión de prueba, como App.tsx con `fetchSessionOptions`. */
+ fun checkDemoOptions(serverUrl: String) {
+  val target = serverUrl.trim().trimEnd('/')
+  if (target.isEmpty()) return
+  viewModelScope.launch {
+   val available = try { authRepository.isDemoAvailable(target) } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+   _uiState.value = _uiState.value.copy(demoAvailable = available)
+  }
+ }
+
+ /** Entra con la sesión de prueba (`POST auth/demo`); solo se ofrece si el servidor la anunció. */
+ fun loginDemo(serverUrl: String, onSuccess: () -> Unit) {
+  if (_uiState.value.isLoading || !_uiState.value.demoAvailable) return
+  val target = serverUrl.trim().trimEnd('/')
+  if (target.isEmpty()) return
+  _uiState.value = _uiState.value.copy(isLoading = true, notice = loadingNotice())
+  viewModelScope.launch {
+   try {
+    authRepository.loginDemo(target)
+    _uiState.value = _uiState.value.copy(isLoading = false, notice = null)
+    onSuccess()
+   } catch (e: CancellationException) {
+    throw e
+   } catch (e: Exception) {
+    val text = if (e is NotStudentAccount) LoginErrors.message(e) else LoginErrors.DEMO_FAILED
+    _uiState.value = _uiState.value.copy(isLoading = false, notice = errorNotice(text))
+   }
+  }
+ }
+
  fun logout(onLoggedOut: () -> Unit, onError: (String) -> Unit) {
   viewModelScope.launch {
    try {
@@ -89,6 +119,8 @@ object LoginErrors {
  const val ADMIN = "Esta cuenta es de administración. Ingresa desde la consola web en /admin."
  const val TEACHER = "Esta app es para estudiantes. Las cuentas docentes ingresan desde la web de Rupi."
  const val INVALID_SERVER = "La dirección del servidor de Rupi configurada en la app no es válida."
+ /** Texto de LoginView.tsx cuando falla la sesión de prueba. */
+ const val DEMO_FAILED = "No pudimos conectar con el servidor local de prueba."
 
  fun message(error: Throwable): String = when (error) {
   is NotStudentAccount -> if (error.role.equals("DOCENTE", ignoreCase = true)) TEACHER else ADMIN
