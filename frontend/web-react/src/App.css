@@ -4888,6 +4888,44 @@ body, button, input, select, textarea {
   justify-content: flex-end;
 }
 
+/* Aviso de conexión con botón Reintentar (Explorar, Tabla de Logros): mensaje y acción en una fila. */
+.connection-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 2px solid #f3c7b8;
+  border-radius: 14px;
+  background: #fff4ef;
+  color: #7a2e1b;
+  font-weight: 700;
+}
+
+.connection-error p,
+.connection-error > span {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.connection-error .status-action-btn {
+  min-height: 48px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.connection-error .status-action-btn:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.connection-error .status-action-btn:focus-visible {
+  outline: 3px solid #246a91;
+  outline-offset: 3px;
+}
+
 /* Cambio de ruta (pestañas de área, otra ruta, volver a mis rutas): el aula queda en pantalla, el contenido
    reserva su alto y la ruta nueva entra con un fundido y un leve ascenso. */
 .route-stage {

@@ -3,6 +3,8 @@
  * Cliente API para la tabla de logros y Leaderboard del aula (HU-32).
  */
 
+import { fetchWithRetry } from './http'
+
 const BASE_URL = '/api/v1'
 
 export interface EquippedSummary {
@@ -44,7 +46,7 @@ export async function fetchClassroomLeaderboard(
   sortBy: 'XP' | 'RACHA' = 'XP',
   signal?: AbortSignal
 ): Promise<ClassroomLeaderboard> {
-  const res = await fetch(`${BASE_URL}/student/leaderboard?sort=${sortBy}`, {
+  const res = await fetchWithRetry(`${BASE_URL}/student/leaderboard?sort=${sortBy}`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -69,7 +71,7 @@ export async function fetchClassroomLeaderboard(
 export async function fetchLeaderboardPrivacy(
   signal?: AbortSignal
 ): Promise<PrivacySettings> {
-  const res = await fetch(`${BASE_URL}/student/leaderboard/privacy`, {
+  const res = await fetchWithRetry(`${BASE_URL}/student/leaderboard/privacy`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -87,7 +89,7 @@ export async function fetchLeaderboardPrivacy(
 export async function updateLeaderboardPrivacy(
   settings: PrivacySettings
 ): Promise<PrivacySettings> {
-  const res = await fetch(`${BASE_URL}/student/leaderboard/privacy`, {
+  const res = await fetchWithRetry(`${BASE_URL}/student/leaderboard/privacy`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',

@@ -1,4 +1,5 @@
 import { fileNameFromDisposition, sha256Hex, unitPackagePath } from '../features/roadmap/unitDownloads'
+import { fetchWithRetry } from './http'
 
 export interface Grade {
   number: number
@@ -251,7 +252,8 @@ export interface Student {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}/api/v1/${path}`, {
+  // Las lecturas se reintentan ante un fallo pasajero de red o 502/503/504 (ver services/http.ts).
+  const response = await fetchWithRetry(`${API_BASE}/api/v1/${path}`, {
     credentials: 'same-origin',
     ...options,
     signal: options.signal
