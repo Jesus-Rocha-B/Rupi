@@ -488,6 +488,8 @@ function App() {
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
+    params.delete('grade')
+    params.delete('area')
     const search = params.toString()
     const next = `${target}${search ? `?${search}` : ''}${window.location.hash}`
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
@@ -549,21 +551,6 @@ function App() {
     resetView()
     writeStorage('rupi_selected_grade', gradeNumber != null ? String(gradeNumber) : null)
     writeStorage('rupi_selected_course', courseCode)
-
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href)
-      if (gradeNumber != null) {
-        url.searchParams.set('grade', String(gradeNumber))
-      } else {
-        url.searchParams.delete('grade')
-      }
-      if (courseCode != null) {
-        url.searchParams.set('area', courseCode)
-      } else {
-        url.searchParams.delete('area')
-      }
-      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-    }
   }
 
   function handleJoinedClass(result: JoinByCodeResult) {
