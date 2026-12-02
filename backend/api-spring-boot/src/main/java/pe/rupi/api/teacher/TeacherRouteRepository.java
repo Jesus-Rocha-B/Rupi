@@ -151,22 +151,12 @@ public class TeacherRouteRepository {
         return nodes;
     }
 
-    /** Slug de comunidad: alias-k7x2q. Reintenta si el sufijo aleatorio ya existe. */
-    private String uniqueCommunitySlug(String ownerId) {
-        String alias = null;
-        try {
-            alias = jdbc.queryForObject("SELECT nombre_usuario FROM identidad_cuenta_usuario WHERE id = ?", String.class, ownerId);
-        } catch (EmptyResultDataAccessException ignored) {
-            // Sin cuenta visible: el slug usa "docente".
-        }
-        for (int attempt = 0; attempt < 10; attempt++) {
-            String candidate = RouteSlugs.communitySlug(alias);
+    /** Slug de comunidad: el título de la ruta (taller-de-cuentos-y-mitos-andinos); si ya existe agrega -2, -3... */
+    private String uniqueTitleSlug(String title) {
+        return RouteSlugs.titleSlug(title, candidate -> {
             Integer taken = jdbc.queryForObject("SELECT COUNT(*) FROM aprendizaje_ruta WHERE slug = ?", Integer.class, candidate);
-            if (taken == null || taken == 0) {
-                return candidate;
-            }
-        }
-        throw new IllegalStateException("No se pudo generar un slug único para la ruta");
+            return taken != null && taken > 0;
+        });
     }
 
     @Transactional
@@ -174,7 +164,7 @@ public class TeacherRouteRepository {
         String routeId = UUID.randomUUID().toString();
         String versionRouteId = UUID.randomUUID().toString();
         String routeCode = "RO-DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        String slug = uniqueCommunitySlug(teacherId);
+        String slug = uniqueTitleSlug(req.title());
 
         String catalogId = getActiveCatalogId();
         String gradeId = getGradeIdByNumber(req.gradeNumber());
