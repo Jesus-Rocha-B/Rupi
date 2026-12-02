@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildAppPath, parseAppPath, slugifyAlias } from '../src/routing/appPaths.ts'
+import { buildAppPath, parseAppPath, sanitizeReturnPath, slugifyAlias } from '../src/routing/appPaths.ts'
 
 test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
   assert.deepEqual(parseAppPath('/'), { view: 'inicio', routeId: '', nodeId: '' })
@@ -72,6 +72,27 @@ test('slugifyAlias usa la misma normalización que el backend', () => {
   assert.equal(slugifyAlias('¿¡?'), '')
   assert.equal(slugifyAlias('mateo.quispe'), 'mateo-quispe')
   assert.equal(slugifyAlias('a'.repeat(29) + ' bcdef'), 'a'.repeat(29))
+})
+
+test('/login es la vista de inicio de sesión', () => {
+  assert.deepEqual(parseAppPath('/login'), { view: 'login', routeId: '', nodeId: '' })
+  assert.equal(buildAppPath('login'), '/login')
+  assert.equal(parseAppPath('/login/extra'), null)
+})
+
+test('sanitizeReturnPath solo acepta rutas internas conocidas', () => {
+  assert.equal(sanitizeReturnPath('/mi-camino/x'), '/mi-camino/x')
+  assert.equal(sanitizeReturnPath('/perfil/mateo'), '/perfil/mateo')
+  assert.equal(sanitizeReturnPath('/mi-camino/r1/parada/n9?x=1#top'), '/mi-camino/r1/parada/n9?x=1#top')
+  assert.equal(sanitizeReturnPath('//evil.com'), null)
+  assert.equal(sanitizeReturnPath('https://evil.com'), null)
+  assert.equal(sanitizeReturnPath('javascript:alert(1)'), null)
+  assert.equal(sanitizeReturnPath('/login'), null)
+  assert.equal(sanitizeReturnPath(''), null)
+  assert.equal(sanitizeReturnPath(null), null)
+  assert.equal(sanitizeReturnPath('/\\evil.com'), null)
+  assert.equal(sanitizeReturnPath('/no-existe'), null)
+  assert.equal(sanitizeReturnPath('/mi-camino/../login'), null)
 })
 
 test('una lección sin ruta o sin parada cae al mapa', () => {

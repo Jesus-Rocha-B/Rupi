@@ -63,7 +63,7 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
-import { buildAppPath, parseAppPath, slugifyAlias } from './routing/appPaths'
+import { buildAppPath, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
 import { NotFoundPanel } from './components/NotFoundPanel'
 
 export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
@@ -75,7 +75,14 @@ const LEGACY_ROUTE_PARAM = typeof window !== 'undefined' ? new URLSearchParams(w
 const INITIAL_ROUTE_ID = INITIAL_PATH?.routeId || LEGACY_ROUTE_PARAM
 // Un enlace viejo ?route=<id> en la raíz debe abrir el mapa de esa ruta, no /inicio.
 const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.pathname === '/'
-const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH && INITIAL_PATH.view !== 'leccion' ? INITIAL_PATH.view : 'camino'
+// /login no es una pantalla del aula: con sesión se entra a /inicio; una lección se abre desde su mapa.
+function toAppView(view: AppPathView): AppView {
+  if (view === 'login') return 'inicio'
+  if (view === 'leccion') return 'camino'
+  return view
+}
+const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH ? toAppView(INITIAL_PATH.view) : 'camino'
+const LOGIN_PATH = buildAppPath('login')
 const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
 
 
@@ -114,6 +121,39 @@ function writeStorage(key: string, value: string | null) {
   } catch {
     // Sin almacenamiento local (modo privado o bloqueado): la navegación sigue funcionando.
   }
+}
+
+// Ruta protegida que se quiso abrir sin sesión: se guarda fuera de la URL (nada de ?next) y solo para esta pestaña.
+const RETURN_PATH_KEY = 'rupi_return_path'
+
+function saveReturnPath(path: string) {
+  const safe = sanitizeReturnPath(path)
+  if (!safe) return
+  try {
+    sessionStorage.setItem(RETURN_PATH_KEY, safe)
+  } catch {
+    // Sin sessionStorage: tras entrar se va a /inicio.
+  }
+}
+
+function clearReturnPath() {
+  try {
+    sessionStorage.removeItem(RETURN_PATH_KEY)
+  } catch {
+    // Nada que limpiar si el almacenamiento no está disponible.
+  }
+}
+
+/** Lee y borra la ruta guardada; se vuelve a validar por si alguien la cambió a mano. */
+function takeReturnPath(): string | null {
+  let saved: string | null
+  try {
+    saved = sessionStorage.getItem(RETURN_PATH_KEY)
+  } catch {
+    saved = null
+  }
+  clearReturnPath()
+  return sanitizeReturnPath(saved)
 }
 
 function clearStoredNavigation() {
@@ -479,7 +519,33 @@ function App() {
   // La URL refleja la pantalla. Un cambio de pantalla hecho por la persona agrega una entrada al historial
   // (así funcionan atrás y adelante); un cambio automático, como cargar la ruta por defecto, solo reemplaza.
   const lastSyncedKey = useRef(`${currentView}|`)
+
+  // Sin sesión se muestra el inicio de sesión, pero solo cuando la verificación ya terminó (loading en false):
+  // mientras se comprueba el token la URL no se toca.
+  const showLogin = !loading && (!student || errorType === 'UNAUTHORIZED')
+  const showLoginRef = useRef(showLogin)
+  // Al cerrar sesión no se recuerda la pantalla anterior: el siguiente ingreso va a /inicio.
+  const skipReturnSave = useRef(false)
+
   useEffect(() => {
+    showLoginRef.current = showLogin
+    if (!showLogin) return
+    const { pathname, search, hash } = window.location
+    if (skipReturnSave.current) {
+      skipReturnSave.current = false
+      clearReturnPath()
+    } else if (pathname !== LOGIN_PATH) {
+      saveReturnPath(`${pathname}${search}${hash}`)
+    }
+    if (pathname !== LOGIN_PATH || search || hash) {
+      window.history.replaceState(null, '', LOGIN_PATH)
+    }
+  }, [showLogin])
+
+  useEffect(() => {
+    if (showLogin) return
+    // Recargar /login: mientras se verifica la sesión la URL se queda en /login.
+    if (loading && window.location.pathname === LOGIN_PATH) return
     if (pendingNode) return
     if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
 
@@ -513,13 +579,28 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
     function handlePopState() {
+      // Sin sesión, atrás/adelante no abre pantallas del aula: la URL vuelve a /login.
+      if (showLoginRef.current) {
+        if (window.location.pathname !== LOGIN_PATH || window.location.search || window.location.hash) {
+          window.history.replaceState(null, '', LOGIN_PATH)
+        }
+        return
+      }
       const parsed = parseAppPath(window.location.pathname)
       if (!parsed) return
+      // Con sesión, /login lleva a /inicio sin dejar /login en el historial.
+      if (parsed.view === 'login') {
+        window.history.replaceState(null, '', buildAppPath('inicio'))
+        setPendingNode(null)
+        setSelectedNode(null)
+        setCurrentView('inicio')
+        return
+      }
       if (parsed.view === 'leccion') {
         setRouteId(parsed.routeId)
         setCurrentView('camino')
@@ -552,6 +633,25 @@ function App() {
   }
   function retry() {
     resetView()
+  }
+
+  // Tras iniciar sesión: vuelve a la ruta protegida que se quiso abrir (guardada en sessionStorage) o a /inicio.
+  function enterAfterLogin() {
+    const saved = takeReturnPath()
+    const target = saved ?? buildAppPath('inicio')
+    const parsed = parseAppPath(new URL(target, window.location.origin).pathname)
+    window.history.replaceState(null, '', target)
+    setPendingNode(null)
+    setRouteId('')
+    if (parsed?.view === 'leccion') {
+      setRouteId(parsed.routeId)
+      setCurrentView('camino')
+      setPendingNode({ routeId: parsed.routeId, nodeId: parsed.nodeId })
+      return
+    }
+    if (parsed?.view === 'camino') setRouteId(parsed.routeId)
+    if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
+    setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
   }
 
   // Mi perfil: la URL pasa a /perfil/<mi alias> (o /perfil si la sesión no trae nombre de usuario).
@@ -591,6 +691,9 @@ function App() {
     setSessionNotice(null)
     try {
       await logout()
+      // Termina en /login y el próximo ingreso no vuelve a la pantalla de esta sesión.
+      skipReturnSave.current = true
+      clearReturnPath()
       // En tabletas compartidas, el siguiente alumno no debe heredar grado ni curso.
       clearStoredNavigation()
       setStudent(null)
@@ -621,8 +724,8 @@ function App() {
       resetView()
       setStudent(current)
       setTeacherViewMode('authoring')
-      setCurrentView('camino')
-      setRoutes([]); setRouteId(''); setSelectedGrade(null); setSelectedCourse(null)
+      setRoutes([]); setSelectedGrade(null); setSelectedCourse(null)
+      enterAfterLogin()
       setReloadKey(value => value + 1)
     } catch (error) {
       setLoading(false)
@@ -641,8 +744,8 @@ function App() {
       resetView()
       setStudent(current)
       setTeacherViewMode('authoring')
-      setCurrentView('camino')
-      setRoutes([]); setRouteId(''); setSelectedGrade(null); setSelectedCourse(null)
+      setRoutes([]); setSelectedGrade(null); setSelectedCourse(null)
+      enterAfterLogin()
       setReloadKey(value => value + 1)
     } catch {
       setErrorType('NETWORK')

@@ -8,12 +8,13 @@
  *   /mi-camino/:routeId/parada/:nodeId  → lección de esa parada
  *   /perfil/:alias                      → perfil del usuario (alias = nombre de usuario normalizado)
  *   /inicio, /explorar, /perfil, /repaso, /reto-diario → pantallas sueltas
+ *   /login                              → inicio de sesión (sin sesión, cualquier otra ruta termina aquí)
  *
  * Los ids son los versionRouteId / node.id de la API (UUID), así que no chocan entre sí.
  * `/admin` y `/practica/lab14` se resuelven en main.tsx antes de llegar aquí.
  */
 
-export type AppPathView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
+export type AppPathView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login'
 
 export interface ParsedAppPath {
   view: AppPathView
@@ -47,6 +48,7 @@ const STANDALONE_VIEWS: Record<string, AppPathView> = {
   perfil: 'perfil',
   repaso: 'repaso',
   'reto-diario': 'reto-diario',
+  login: 'login',
 }
 
 const CAMINO_ROOT = 'mi-camino'
@@ -102,4 +104,26 @@ export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): stri
     return `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}/parada/${encodeURIComponent(nodeId)}`
   }
   return `/${view}`
+}
+
+const RETURN_BASE = 'http://rupi.invalid'
+
+/**
+ * Ruta a la que se vuelve después de iniciar sesión. Solo acepta rutas internas de la app que parseAppPath
+ * reconoce (nunca /login): empieza con una sola "/", sin "\" ni caracteres de control, y al resolverla no sale
+ * del propio sitio (descarta //otro.sitio, https:..., javascript:...). Devuelve null si no sirve.
+ */
+export function sanitizeReturnPath(raw: string | null | undefined): string | null {
+  if (!raw || raw[0] !== '/' || raw.startsWith('//')) return null
+  if (raw.includes('\\') || [...raw].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return null
+  let url: URL
+  try {
+    url = new URL(raw, RETURN_BASE)
+  } catch {
+    return null
+  }
+  if (url.origin !== RETURN_BASE) return null
+  const parsed = parseAppPath(url.pathname)
+  if (!parsed || parsed.view === 'login') return null
+  return `${url.pathname}${url.search}${url.hash}`
 }
