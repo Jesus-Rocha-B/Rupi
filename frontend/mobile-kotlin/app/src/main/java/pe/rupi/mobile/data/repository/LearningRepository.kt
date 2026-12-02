@@ -6,6 +6,7 @@ import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.NodeCompletionResult
 import pe.rupi.mobile.data.model.QuestionFeedback
 import pe.rupi.mobile.data.model.RouteDetail
+import pe.rupi.mobile.data.model.RouteDiploma
 import pe.rupi.mobile.data.model.RouteSearchFilters
 import pe.rupi.mobile.data.model.RouteSearchResponse
 import pe.rupi.mobile.data.model.TutorConsent
@@ -21,6 +22,7 @@ interface LearningRepository {
  suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse
  suspend fun getSubjectSuggestions(query: String): List<String>
  suspend fun enrollInRoute(routeId: String): RouteDetail
+ suspend fun getRouteDiploma(routeId: String): RouteDiploma
  suspend fun startLesson(routeId: String, nodeId: String): LessonDetail
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -50,6 +52,8 @@ class DefaultLearningRepository(
  override suspend fun getSubjectSuggestions(query: String): List<String> = remote.getSubjectSuggestions(query.trim(), 6)
 
  override suspend fun enrollInRoute(routeId: String): RouteDetail = remote.enrollInRoute(routeId)
+
+ override suspend fun getRouteDiploma(routeId: String): RouteDiploma = remote.getRouteDiploma(routeId)
 
  override suspend fun startLesson(routeId: String, nodeId: String): LessonDetail =
   remote.startLessonNode(routeId, nodeId)

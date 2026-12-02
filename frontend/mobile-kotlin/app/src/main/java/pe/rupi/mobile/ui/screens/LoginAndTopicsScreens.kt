@@ -495,7 +495,8 @@ fun renderCaminoRoadmap(
 	activeRoute: LearningRouteSummary?,
 	onOpenRoadmaps: (community: Boolean) -> Unit,
 	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
-	onBlockedNode: () -> Unit
+	onBlockedNode: () -> Unit,
+	extras: RouteExtras? = null
 ) {
 	routesContainer.removeAllViews()
 	if (!topicsState.routesLoaded) return
@@ -523,7 +524,8 @@ fun renderCaminoRoadmap(
 				state = routeDetailState,
 				onOpenNode = onOpenNode,
 				onBlockedNode = onBlockedNode,
-				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) }
+				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) },
+				extras = extras
 			)
 		} else {
 			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {

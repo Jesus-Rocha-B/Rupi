@@ -129,6 +129,11 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   enrolledRouteIds.add(routeId)
   return RouteDetail(LearningRouteSummary(routeId, "Ruta inscrita"), emptyList(), emptyList())
  }
+ var diplomaHandler: suspend (String) -> RouteDiploma = { routeId ->
+  RouteDiploma(routeId, "Sumas andinas", "Mateo Quispe", "I.E. 38001", "3.° grado", "Matemática", 8, 8, 640,
+   "2026-11-30T15:00:00Z", "Gran Gallito de Oro", "Completaste la ruta", listOf("Resuelve problemas de cantidad"), "¡Felicitaciones!")
+ }
+ override suspend fun getRouteDiploma(routeId: String): RouteDiploma = diplomaHandler(routeId)
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail =
   startLessonHandler(routeId, nodeId)
  override suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback =

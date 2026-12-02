@@ -494,4 +494,26 @@ object RupiJsonMapper {
   if (array == null) return emptyList()
   return List(array.length()) { array.optString(it) }.filter { it.isNotBlank() && it != "null" }
  }
+
+ fun parseRouteDiploma(json: JSONObject): RouteDiploma {
+  val badge = json.optJSONObject("graduationBadge")
+  val competenciesJson = json.optJSONArray("competencies") ?: JSONArray()
+  return RouteDiploma(
+   versionRouteId = json.optString("versionRouteId"),
+   routeTitle = json.optString("routeTitle"),
+   studentName = optNonNullString(json, "studentName") ?: "Estudiante",
+   schoolName = optNonNullString(json, "schoolName").orEmpty(),
+   gradeName = optNonNullString(json, "gradeName").orEmpty(),
+   areaName = optNonNullString(json, "areaName").orEmpty(),
+   completedNodes = json.optInt("totalCompletedNodes"),
+   totalNodes = json.optInt("totalNodes"),
+   totalExperience = json.optInt("totalExperienceEarned"),
+   completedAt = optNonNullString(json, "completedAt").orEmpty(),
+   badgeName = badge?.let { optNonNullString(it, "name") }.orEmpty(),
+   badgeDescription = badge?.let { optNonNullString(it, "description") }.orEmpty(),
+   competencies = List(competenciesJson.length()) { competenciesJson.optJSONObject(it)?.let { c -> optNonNullString(c, "name") }.orEmpty() }
+    .filter { it.isNotBlank() },
+   honorMessage = optNonNullString(json, "rupiHonorMessage").orEmpty()
+  )
+ }
 }

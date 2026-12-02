@@ -213,20 +213,28 @@ class RoadmapTrailLayout(context: Context) : LinearLayout(context) {
  }
 }
 
+/**
+ * Herramientas extra de la ruta (diploma, repaso, descargas…) que se dibujan bajo el resumen del camino.
+ * Las decide MainActivity para no atar esta pantalla a cada ViewModel.
+ */
+typealias RouteExtras = ScreenScaffold.(LearningRouteSummary, pe.rupi.mobile.data.model.RouteDetail) -> Unit
+
 fun renderRouteDetailBody(
  context: Context,
  scaffold: ScreenScaffold,
  state: RouteDetailUiState,
  onBackToTopics: () -> Unit,
  onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
- onBlockedNode: () -> Unit
+ onBlockedNode: () -> Unit,
+ extras: RouteExtras? = null
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   renderRouteDetailContent(
    context = context,
    state = state,
    onOpenNode = onOpenNode,
-   onBlockedNode = onBlockedNode
+   onBlockedNode = onBlockedNode,
+   extras = extras
   )
  }
 }
@@ -236,7 +244,8 @@ fun ScreenScaffold.renderRouteDetailContent(
  state: RouteDetailUiState,
  onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
  onBlockedNode: () -> Unit,
- onChangeRoadmap: (() -> Unit)? = null
+ onChangeRoadmap: (() -> Unit)? = null,
+ extras: RouteExtras? = null
 ) {
  val detail = state.detail ?: return
  val route = state.route ?: detail.route
@@ -323,6 +332,7 @@ fun ScreenScaffold.renderRouteDetailContent(
   })
   unitBanner.addView(progressCopy)
   addView(unitBanner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+  extras?.invoke(this, route, detail)
 
   val nextStop = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
       .firstOrNull { it.state != RouteNodeState.COMPLETADO && it.state != RouteNodeState.BLOQUEADO }
@@ -522,7 +532,8 @@ fun renderLessonBody(
 	onOpenNextNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onOpenAiPractice: (StudyTopic) -> Unit,
 	onOpenFlashcards: (StudyTopic) -> Unit,
-	onOpenVisualSummary: (StudyTopic) -> Unit
+	onOpenVisualSummary: (StudyTopic) -> Unit,
+	onOpenDiploma: (LearningRouteSummary) -> Unit = {}
 ) {
 	val route = state.route ?: return
 	val node = state.node ?: return
@@ -970,6 +981,7 @@ fun renderLessonBody(
 					if (result?.isRouteCompleted == true) {
 						val bonus = result.routeBonusExperience.takeIf { it > 0 }?.let { "+$it XP extra" } ?: ""
 						chip("¡Completaste toda la ruta escolar! $bonus", Color.rgb(227, 240, 248), Color.rgb(147, 196, 223), RupiUi.SKY_DARK, iconRes = R.drawable.ic_award)
+						button("Ver mi diploma", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_award) { onOpenDiploma(route) }
 					}
 				}
 				animatePopIn(completionCard, celebratory = true)

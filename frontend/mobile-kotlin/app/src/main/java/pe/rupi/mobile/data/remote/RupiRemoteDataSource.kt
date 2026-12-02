@@ -43,6 +43,7 @@ interface RupiRemoteDataSource {
  suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse
  suspend fun getSubjectSuggestions(query: String, limit: Int = 6): List<String>
  suspend fun enrollInRoute(routeId: String): RouteDetail
+ suspend fun getRouteDiploma(routeId: String): RouteDiploma
  suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail
  suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
@@ -161,6 +162,11 @@ class DefaultRupiRemoteDataSource(
  override suspend fun enrollInRoute(routeId: String): RouteDetail = withContext(ioDispatcher) {
   val safeRoute = safePathSegment(routeId)
   RupiJsonMapper.parseRouteDetail(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/enroll", "POST")))
+ }
+
+ override suspend fun getRouteDiploma(routeId: String): RouteDiploma = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseRouteDiploma(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/diploma")))
  }
 
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail = withContext(ioDispatcher) {

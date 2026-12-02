@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
  private val notificationsVm: NotificationsViewModel by viewModels { container.viewModelFactory }
  private val studyResourcesVm: StudyResourcesViewModel by viewModels { container.viewModelFactory }
  private val exploreVm: ExploreViewModel by viewModels { container.viewModelFactory }
+ private val routeToolsVm: pe.rupi.mobile.ui.viewmodel.RouteToolsViewModel by viewModels { container.viewModelFactory }
  private var exploreViews: pe.rupi.mobile.ui.screens.ExploreViews? = null
 
  private var voice: RupiVoice? = null
@@ -290,7 +291,8 @@ class MainActivity : ComponentActivity() {
            routeLessonVm.openLesson(route, node, force = true)
            navigationVm.navigateTo(NavDestination.Lesson(route, node))
           },
-          onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+          onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+          extras = routeExtras
          )
         }
        }
@@ -309,6 +311,16 @@ class MainActivity : ComponentActivity() {
         lastRenderedLessonSignature = signature
         renderLessonScreen(state)
        }
+      }
+     }
+    }
+
+    launch {
+     routeToolsVm.diploma.collect { state ->
+      val dest = navigationVm.current
+      if (dest is NavDestination.Diploma) {
+       scaffold.isBusy = state.isLoading
+       showDiploma(dest.route)
       }
      }
     }
@@ -789,6 +801,12 @@ class MainActivity : ComponentActivity() {
     showRoadmaps()
    }
 
+   is NavDestination.Diploma -> {
+    scaffold.mountPage("Mi diploma")
+    routeToolsVm.loadDiploma(destination.route.versionRouteId)
+    showDiploma(destination.route)
+   }
+
    NavDestination.Explore -> {
     exploreViews = pe.rupi.mobile.ui.screens.mountExploreScreen(scaffold, exploreVm.uiState.value, exploreActions())
     exploreVm.open(roadmapsCommunity)
@@ -842,7 +860,8 @@ class MainActivity : ComponentActivity() {
       routeLessonVm.openLesson(route, node, force = true)
       navigationVm.navigateTo(NavDestination.Lesson(route, node))
      },
-     onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+     onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+     extras = routeExtras
     )
     scaffold.updateNotice(state.notice)
    }
@@ -976,7 +995,33 @@ class MainActivity : ComponentActivity() {
     routeLessonVm.openLesson(route, node, force = true)
     navigationVm.navigateTo(NavDestination.Lesson(route, node))
    },
-   onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+   onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+   extras = routeExtras
+  )
+ }
+
+ /** Herramientas de la ruta bajo el resumen del camino (diploma cuando está completa, y las que siguen). */
+ private val routeExtras: pe.rupi.mobile.ui.screens.RouteExtras = { route, detail ->
+  val summary = detail.route
+  if (summary.isCompleted) {
+   button("Ver mi diploma", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_award) {
+    openDiploma(route.copy(completedNodes = summary.completedNodes, totalNodes = summary.totalNodes))
+   }
+  }
+ }
+
+ private fun openDiploma(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  routeToolsVm.loadDiploma(route.versionRouteId, force = true)
+  navigationVm.navigateTo(NavDestination.Diploma(route))
+ }
+
+ private fun showDiploma(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  pe.rupi.mobile.ui.screens.renderDiplomaBody(
+   scaffold = scaffold,
+   route = route,
+   state = routeToolsVm.diploma.value.takeIf { it.key == route.versionRouteId } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   onRetry = { routeToolsVm.loadDiploma(route.versionRouteId, force = true) },
+   onBack = { navigationVm.navigateUp() }
   )
  }
 
@@ -1029,7 +1074,8 @@ class MainActivity : ComponentActivity() {
    onOpenVisualSummary = { topic ->
     studyResourcesVm.loadVisualSummary(topic, force = true)
     navigationVm.navigateTo(NavDestination.VisualSummary(topic))
-   }
+   },
+   onOpenDiploma = { route -> openDiploma(route) }
   )
  }
 
@@ -1088,7 +1134,8 @@ class MainActivity : ComponentActivity() {
    onBack = { navigationVm.navigateUp() },
    onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
    onOpenRoute = { route -> selectActiveRoute(route) },
-   onExplore = { navigationVm.navigateTo(NavDestination.Explore) }
+   onExplore = { navigationVm.navigateTo(NavDestination.Explore) },
+   onOpenDiploma = { route -> openDiploma(route) }
   )
  }
 
@@ -1189,6 +1236,7 @@ class MainActivity : ComponentActivity() {
   notificationsVm.clear()
   studyResourcesVm.clear()
   exploreVm.clear()
+  routeToolsVm.clear()
  }
 
  private fun openExternalLink(link: String) {

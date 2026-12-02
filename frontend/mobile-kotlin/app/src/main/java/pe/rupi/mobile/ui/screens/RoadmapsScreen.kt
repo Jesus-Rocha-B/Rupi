@@ -23,7 +23,8 @@ fun renderRoadmapsBody(
  onBack: () -> Unit,
  onSection: (community: Boolean) -> Unit,
  onOpenRoute: (LearningRouteSummary) -> Unit,
- onExplore: () -> Unit = {}
+ onExplore: () -> Unit = {},
+ onOpenDiploma: (LearningRouteSummary) -> Unit = {}
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
@@ -64,7 +65,7 @@ fun renderRoadmapsBody(
      compareBy<LearningRouteSummary> { if (it.isCompleted) 2 else if (it.completedNodes > 0) 0 else 1 }
       .thenBy { it.gradeName }.thenBy { it.title }
     )
-    ordered.forEach { roadmapCard(it, community, onOpenRoute) }
+    ordered.forEach { roadmapCard(it, community, onOpenRoute, onOpenDiploma) }
    }
   }
  }
@@ -93,7 +94,12 @@ private fun ScreenScaffold.sectionTabs(community: Boolean, onSection: (Boolean) 
  currentContainer().addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(4) })
 }
 
-private fun ScreenScaffold.roadmapCard(route: LearningRouteSummary, community: Boolean, onOpen: (LearningRouteSummary) -> Unit) {
+private fun ScreenScaffold.roadmapCard(
+ route: LearningRouteSummary,
+ community: Boolean,
+ onOpen: (LearningRouteSummary) -> Unit,
+ onOpenDiploma: (LearningRouteSummary) -> Unit
+) {
  val context = currentContainer().context
  card {
   chip(
@@ -117,6 +123,7 @@ private fun ScreenScaffold.roadmapCard(route: LearningRouteSummary, community: B
    else -> "Empezar"
   }
   button(label, kind = if (route.isCompleted) RupiUi.Kind.QUIET else RupiUi.Kind.LEAF, iconRes = if (route.isCompleted) null else R.drawable.ic_play) { onOpen(route) }
+  if (route.isCompleted) button("Ver mi diploma", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_award) { onOpenDiploma(route) }
  }
 }
 

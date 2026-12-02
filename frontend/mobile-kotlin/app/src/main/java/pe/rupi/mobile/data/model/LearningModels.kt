@@ -138,3 +138,28 @@ data class NodeCompletionResult(
  val routeBonusExperience: Int,
  val nextUnlockedNode: RouteNode?
 )
+
+/** Diploma de una ruta completada (`GET student/learning-routes/{id}/diploma`), con los campos de la web. */
+data class RouteDiploma(
+ val versionRouteId: String,
+ val routeTitle: String,
+ val studentName: String,
+ val schoolName: String,
+ val gradeName: String,
+ val areaName: String,
+ val completedNodes: Int,
+ val totalNodes: Int,
+ val totalExperience: Int,
+ val completedAt: String,
+ val badgeName: String,
+ val badgeDescription: String,
+ val competencies: List<String>,
+ val honorMessage: String
+) {
+ /** "2026-11-30T15:04:05Z" → "30/11/2026"; si el servidor manda otro formato se muestra tal cual. */
+ fun completedOnText(): String {
+  val date = completedAt.take(10)
+  val parts = date.split('-')
+  return if (parts.size == 3 && parts.all { p -> p.all { it.isDigit() } }) "${parts[2]}/${parts[1]}/${parts[0]}" else completedAt
+ }
+}
