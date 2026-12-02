@@ -186,6 +186,12 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  var tutorConsent = TutorConsent(granted = false, state = "PENDIENTE")
  var consentUpdates = mutableListOf<Triple<Boolean, String, String>>()
  override suspend fun getTutorConsent(): TutorConsent = tutorConsent
+ var tutorSupport: TutorSupport = TutorSupport.FALLBACK
+ val tutorSupportCalls = mutableListOf<String>()
+ override suspend fun getTutorSupport(routeId: String): TutorSupport {
+  tutorSupportCalls += routeId
+  return tutorSupport
+ }
  override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent {
   consentUpdates.add(Triple(granted, tutorName, relation))
   tutorConsent = TutorConsent(granted, if (granted) "OTORGADO" else "REVOCADO", tutorName, relation)

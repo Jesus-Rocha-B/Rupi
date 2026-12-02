@@ -19,6 +19,7 @@ import pe.rupi.mobile.data.model.DownloadedPackage
 import pe.rupi.mobile.data.model.RouteSearchFilters
 import pe.rupi.mobile.data.model.RouteSearchResponse
 import pe.rupi.mobile.data.model.TutorConsent
+import pe.rupi.mobile.data.model.TutorSupport
 import pe.rupi.mobile.data.remote.RupiRemoteDataSource
 
 /**
@@ -46,6 +47,7 @@ interface LearningRepository {
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
  suspend fun getTutorConsent(): TutorConsent
+ suspend fun getTutorSupport(routeId: String): TutorSupport
  suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent
 }
 
@@ -125,6 +127,8 @@ class DefaultLearningRepository(
   remote.askTutor(routeId, message.trim(), history)
 
  override suspend fun getTutorConsent(): TutorConsent = remote.getTutorConsent()
+
+ override suspend fun getTutorSupport(routeId: String): TutorSupport = remote.getTutorSupport(routeId)
 
  /** Mismas reglas que la web y el servidor: para otorgar hace falta el nombre completo del apoderado. */
  override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent {

@@ -282,7 +282,8 @@ fun mountTopicsScreen(
 	routesProvider: () -> List<LearningRouteSummary> = { emptyList() },
 	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
 		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") },
-	tutorConsentActions: TutorConsentActions? = null
+	tutorConsentActions: TutorConsentActions? = null,
+	onLoadTutorSupport: (String, (pe.rupi.mobile.data.model.TutorSupport) -> Unit) -> Unit = { _, _ -> }
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -355,9 +356,13 @@ fun mountTopicsScreen(
 		// TAB 1: TUTOR IA (CHAT AUTÉNTICO CON RUPI - ESTILO SLATE / DUOLINGO)
 		// -----------------------------------------------------------------
 		scaffold.into(tutorSection) {
-			buildTutorTab(scaffold, routesProvider, onAskTutor) { onResult ->
-				tutorConsentActions?.load?.invoke(onResult) { /* el chat sigue disponible si la lectura falla, como en la web */ }
-			}
+			buildTutorTab(
+				scaffold, routesProvider, onAskTutor,
+				onLoadConsent = { onResult ->
+					tutorConsentActions?.load?.invoke(onResult) { /* el chat sigue disponible si la lectura falla, como en la web */ }
+				},
+				onLoadSupport = onLoadTutorSupport
+			)
 		}
 		addView(tutorSection, LinearLayout.LayoutParams(-1, -2))
 

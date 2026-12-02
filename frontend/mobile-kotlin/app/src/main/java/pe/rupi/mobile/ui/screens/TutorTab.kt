@@ -15,6 +15,7 @@ import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.TutorConsent
+import pe.rupi.mobile.data.model.TutorSupport
 import pe.rupi.mobile.ui.components.ChatFormat
 import pe.rupi.mobile.ui.components.ScreenScaffold
 
@@ -84,7 +85,8 @@ fun buildTutorTab(
  scaffold: ScreenScaffold,
  routesProvider: () -> List<LearningRouteSummary>,
  onAsk: (routeId: String?, message: String, history: List<Pair<String, String>>, onReply: (String) -> Unit, onError: (String) -> Unit) -> Unit,
- onLoadConsent: ((TutorConsent) -> Unit) -> Unit = {}
+ onLoadConsent: ((TutorConsent) -> Unit) -> Unit = {},
+ onLoadSupport: (routeId: String, (TutorSupport) -> Unit) -> Unit = { _, _ -> }
 ) {
  val context = scaffold.currentContainer().context
  val dp = { n: Int -> scaffold.dp(n) }
@@ -163,11 +165,44 @@ fun buildTutorTab(
  chatHeader.addView(headerTexts, LinearLayout.LayoutParams(0, -2, 1f))
  chatBox.addView(chatHeader)
 
+ // MODO DEL DOCENTE (HU-15): pistas guiadas o explicación directa para la ruta elegida.
+ val supportByRoute = mutableMapOf<String, TutorSupport>()
+ val modeNote = label(context, "", 12.5f, RupiUi.FOREST).apply {
+  setPadding(dp(12), dp(8), dp(12), dp(8))
+  visibility = View.GONE
+  accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+ }
+ fun showSupport() {
+  val key = currentKey()
+  val support = if (key == TutorSession.GENERAL) null else supportByRoute[key]
+  if (support == null) {
+   modeNote.visibility = View.GONE
+   return
+  }
+  modeNote.text = (if (support.isDirect) "▤  " else "➜  ") + support.note
+  modeNote.setTextColor(if (support.isDirect) RupiUi.SKY_DARK else RupiUi.FOREST)
+  modeNote.background = RupiUi.rounded(
+   if (support.isDirect) Color.rgb(232, 243, 250) else Color.rgb(237, 244, 233), dp(12).toFloat(), dp(1),
+   if (support.isDirect) RupiUi.SKY_DARK else RupiUi.SOFT_LINE
+  )
+  modeNote.visibility = View.VISIBLE
+ }
+ fun loadSupport() {
+  val key = currentKey()
+  showSupport()
+  if (key == TutorSession.GENERAL || !TutorSupport.canAsk(key)) return
+  onLoadSupport(key) { support ->
+   supportByRoute[key] = support
+   if (currentKey() == key) showSupport()
+  }
+ }
+
  // SELECTOR DE RUTA: sobre qué ruta habla el tutor.
  val chipsScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
  chipsRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
  chipsScroll.addView(chipsRow)
  chatBox.addView(chipsScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(6) })
+ chatBox.addView(modeNote, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
 
  chatHistoryLayout = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
@@ -240,6 +275,7 @@ fun buildTutorTab(
        renderChips()
        renderConversation()
        updateStatus()
+       loadSupport()
       }
      }
     },
@@ -255,6 +291,7 @@ fun buildTutorTab(
   renderChips()
   if (!keepConversation) renderConversation()
   updateStatus()
+  loadSupport()
  }
 
  val conversation = FrameLayout(context)
@@ -432,6 +469,7 @@ fun buildTutorTab(
   renderChips()
   if (currentKey() != before) renderConversation()
   updateStatus()
+  loadSupport()
  }
  refreshTutorGreetingHook = { greetingView?.text = greeting() }
  scaffold.addView(chatBox, LinearLayout.LayoutParams(-1, -2))

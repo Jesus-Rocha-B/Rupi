@@ -612,4 +612,15 @@ object RupiJsonMapper {
    note = optNonNullString(r, "note").orEmpty()
   )
  }
+
+ /** Modo del tutor; un modo desconocido cae en pistas guiadas, como la web. */
+ fun parseTutorSupport(json: JSONObject): TutorSupport {
+  val mode = json.optString("mode")
+  if (mode != TutorSupport.GUIDED && mode != TutorSupport.DIRECT) return TutorSupport.FALLBACK
+  return TutorSupport(
+   mode = mode,
+   classroomName = optNonNullString(json, "classroomName")?.takeIf { it.isNotBlank() },
+   source = optNonNullString(json, "source") ?: "PREDETERMINADO"
+  )
+ }
 }

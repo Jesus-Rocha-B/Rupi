@@ -65,6 +65,7 @@ interface RupiRemoteDataSource {
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
  suspend fun getTutorConsent(): TutorConsent
+ suspend fun getTutorSupport(routeId: String): TutorSupport
  suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
@@ -300,6 +301,20 @@ class DefaultRupiRemoteDataSource(
    }
    json.optString("reply").ifBlank { throw IllegalStateException("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
   }
+
+ /** HU-15: ante cualquier fallo (red, 4xx/5xx, JSON raro) Rupi guía con pistas, igual que la web. */
+ override suspend fun getTutorSupport(routeId: String): TutorSupport = withContext(ioDispatcher) {
+  try {
+   val query = java.net.URLEncoder.encode(routeId, "UTF-8")
+   RupiJsonMapper.parseTutorSupport(JSONObject(sessionHolder.require().request("/api/v1/student/tutor-support?routeId=$query")))
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (e: RupiSessionExpired) {
+   throw e
+  } catch (_: Exception) {
+   TutorSupport.FALLBACK
+  }
+ }
 
  override suspend fun getTutorConsent(): TutorConsent = withContext(ioDispatcher) {
   RupiJsonMapper.parseTutorConsent(JSONObject(sessionHolder.require().request("/api/v1/student/tutor/consent")))

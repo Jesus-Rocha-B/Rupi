@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pe.rupi.mobile.data.model.JoinRouteResult
 import pe.rupi.mobile.data.model.TutorConsent
+import pe.rupi.mobile.data.model.TutorSupport
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.data.repository.LearningRepository
 import pe.rupi.mobile.ui.state.TopicsUiState
@@ -73,6 +74,14 @@ class TopicsViewModel(
    onError = { msg -> onError(msg) }
   ) {
    onReply(learningRepository.askTutor(routeId, message, history))
+  }
+ }
+
+ /** Modo de ayuda (pistas o explicación) que eligió el docente para el aula de esta ruta. */
+ fun loadTutorSupport(routeId: String, onResult: (TutorSupport) -> Unit) {
+  if (!TutorSupport.canAsk(routeId)) return
+  launchSessionAware(authRepository = authRepository, onError = { onResult(TutorSupport.FALLBACK) }) {
+   onResult(learningRepository.getTutorSupport(routeId))
   }
  }
 
