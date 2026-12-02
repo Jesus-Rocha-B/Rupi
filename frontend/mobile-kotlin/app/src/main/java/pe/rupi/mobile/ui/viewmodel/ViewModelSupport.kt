@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pe.rupi.mobile.data.model.RupiSessionExpired
+import pe.rupi.mobile.data.remote.NetworkErrors
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.ui.state.NoticeMessage
 import pe.rupi.mobile.ui.state.NoticeTone
@@ -24,7 +25,7 @@ internal inline fun ViewModel.launchSessionAware(
   } catch (e: RupiSessionExpired) {
    authRepository.handleSessionExpired(e)
   } catch (e: Exception) {
-   onError(e.message ?: "No pudimos continuar. Revisa tu conexión.")
+   onError(NetworkErrors.friendlyMessage(e))
   }
  }
 

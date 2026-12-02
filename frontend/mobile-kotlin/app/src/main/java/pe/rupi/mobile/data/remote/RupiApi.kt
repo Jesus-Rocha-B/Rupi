@@ -19,7 +19,11 @@ import java.util.UUID
  * Mantiene cookies de sesión en memoria, cabecera HU-43 (`X-Rupi-Cliente: MOVIL`),
  * validación HTTPS en release, límites de respuesta anti-DoS y comprobación SHA-256 en tiempo constante.
  */
-class RupiApi(server: String) {
+class RupiApi(
+ server: String,
+ /** Esperas antes de cada reintento de una lectura (las pruebas usan esperas cortas). */
+ private val retryDelaysMs: List<Long> = RETRY_DELAYS_MS
+) {
  private val base = URI(server.trim().trimEnd('/'))
  private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
  val pending = mutableMapOf<String, String>()
@@ -42,6 +46,40 @@ class RupiApi(server: String) {
   const val MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
   const val MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
   private const val SESSION_COOKIE_NAME = "rupi_session"
+
+  /** Igual que la web (services/http.ts): dos reintentos de lectura, a los 400 ms y a los 1200 ms. */
+  val RETRY_DELAYS_MS: List<Long> = listOf(400L, 1200L)
+  private val RETRYABLE_STATUS = setOf(502, 503, 504)
+
+  /** Respuesta 502/503/504: el servidor se está reiniciando o un proxy no lo alcanzó. */
+  fun isRetryableStatus(status: Int): Boolean = status in RETRYABLE_STATUS
+
+  /**
+   * Reintento breve de lecturas, con las mismas reglas que `fetchWithRetry` de la web: solo GET/HEAD, solo ante
+   * fallo de red ([java.io.IOException]) o 502/503/504, nunca escrituras ni 4xx (ni la sesión cerrada, que es un 401).
+   */
+  fun <T> withReadRetry(
+   method: String,
+   delaysMs: List<Long> = RETRY_DELAYS_MS,
+   sleep: (Long) -> Unit = { Thread.sleep(it) },
+   block: () -> T
+  ): T {
+   val readOnly = method.uppercase(Locale.ROOT) in setOf("GET", "HEAD")
+   if (!readOnly) return block()
+   var attempt = 0
+   while (true) {
+    val canRetry = attempt < delaysMs.size
+    try {
+     return block()
+    } catch (e: java.io.IOException) {
+     if (!canRetry) throw e
+    } catch (e: RupiHttpException) {
+     if (!canRetry || !isRetryableStatus(e.status)) throw e
+    }
+    sleep(delaysMs[attempt])
+    attempt++
+   }
+  }
 
   fun isLocalOrLanHost(host: String?): Boolean {
    if (host == null) return false
@@ -124,6 +162,16 @@ class RupiApi(server: String) {
   body: JSONObject?,
   maxBytes: Int,
   sessionRequest: Boolean = true
+ ): ByteArray = withReadRetry(method, retryDelaysMs) {
+  requestOnce(path, method, body, maxBytes, sessionRequest)
+ }
+
+ private fun requestOnce(
+  path: String,
+  method: String,
+  body: JSONObject?,
+  maxBytes: Int,
+  sessionRequest: Boolean
  ): ByteArray {
   val uri = validateApiPath(base, path)
   val connection = uri.toURL().openConnection() as HttpURLConnection

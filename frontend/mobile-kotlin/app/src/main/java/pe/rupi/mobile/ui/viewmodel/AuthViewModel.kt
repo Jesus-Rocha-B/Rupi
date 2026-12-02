@@ -70,7 +70,7 @@ class AuthViewModel(
    } catch (e: RupiSessionExpired) {
     authRepository.handleSessionExpired(e)
    } catch (e: Exception) {
-    onError(e.message ?: "No pudimos cerrar sesión. Revisa tu conexión.")
+    onError(pe.rupi.mobile.data.remote.NetworkErrors.friendlyMessage(e))
    }
   }
  }
