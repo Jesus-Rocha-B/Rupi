@@ -13,6 +13,7 @@ import pe.rupi.mobile.DailyGoalRing
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.RupiVoice
+import pe.rupi.mobile.data.model.LeaderboardPrivacy
 import pe.rupi.mobile.data.model.ScoreComparison
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.AchievementsUiState
@@ -20,10 +21,39 @@ import pe.rupi.mobile.ui.state.DailyChallengeUiState
 import pe.rupi.mobile.ui.state.DailyGoalUiState
 import pe.rupi.mobile.ui.state.NoticeTone
 
+/** Borrador del panel de privacidad; vive fuera del render para no perder lo escrito al redibujar. */
+class LeaderboardPrivacyDraft {
+ var source: LeaderboardPrivacy? = null
+ var visible: Boolean = true
+ var alias: String = ""
+ var showAs: String = LeaderboardPrivacy.ALIAS
+ var panelOpen: Boolean = false
+
+ fun syncFrom(privacy: LeaderboardPrivacy?) {
+  if (privacy == null || privacy === source) return
+  source = privacy
+  visible = privacy.mostrarEnClasificacion
+  alias = privacy.aliasPublico.orEmpty()
+  showAs = privacy.mostrarComo
+ }
+
+ fun toPrivacy() = LeaderboardPrivacy(visible, alias.trim().ifEmpty { null }, showAs)
+}
+
+/** Acciones de la tabla del aula: orden y privacidad, como ClassroomLeaderboardModal.tsx. */
+class LeaderboardActions(
+ val draft: LeaderboardPrivacyDraft,
+ val onSort: (String) -> Unit,
+ val onTogglePrivacy: () -> Unit,
+ val onSavePrivacy: (LeaderboardPrivacy) -> Unit,
+ val onRedraw: () -> Unit
+)
+
 fun renderAchievementsBody(
  scaffold: ScreenScaffold,
  state: AchievementsUiState,
- onBackToTopics: () -> Unit
+ onBackToTopics: () -> Unit,
+ leaderboard: LeaderboardActions? = null
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   val overview = state.overview ?: return@rebuildBody
@@ -52,11 +82,32 @@ fun renderAchievementsBody(
    val board = overview.leaderboard
    text("Tabla de mi aula", 20)
    muted("${board.classroomName} · puesto ${board.myRank} de ${board.totalStudents}")
+   if (leaderboard != null) {
+    chipRow(
+     listOf(
+      "★ Por Puntos XP" to (state.sort == LeaderboardPrivacy.SORT_XP),
+      "Por Racha de Estudio" to (state.sort == LeaderboardPrivacy.SORT_STREAK)
+     )
+    ) { index -> leaderboard.onSort(if (index == 0) LeaderboardPrivacy.SORT_XP else LeaderboardPrivacy.SORT_STREAK) }
+    button(
+     if (leaderboard.draft.panelOpen) "Cerrar privacidad" else "Privacidad y seudónimo",
+     kind = RupiUi.Kind.QUIET,
+     iconRes = R.drawable.ic_lock
+    ) { leaderboard.onTogglePrivacy() }.apply { contentDescription = "Configurar privacidad y seudónimo" }
+    if (leaderboard.draft.panelOpen) privacyPanel(state, board.myPrivacy, leaderboard)
+   }
+   state.leaderboardError?.let { feedback(it, NoticeTone.ERROR) }
+   if (state.leaderboardLoading) muted("Cargando tabla de logros del salón…")
+   if (board.entries.isEmpty() && !state.leaderboardLoading) {
+    muted("Aún no hay compañeros en esta tabla. ¡Sé el primero en completar actividades hoy!")
+   }
    board.entries.forEach { entry ->
     val textColor = if (entry.isCurrentUser) RupiUi.SKY_DARK else RupiUi.INK
     val backColor = if (entry.isCurrentUser) Color.rgb(238, 246, 251) else Color.WHITE
     val borderColor = if (entry.isCurrentUser) Color.rgb(147, 196, 223) else RupiUi.LINE
-    val line = "${entry.rank}. ${entry.displayName} · ${entry.totalXp} XP"
+    val alias = entry.aliasPublico?.takeIf { it != entry.displayName }?.let { " (@$it)" }.orEmpty()
+    val me = if (entry.isCurrentUser) " · ¡Tú!" else ""
+    val line = "${entry.rank}. ${entry.displayName}$alias$me · ${entry.totalXp} XP"
     val trailingStreak = if (entry.streakDays > 0) {
      SpannableStringBuilder(" · ").append(
       iconLabel(R.drawable.ic_flame, RupiUi.ORANGE, "${entry.streakDays}", iconDp = 14)
@@ -66,7 +117,50 @@ fun renderAchievementsBody(
     }
     chip(line, backColor, borderColor, textColor, trailingValue = trailingStreak)
    }
-   muted("Tus compañeros te ven con tu alias solo si lo eliges en la web (Tabla de Aula).")
+   muted(
+    if (leaderboard != null) "Motivación en equipo: la tabla se actualiza automáticamente con cada lección y reto diario que completas."
+    else "Tus compañeros te ven con tu alias solo si lo eliges en la web (Tabla de Aula)."
+   )
+  }
+ }
+}
+
+private fun ScreenScaffold.privacyPanel(state: AchievementsUiState, current: LeaderboardPrivacy?, actions: LeaderboardActions) {
+ val draft = actions.draft
+ draft.syncFrom(current)
+ accentCard(RupiUi.SKY_DARK) {
+  text("Privacidad y Nombre Escolar", 18)
+  muted("En RUPI cuidamos tu seguridad. Puedes competir usando un seudónimo amigable o tu nombre de pila.")
+  state.privacyMessage?.let { feedback(it.text, it.tone, iconRes = if (it.tone == NoticeTone.OK) R.drawable.ic_check else null) }
+  if (current == null) {
+   muted("Consultando tus opciones de privacidad…")
+   return@accentCard
+  }
+  chipRow(
+   listOf(
+    "Visible en la tabla del aula" to draft.visible,
+    "Modo incógnito (no apareces en la lista de otros)" to !draft.visible
+   )
+  ) { index -> draft.visible = index == 0; actions.onRedraw() }
+  muted("¿Cómo quieres que te vean tus compañeros?")
+  chipRow(
+   listOf(
+    "Usar mi Seudónimo (Recomendado)" to (draft.showAs == LeaderboardPrivacy.ALIAS),
+    "Usar mi Nombre escolar" to (draft.showAs == LeaderboardPrivacy.NOMBRE)
+   )
+  ) { index -> draft.showAs = if (index == 0) LeaderboardPrivacy.ALIAS else LeaderboardPrivacy.NOMBRE; actions.onRedraw() }
+  input("Tu seudónimo escolar:", hintText = "Ej. chaski_3a, puma_lector", imeAction = android.view.inputmethod.EditorInfo.IME_ACTION_DONE).apply {
+   filters = arrayOf(android.text.InputFilter.LengthFilter(30))
+   setText(draft.alias)
+   setSelection(text.length)
+   addTextChangedListener(object : android.text.TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+    override fun afterTextChanged(s: android.text.Editable?) { draft.alias = s?.toString().orEmpty() }
+   })
+  }
+  button(if (state.privacySaving) "Guardando…" else "Guardar", enabled = !state.privacySaving, kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_check) {
+   actions.onSavePrivacy(draft.toPrivacy())
   }
  }
 }

@@ -14,6 +14,8 @@ import android.widget.TextView
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
+import pe.rupi.mobile.data.model.TutorConsent
+import pe.rupi.mobile.data.model.TutorSupport
 import pe.rupi.mobile.ui.components.ChatFormat
 import pe.rupi.mobile.ui.components.ScreenScaffold
 
@@ -82,7 +84,9 @@ private fun generateOfflineTutorResponse(question: String): String {
 fun buildTutorTab(
  scaffold: ScreenScaffold,
  routesProvider: () -> List<LearningRouteSummary>,
- onAsk: (routeId: String?, message: String, history: List<Pair<String, String>>, onReply: (String) -> Unit, onError: (String) -> Unit) -> Unit
+ onAsk: (routeId: String?, message: String, history: List<Pair<String, String>>, onReply: (String) -> Unit, onError: (String) -> Unit) -> Unit,
+ onLoadConsent: ((TutorConsent) -> Unit) -> Unit = {},
+ onLoadSupport: (routeId: String, (TutorSupport) -> Unit) -> Unit = { _, _ -> }
 ) {
  val context = scaffold.currentContainer().context
  val dp = { n: Int -> scaffold.dp(n) }
@@ -161,11 +165,44 @@ fun buildTutorTab(
  chatHeader.addView(headerTexts, LinearLayout.LayoutParams(0, -2, 1f))
  chatBox.addView(chatHeader)
 
+ // MODO DEL DOCENTE (HU-15): pistas guiadas o explicación directa para la ruta elegida.
+ val supportByRoute = mutableMapOf<String, TutorSupport>()
+ val modeNote = label(context, "", 12.5f, RupiUi.FOREST).apply {
+  setPadding(dp(12), dp(8), dp(12), dp(8))
+  visibility = View.GONE
+  accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+ }
+ fun showSupport() {
+  val key = currentKey()
+  val support = if (key == TutorSession.GENERAL) null else supportByRoute[key]
+  if (support == null) {
+   modeNote.visibility = View.GONE
+   return
+  }
+  modeNote.text = (if (support.isDirect) "▤  " else "➜  ") + support.note
+  modeNote.setTextColor(if (support.isDirect) RupiUi.SKY_DARK else RupiUi.FOREST)
+  modeNote.background = RupiUi.rounded(
+   if (support.isDirect) Color.rgb(232, 243, 250) else Color.rgb(237, 244, 233), dp(12).toFloat(), dp(1),
+   if (support.isDirect) RupiUi.SKY_DARK else RupiUi.SOFT_LINE
+  )
+  modeNote.visibility = View.VISIBLE
+ }
+ fun loadSupport() {
+  val key = currentKey()
+  showSupport()
+  if (key == TutorSession.GENERAL || !TutorSupport.canAsk(key)) return
+  onLoadSupport(key) { support ->
+   supportByRoute[key] = support
+   if (currentKey() == key) showSupport()
+  }
+ }
+
  // SELECTOR DE RUTA: sobre qué ruta habla el tutor.
  val chipsScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
  chipsRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
  chipsScroll.addView(chipsRow)
  chatBox.addView(chipsScroll, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(6) })
+ chatBox.addView(modeNote, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
 
  chatHistoryLayout = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
@@ -238,6 +275,7 @@ fun buildTutorTab(
        renderChips()
        renderConversation()
        updateStatus()
+       loadSupport()
       }
      }
     },
@@ -253,6 +291,7 @@ fun buildTutorTab(
   renderChips()
   if (!keepConversation) renderConversation()
   updateStatus()
+  loadSupport()
  }
 
  val conversation = FrameLayout(context)
@@ -276,7 +315,7 @@ fun buildTutorTab(
 
  askQuestion = ask@{ qText: String ->
   val question = qText.trim()
-  if (question.isEmpty() || pending) return@ask
+  if (question.isEmpty() || pending || TutorConsentStore.blocked) return@ask
   val key = currentKey()
   val routeId = if (key == TutorSession.GENERAL) null else key
   // El historial va sin la pregunta nueva; el servidor la agrega al final.
@@ -302,6 +341,10 @@ fun buildTutorTab(
   }, { message ->
    pending = false
    TutorSession.removeLastUser(key)
+   // El servidor exige el permiso del apoderado (403): se bloquea el chat como en la web.
+   if (message.contains("apoderado", ignoreCase = true)) {
+    TutorConsentStore.update(TutorConsentStore.current?.copy(granted = false) ?: TutorConsent(false, "PENDIENTE"))
+   }
    // Si la IA no está disponible se avisa con claridad y se da una ayuda básica, sin fingir que es Rupi IA.
    val unavailable = message.startsWith("Rupi no puede responder")
    degraded = unavailable
@@ -332,6 +375,7 @@ fun buildTutorTab(
   "¿Quiénes fueron los Incas en el Perú?",
   "Dame un consejo para mi meta de hoy"
  )
+ val quickButtons = mutableListOf<Button>()
  val labels = listOf("½  Fracciones", "☘  Fotosíntesis", "⌂  Los incas", "◎  Mi meta de hoy")
  suggestions.chunked(2).forEachIndexed { rowIndex, prompts ->
   val row = LinearLayout(context)
@@ -348,12 +392,23 @@ fun buildTutorTab(
      setTextColor(RupiUi.FOREST)
      setPadding(dp(12), dp(6), dp(12), dp(6))
      setOnClickListener { askQuestion(prompt) }
+     quickButtons.add(this)
     },
     LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
    )
   }
  }
  chatBox.addView(suggestionsContainer)
+
+ // AVISO DE PERMISO: mismo texto que la web cuando el apoderado aún no activó la Tutoría IA.
+ val consentNotice = label(context, TutorConsent.BLOCKED_MESSAGE, 13f, RupiUi.Tone.RETRY.text).apply {
+  typeface = RupiUi.fontBold(context)
+  background = RupiUi.rounded(RupiUi.Tone.RETRY.back, dp(12).toFloat(), dp(1), RupiUi.Tone.RETRY.border)
+  setPadding(dp(12), dp(10), dp(12), dp(10))
+  visibility = View.GONE
+  accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+ }
+ chatBox.addView(consentNotice, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
 
  // BARRA DE ESCRITURA
  val inputBar = LinearLayout(context).apply {
@@ -372,8 +427,9 @@ fun buildTutorTab(
   isSingleLine = true
  }
  inputBar.addView(chatInput, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+ val sendButton = ImageView(context)
  inputBar.addView(
-  ImageView(context).apply {
+  sendButton.apply {
    contentDescription = "Enviar pregunta"
    setImageDrawable(context.getDrawable(R.drawable.ic_send)?.mutate()?.apply { setTint(Color.WHITE) })
    background = RupiUi.rounded(RupiUi.ORANGE, dp(20).toFloat(), 0, 0)
@@ -392,13 +448,28 @@ fun buildTutorTab(
  )
  chatBox.addView(inputBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
+ fun applyConsent(consent: TutorConsent?) {
+  val blocked = consent?.granted == false
+  consentNotice.visibility = if (blocked) View.VISIBLE else View.GONE
+  chatInput.isEnabled = !blocked
+  chatInput.hint = if (blocked) "Permiso del apoderado requerido en Mi Perfil..." else "Escribe tu duda escolar aquí..."
+  sendButton.isEnabled = !blocked
+  sendButton.alpha = if (blocked) 0.45f else 1f
+  quickButtons.forEach { it.isEnabled = !blocked; it.alpha = if (blocked) 0.45f else 1f }
+ }
+ TutorConsentStore.listen("tutor") { applyConsent(it) }
+ applyConsent(TutorConsentStore.current)
+ onLoadConsent { TutorConsentStore.update(it) }
+
  refreshAll(keepConversation = false)
  refreshTutorRoutesHook = {
+  onLoadConsent { TutorConsentStore.update(it) }
   val before = currentKey()
   routes = routesProvider()
   renderChips()
   if (currentKey() != before) renderConversation()
   updateStatus()
+  loadSupport()
  }
  refreshTutorGreetingHook = { greetingView?.text = greeting() }
  scaffold.addView(chatBox, LinearLayout.LayoutParams(-1, -2))

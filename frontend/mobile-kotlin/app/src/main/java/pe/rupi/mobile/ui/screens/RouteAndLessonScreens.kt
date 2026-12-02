@@ -213,20 +213,28 @@ class RoadmapTrailLayout(context: Context) : LinearLayout(context) {
  }
 }
 
+/**
+ * Herramientas extra de la ruta (diploma, repaso, descargas…) que se dibujan bajo el resumen del camino.
+ * Las decide MainActivity para no atar esta pantalla a cada ViewModel.
+ */
+typealias RouteExtras = ScreenScaffold.(LearningRouteSummary, pe.rupi.mobile.data.model.RouteDetail) -> Unit
+
 fun renderRouteDetailBody(
  context: Context,
  scaffold: ScreenScaffold,
  state: RouteDetailUiState,
  onBackToTopics: () -> Unit,
  onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
- onBlockedNode: () -> Unit
+ onBlockedNode: () -> Unit,
+ extras: RouteExtras? = null
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   renderRouteDetailContent(
    context = context,
    state = state,
    onOpenNode = onOpenNode,
-   onBlockedNode = onBlockedNode
+   onBlockedNode = onBlockedNode,
+   extras = extras
   )
  }
 }
@@ -277,7 +285,8 @@ fun ScreenScaffold.renderRouteDetailContent(
  state: RouteDetailUiState,
  onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
  onBlockedNode: () -> Unit,
- onChangeRoadmap: (() -> Unit)? = null
+ onChangeRoadmap: (() -> Unit)? = null,
+ extras: RouteExtras? = null
 ) {
  val detail = state.detail ?: return
  val route = state.route ?: detail.route
@@ -356,6 +365,7 @@ fun ScreenScaffold.renderRouteDetailContent(
   })
   unitBanner.addView(progressCopy)
   addView(unitBanner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+  extras?.invoke(this, route, detail)
 
   if (nextStop != null) {
    button("Empezar parada ${nextStop.sequence}", kind = RupiUi.Kind.LEAF) { onOpenNode(route, nextStop) }
@@ -553,7 +563,9 @@ fun renderLessonBody(
 	onOpenNextNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onOpenAiPractice: (StudyTopic) -> Unit,
 	onOpenFlashcards: (StudyTopic) -> Unit,
-	onOpenVisualSummary: (StudyTopic) -> Unit
+	onOpenVisualSummary: (StudyTopic) -> Unit,
+	onOpenDiploma: (LearningRouteSummary) -> Unit = {},
+	onOpenReinforcement: (LearningRouteSummary, RouteNode) -> Unit = { _, _ -> }
 ) {
 	val route = state.route ?: return
 	val node = state.node ?: return
@@ -1014,7 +1026,10 @@ fun renderLessonBody(
 					}, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
 				}
 				result?.badgeName?.let { centered("Insignia ganada: $it", 16f) }
-				if (result?.isRouteCompleted == true) centered("¡Ruta completada!" + if (result.routeBonusExperience > 0) " +${result.routeBonusExperience} XP extra" else "", 16f)
+				if (result?.isRouteCompleted == true) {
+					centered("¡Ruta completada!" + if (result.routeBonusExperience > 0) " +${result.routeBonusExperience} XP extra" else "", 16f)
+					button("Ver mi diploma", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_award) { onOpenDiploma(route) }
+				}
 				val menu = LinearLayout(context).apply {
 					orientation = LinearLayout.VERTICAL
 					background = RupiUi.rounded(RupiUi.CARD_SURFACE, dp(15).toFloat(), dp(1), RupiUi.LINE)
@@ -1044,6 +1059,7 @@ fun renderLessonBody(
 				actionRow("Practicar con Rupi (IA)", R.drawable.ic_message_circle) { onOpenAiPractice(topic) }
 				actionRow("Repasar con tarjetas", R.drawable.ic_book) { onOpenFlashcards(topic) }
 				actionRow("Ver resumen visual", R.drawable.ic_lightning) { onOpenVisualSummary(topic) }
+				actionRow("Un ratito para practicar", R.drawable.ic_target) { onOpenReinforcement(route, node) }
 				addView(menu, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp((config.screenHeightDp / 28).coerceIn(12, 32)); bottomMargin = dp(8) })
 				val next = result?.nextUnlockedNode
 				button(if (next != null) "Continuar a la siguiente parada" else "Volver a la ruta", kind = RupiUi.Kind.TANGERINE) {

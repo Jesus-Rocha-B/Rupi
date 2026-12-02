@@ -36,22 +36,43 @@ class SessionClientHolder {
  */
 interface RupiRemoteDataSource {
  suspend fun login(serverUrl: String, username: String, password: String): RupiApi
+ /** true solo si el servidor ofrece la sesión de prueba; cualquier fallo cuenta como "no". */
+ suspend fun isDemoAvailable(serverUrl: String): Boolean
+ suspend fun loginDemo(serverUrl: String): RupiApi
  suspend fun logout()
  suspend fun getLearningRoutes(): List<LearningRouteSummary>
  suspend fun joinRouteByCode(code: String): JoinRouteResult
  suspend fun getRouteDetail(routeId: String): RouteDetail
+ suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse
+ suspend fun getSubjectSuggestions(query: String, limit: Int = 6): List<String>
+ suspend fun enrollInRoute(routeId: String): RouteDetail
+ suspend fun getRouteDiploma(routeId: String): RouteDiploma
+ suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview
+ suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement
+ suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String)
+ suspend fun getReminders(routeId: String): List<EvaluationReminder>
+ suspend fun markReminderRead(routeId: String, reminderId: String)
+ suspend fun getStudentCalendar(routeId: String): RouteSchedule
+ suspend fun getStudyResources(routeId: String): List<OfficialStudyResource>
+ suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage
  suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail
  suspend fun answerQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
  suspend fun getExperience(): ExperienceSummary
  suspend fun getStreak(): StreakSummary
- suspend fun getLeaderboard(): ClassroomLeaderboard
+ suspend fun getLeaderboard(sort: String = LeaderboardPrivacy.SORT_XP): ClassroomLeaderboard
+ suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy
+ suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getBadges(): List<StudentBadge>
  suspend fun getProfileSummary(): ProfileSummary
  suspend fun getWardrobe(): Wardrobe
+ suspend fun getEquippedAccessories(): Map<String, String>
  suspend fun unlockAccessory(code: String)
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
+ suspend fun getTutorConsent(): TutorConsent
+ suspend fun getTutorSupport(routeId: String): TutorSupport
+ suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
  suspend fun getDailyChallenge(): DailyChallenge
@@ -108,6 +129,23 @@ class DefaultRupiRemoteDataSource(
    client
   }
 
+ override suspend fun isDemoAvailable(serverUrl: String): Boolean = withContext(ioDispatcher) {
+  try {
+   RupiApi(serverUrl).demoAvailable()
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (_: Exception) {
+   false
+  }
+ }
+
+ override suspend fun loginDemo(serverUrl: String): RupiApi = withContext(ioDispatcher) {
+  val client = RupiApi(serverUrl)
+  client.loginDemo()
+  sessionHolder.set(client)
+  client
+ }
+
  override suspend fun logout() {
   withContext(ioDispatcher) {
    try {
@@ -137,6 +175,84 @@ class DefaultRupiRemoteDataSource(
   val json = JSONObject(client.request("/api/v1/student/learning-routes/$safeRoute"))
   RupiJsonMapper.parseRouteDetail(json)
  }
+
+ override suspend fun searchRoutes(filters: RouteSearchFilters): RouteSearchResponse = withContext(ioDispatcher) {
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/search${filters.toQueryString()}"))
+  RupiJsonMapper.parseRouteSearch(json)
+ }
+
+ /** Igual que `fetchSubjectSuggestions` de la web: `?q=...&limit=6`. */
+ override suspend fun getSubjectSuggestions(query: String, limit: Int): List<String> = withContext(ioDispatcher) {
+  val params = mutableListOf<String>()
+  val q = query.trim()
+  if (q.isNotEmpty()) params += "q=" + RouteSearchFilters.encode(q)
+  if (limit > 0) params += "limit=$limit"
+  val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+  RupiJsonMapper.parseStringArray(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/suggestions$qs")))
+ }
+
+ override suspend fun enrollInRoute(routeId: String): RouteDetail = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseRouteDetail(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/enroll", "POST")))
+ }
+
+ override suspend fun getRouteDiploma(routeId: String): RouteDiploma = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseRouteDiploma(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/diploma")))
+ }
+
+ override suspend fun getNodeReview(routeId: String, nodeId: String): NodeReview = withContext(ioDispatcher) {
+  RupiJsonMapper.parseNodeReview(JSONObject(sessionHolder.require().request(nodePath(routeId, nodeId, "review"))))
+ }
+
+ override suspend fun refreshReinforcement(routeId: String, nodeId: String): Reinforcement = withContext(ioDispatcher) {
+  RupiJsonMapper.parseReinforcement(
+   JSONObject(sessionHolder.require().request("${nodePath(routeId, nodeId, "reinforcements")}/refresh", "POST"))
+  )
+ }
+
+ override suspend fun completeReinforcement(routeId: String, nodeId: String, resourceId: String) {
+  withContext(ioDispatcher) {
+   val safeResource = safePathSegment(resourceId)
+   sessionHolder.require().request("${nodePath(routeId, nodeId, "reinforcements")}/$safeResource/complete", "PUT")
+  }
+ }
+
+ override suspend fun getReminders(routeId: String): List<EvaluationReminder> = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseReminders(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/reminders")))
+ }
+
+ override suspend fun markReminderRead(routeId: String, reminderId: String) {
+  withContext(ioDispatcher) {
+   val safeRoute = safePathSegment(routeId)
+   val safeReminder = safePathSegment(reminderId)
+   sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/reminders/$safeReminder/read", "PUT")
+  }
+ }
+
+ /** Como RouteCalendar.tsx: 404 o 403 significan "sin aula con fechas", no un error. */
+ override suspend fun getStudentCalendar(routeId: String): RouteSchedule = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  try {
+   RupiJsonMapper.parseSchedule(JSONObject(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/calendar")))
+  } catch (e: RupiHttpException) {
+   if (e.status == 404 || e.status == 403) RouteSchedule.EMPTY else throw e
+  }
+ }
+
+ override suspend fun getStudyResources(routeId: String): List<OfficialStudyResource> = withContext(ioDispatcher) {
+  val safeRoute = safePathSegment(routeId)
+  RupiJsonMapper.parseStudyResources(JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/$safeRoute/study-resources")))
+ }
+
+ /** `units/{unidad}/package` o `nodes/{parada}/package`, como `downloadUnitPackage` de la web. */
+ override suspend fun downloadStudyPackage(routeId: String, key: String, isNode: Boolean): DownloadedPackage =
+  withContext(ioDispatcher) {
+   val path = if (isNode) nodePath(routeId, key, "package")
+   else "/api/v1/student/learning-routes/${safePathSegment(routeId)}/units/${safePathSegment(key)}/package"
+   sessionHolder.require().downloadPackage(path)
+  }
 
  override suspend fun startLessonNode(routeId: String, nodeId: String): LessonDetail = withContext(ioDispatcher) {
   val client = sessionHolder.require()
@@ -173,21 +289,35 @@ class DefaultRupiRemoteDataSource(
   StreakSummary(days = json.optInt("days"), atRisk = json.optBoolean("atRisk"))
  }
 
- override suspend fun getLeaderboard(): ClassroomLeaderboard = withContext(ioDispatcher) {
-  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard"))
+ /** `?sort=XP|RACHA` como fetchClassroomLeaderboard de la web. */
+ override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard = withContext(ioDispatcher) {
+  val safeSort = if (sort == LeaderboardPrivacy.SORT_STREAK) LeaderboardPrivacy.SORT_STREAK else LeaderboardPrivacy.SORT_XP
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard?sort=$safeSort"))
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), json, JSONArray()).leaderboard
+ }
+
+ override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = withContext(ioDispatcher) {
+  RupiJsonMapper.parseLeaderboardPrivacy(JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard/privacy")))
+ }
+
+ override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy = withContext(ioDispatcher) {
+  val body = JSONObject()
+   .put("mostrarEnClasificacion", privacy.mostrarEnClasificacion)
+   .put("aliasPublico", privacy.aliasPublico?.trim()?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+   .put("mostrarComo", privacy.mostrarComo)
+  RupiJsonMapper.parseLeaderboardPrivacy(
+   JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard/privacy", "PUT", body))
+  )
  }
 
  override suspend fun getBadges(): List<StudentBadge> = withContext(ioDispatcher) {
   val client = sessionHolder.require()
   val json = try {
    JSONArray(client.request("/api/v1/student/badges/catalog"))
-  } catch (e: RupiSessionExpired) {
-   throw e
-  } catch (e: kotlinx.coroutines.CancellationException) {
-   throw e
-  } catch (_: Exception) {
-   // Servidor anterior sin catálogo: se muestran al menos las insignias ganadas, sin romper Logros.
+  } catch (e: RupiHttpException) {
+   // Solo un servidor anterior sin catálogo (404) cae en las insignias ganadas; cualquier otro error
+   // (500, sin red, JSON roto) se muestra en Logros en vez de esconderse tras una lista incompleta.
+   if (e.status != 404) throw e
    JSONArray(client.request("/api/v1/student/badges"))
   }
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), JSONObject(), json).badges
@@ -199,8 +329,40 @@ class DefaultRupiRemoteDataSource(
    history.forEach { (role, content) -> turns.put(JSONObject().put("role", role).put("content", content)) }
    val body = JSONObject().put("message", message).put("history", turns)
    if (routeId != null) body.put("routeId", routeId)
-   val json = JSONObject(sessionHolder.require().request("/api/v1/student/tutor/chat", "POST", body))
+   val json = try {
+    JSONObject(sessionHolder.require().request("/api/v1/student/tutor/chat", "POST", body))
+   } catch (e: RupiHttpException) {
+    // 403 = falta el permiso del apoderado (el servidor no envía el texto: include-message: never).
+    if (e.status == 403) throw IllegalStateException(TutorConsent.BLOCKED_MESSAGE)
+    throw e
+   }
    json.optString("reply").ifBlank { throw IllegalStateException("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
+  }
+
+ /** HU-15: ante cualquier fallo (red, 4xx/5xx, JSON raro) Rupi guía con pistas, igual que la web. */
+ override suspend fun getTutorSupport(routeId: String): TutorSupport = withContext(ioDispatcher) {
+  try {
+   val query = java.net.URLEncoder.encode(routeId, "UTF-8")
+   RupiJsonMapper.parseTutorSupport(JSONObject(sessionHolder.require().request("/api/v1/student/tutor-support?routeId=$query")))
+  } catch (e: kotlinx.coroutines.CancellationException) {
+   throw e
+  } catch (e: RupiSessionExpired) {
+   throw e
+  } catch (_: Exception) {
+   TutorSupport.FALLBACK
+  }
+ }
+
+ override suspend fun getTutorConsent(): TutorConsent = withContext(ioDispatcher) {
+  RupiJsonMapper.parseTutorConsent(JSONObject(sessionHolder.require().request("/api/v1/student/tutor/consent")))
+ }
+
+ override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent =
+  withContext(ioDispatcher) {
+   val body = JSONObject().put("granted", granted).put("tutorName", tutorName).put("relation", relation)
+   RupiJsonMapper.parseTutorConsent(
+    JSONObject(sessionHolder.require().request("/api/v1/student/tutor/consent", "PUT", body))
+   )
   }
 
  override suspend fun getProfileSummary(): ProfileSummary = withContext(ioDispatcher) {
@@ -226,6 +388,10 @@ class DefaultRupiRemoteDataSource(
   val overviewJson = JSONObject(client.request("/api/v1/student/daily-goal"))
   val comparisonJson = JSONObject(client.request("/api/v1/student/daily-goal/comparison"))
   RupiJsonMapper.parseDailyGoalDashboard(overviewJson, comparisonJson)
+ }
+
+ override suspend fun getEquippedAccessories(): Map<String, String> = withContext(ioDispatcher) {
+  RupiJsonMapper.parseEquippedAccessories(JSONObject(sessionHolder.require().request("/api/v1/student/accessories/equipped")))
  }
 
  override suspend fun getWardrobe(): Wardrobe = withContext(ioDispatcher) {

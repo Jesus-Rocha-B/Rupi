@@ -27,6 +27,13 @@ sealed interface NavDestination : Serializable {
  data object Wardrobe : NavDestination
  data object Completed : NavDestination
  data object Roadmaps : NavDestination
+ data object Explore : NavDestination
+ data class Diploma(val route: LearningRouteSummary) : NavDestination
+ data object ReviewLibrary : NavDestination
+ data class Review(val topic: ReviewTopic) : NavDestination
+ data class Reinforcement(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
+ data class Calendar(val route: LearningRouteSummary) : NavDestination
+ data class Downloads(val route: LearningRouteSummary) : NavDestination
  data class RouteDetail(val route: LearningRouteSummary) : NavDestination
  data class Lesson(val route: LearningRouteSummary, val node: RouteNode) : NavDestination
  data class AiPractice(val topic: StudyTopic) : NavDestination
@@ -38,7 +45,9 @@ sealed interface NavDestination : Serializable {
 
 data class LoginUiState(
  val isLoading: Boolean = false,
- val notice: NoticeMessage? = null
+ val notice: NoticeMessage? = null,
+ /** El servidor ofrece la sesión de prueba local (`auth/options` → demoAvailable). */
+ val demoAvailable: Boolean = false
 )
 
 data class TopicsUiState(
@@ -68,7 +77,13 @@ data class LessonUiState(
 data class AchievementsUiState(
  val isLoading: Boolean = false,
  val overview: AchievementsOverview? = null,
- val notice: NoticeMessage? = null
+ val notice: NoticeMessage? = null,
+ /** Orden de la tabla del aula: XP o RACHA. */
+ val sort: String = pe.rupi.mobile.data.model.LeaderboardPrivacy.SORT_XP,
+ val leaderboardLoading: Boolean = false,
+ val leaderboardError: String? = null,
+ val privacySaving: Boolean = false,
+ val privacyMessage: NoticeMessage? = null
 )
 
 data class ProfileUiState(

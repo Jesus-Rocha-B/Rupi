@@ -23,9 +23,13 @@ interface AuthRepository {
  val sessionState: StateFlow<SessionState>
  fun restoreInitialSession(): Boolean
  suspend fun login(serverUrl: String, username: String, password: String)
+ suspend fun isDemoAvailable(serverUrl: String): Boolean
+ suspend fun loginDemo(serverUrl: String)
  suspend fun logout()
  suspend fun handleSessionExpired(error: RupiSessionExpired)
  fun consumeUnauthenticatedNotice()
+ /** Nombre de usuario de la sesión actual, si se conoce (para /perfil/<alias>). */
+ fun currentUsername(): String? = null
 }
 
 class DefaultAuthRepository(
@@ -36,6 +40,8 @@ class DefaultAuthRepository(
 
  private val _sessionState = MutableStateFlow<SessionState>(SessionState.Unauthenticated())
  override val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
+
+ override fun currentUsername(): String? = sessionHolder.get()?.username
 
  override fun restoreInitialSession(): Boolean {
   if (sessionHolder.get() == null) {
@@ -57,6 +63,14 @@ class DefaultAuthRepository(
 
  override suspend fun login(serverUrl: String, username: String, password: String) {
   val client = remote.login(serverUrl, username, password)
+  syncDeviceAlerts(client)
+  _sessionState.value = SessionState.Authenticated
+ }
+
+ override suspend fun isDemoAvailable(serverUrl: String): Boolean = remote.isDemoAvailable(serverUrl)
+
+ override suspend fun loginDemo(serverUrl: String) {
+  val client = remote.loginDemo(serverUrl)
   syncDeviceAlerts(client)
   _sessionState.value = SessionState.Authenticated
  }

@@ -43,7 +43,8 @@ object RupiJsonMapper {
     completedNodes = item.optInt("completedNodes"),
     totalNodes = item.optInt("totalNodes"),
     category = item.optString("category").ifBlank { "OFICIAL" },
-    authorName = optNonNullString(item, "authorName").orEmpty()
+    authorName = optNonNullString(item, "authorName").orEmpty(),
+    slug = optNonNullString(item, "slug")
    )
   }
  }
@@ -94,7 +95,14 @@ object RupiJsonMapper {
      ?: emptyList()
     val inUnit = ids.mapNotNull { byId[it] }.filter { shown.add(it.id) }
     if (inUnit.isNotEmpty()) {
-     unitGroups.add(CurriculumUnitGroup(title = unit.optString("title").ifBlank { "Unidad ${u + 1}" }, nodes = inUnit))
+     unitGroups.add(
+      CurriculumUnitGroup(
+       title = unit.optString("title").ifBlank { "Unidad ${u + 1}" },
+       nodes = inUnit,
+       id = optNonNullString(unit, "id"),
+       code = optNonNullString(unit, "code")
+      )
+     )
     }
    }
   }
@@ -187,7 +195,8 @@ object RupiJsonMapper {
     displayName = entry.optString("displayName"),
     totalXp = entry.optInt("totalXp"),
     streakDays = entry.optInt("streakDays"),
-    isCurrentUser = entry.optBoolean("esUsuarioActual")
+    isCurrentUser = entry.optBoolean("esUsuarioActual"),
+    aliasPublico = optNonNullString(entry, "aliasPublico")?.takeIf { it.isNotBlank() }
    )
   }
   val badges = List(badgesJson.length()) { i ->
@@ -206,7 +215,9 @@ object RupiJsonMapper {
     classroomName = leaderboardJson.optString("classroomName"),
     myRank = leaderboardJson.optInt("myRank"),
     totalStudents = leaderboardJson.optInt("totalStudents"),
-    entries = entries
+    entries = entries,
+    sortBy = optNonNullString(leaderboardJson, "sortBy") ?: LeaderboardPrivacy.SORT_XP,
+    myPrivacy = leaderboardJson.optJSONObject("myPrivacy")?.let { parseLeaderboardPrivacy(it) }
    ),
    badges = badges
   )
@@ -449,5 +460,188 @@ object RupiJsonMapper {
    routeTitle = json.optString("routeTitle"),
    route = route
   )
+ }
+ /** Permiso del apoderado para la Tutoría IA; los textos vacíos o "null" se tratan como ausentes. */
+ fun parseTutorConsent(json: JSONObject): TutorConsent {
+  fun text(key: String): String? =
+   if (json.isNull(key)) null else json.optString(key).trim().takeIf { it.isNotEmpty() && it != "null" }
+  val granted = json.optBoolean("granted")
+  return TutorConsent(
+   granted = granted,
+   state = text("state") ?: if (granted) "OTORGADO" else "PENDIENTE",
+   tutorName = text("tutorName"),
+   relation = text("relation")
+  )
+ }
+
+ fun parseRouteSearch(json: JSONObject): RouteSearchResponse {
+  val routesJson = json.optJSONArray("routes") ?: JSONArray()
+  val routes = List(routesJson.length()) { index ->
+   val r = routesJson.getJSONObject(index)
+   RouteSearchResult(
+    versionRouteId = r.optString("versionRouteId"),
+    title = r.optString("routeTitle"),
+    description = optNonNullString(r, "description").orEmpty(),
+    gradeNumber = r.optInt("gradeNumber"),
+    gradeName = optNonNullString(r, "gradeName").orEmpty(),
+    areaCode = optNonNullString(r, "areaCode").orEmpty(),
+    areaName = optNonNullString(r, "areaName").orEmpty(),
+    totalNodes = r.optInt("totalNodes"),
+    isEnrolled = r.optBoolean("isEnrolled"),
+    enrollmentState = optNonNullString(r, "enrollmentState").orEmpty(),
+    category = optNonNullString(r, "category") ?: "OFICIAL",
+    authorName = optNonNullString(r, "authorName").orEmpty()
+   )
+  }
+  return RouteSearchResponse(
+   query = json.optString("query"),
+   suggestedSubjects = parseStringArray(json.optJSONArray("suggestedSubjects")),
+   routes = routes,
+   totalResults = json.optInt("totalResults", routes.size)
+  )
+ }
+
+ fun parseStringArray(array: JSONArray?): List<String> {
+  if (array == null) return emptyList()
+  return List(array.length()) { array.optString(it) }.filter { it.isNotBlank() && it != "null" }
+ }
+
+ fun parseRouteDiploma(json: JSONObject): RouteDiploma {
+  val badge = json.optJSONObject("graduationBadge")
+  val competenciesJson = json.optJSONArray("competencies") ?: JSONArray()
+  return RouteDiploma(
+   versionRouteId = json.optString("versionRouteId"),
+   routeTitle = json.optString("routeTitle"),
+   studentName = optNonNullString(json, "studentName") ?: "Estudiante",
+   schoolName = optNonNullString(json, "schoolName").orEmpty(),
+   gradeName = optNonNullString(json, "gradeName").orEmpty(),
+   areaName = optNonNullString(json, "areaName").orEmpty(),
+   completedNodes = json.optInt("totalCompletedNodes"),
+   totalNodes = json.optInt("totalNodes"),
+   totalExperience = json.optInt("totalExperienceEarned"),
+   completedAt = optNonNullString(json, "completedAt").orEmpty(),
+   badgeName = badge?.let { optNonNullString(it, "name") }.orEmpty(),
+   badgeDescription = badge?.let { optNonNullString(it, "description") }.orEmpty(),
+   competencies = List(competenciesJson.length()) { competenciesJson.optJSONObject(it)?.let { c -> optNonNullString(c, "name") }.orEmpty() }
+    .filter { it.isNotBlank() },
+   honorMessage = optNonNullString(json, "rupiHonorMessage").orEmpty()
+  )
+ }
+
+ fun parseNodeReview(json: JSONObject): NodeReview {
+  val feedback = json.optJSONObject("feedback") ?: JSONObject()
+  val answers = mutableMapOf<String, ReviewAnswer>()
+  for (key in feedback.keys()) {
+   val entry = feedback.optJSONObject(key) ?: continue
+   answers[key] = ReviewAnswer(
+    correctOptionId = optNonNullString(entry, "correctOptionId").orEmpty(),
+    explanation = optNonNullString(entry, "explanation").orEmpty()
+   )
+  }
+  return NodeReview(parseLessonQuestions(json.optJSONArray("questions") ?: JSONArray()), answers)
+ }
+
+ fun parseReinforcement(json: JSONObject): Reinforcement {
+  val practice = json.optJSONArray("practice") ?: JSONArray()
+  val resources = json.optJSONArray("resources") ?: JSONArray()
+  return Reinforcement(
+   status = json.optString("status"),
+   nodeTitle = json.optString("nodeTitle"),
+   answered = json.optInt("answered"),
+   correct = json.optInt("correct"),
+   threshold = json.optInt("threshold"),
+   practice = List(practice.length()) { i ->
+    val p = practice.getJSONObject(i)
+    ReinforcementPractice(p.optString("question"), optNonNullString(p, "hint"))
+   },
+   resources = List(resources.length()) { i ->
+    val r = resources.getJSONObject(i)
+    ReinforcementResource(
+     id = r.optString("id"),
+     title = r.optString("title"),
+     url = r.optString("url"),
+     publisher = optNonNullString(r, "publisher").orEmpty(),
+     completed = r.optBoolean("completed")
+    )
+   }
+  )
+ }
+
+ fun parseReminders(array: JSONArray): List<EvaluationReminder> = List(array.length()) { i ->
+  val r = array.getJSONObject(i)
+  EvaluationReminder(
+   id = r.optString("id"),
+   classroomId = r.optString("classroomId"),
+   classroomName = optNonNullString(r, "classroomName").orEmpty(),
+   title = r.optString("title"),
+   startsAt = r.optString("startsAt"),
+   read = r.optBoolean("read")
+  )
+ }
+
+ fun parseSchedule(json: JSONObject): RouteSchedule {
+  val rooms = json.optJSONArray("classrooms") ?: JSONArray()
+  val events = json.optJSONArray("events") ?: JSONArray()
+  return RouteSchedule(
+   classrooms = List(rooms.length()) { i ->
+    val r = rooms.getJSONObject(i)
+    CalendarClassroom(r.optString("id"), r.optString("name"))
+   },
+   events = List(events.length()) { i ->
+    val e = events.getJSONObject(i)
+    CalendarEvent(
+     id = e.optString("id"),
+     classroomId = e.optString("classroomId"),
+     classroomName = optNonNullString(e, "classroomName").orEmpty(),
+     type = e.optString("type"),
+     targetId = e.optString("targetId"),
+     title = e.optString("title"),
+     start = e.optString("start"),
+     end = e.optString("end"),
+     periodName = optNonNullString(e, "periodName")
+    )
+   }
+  )
+ }
+
+ fun parseStudyResources(array: JSONArray): List<OfficialStudyResource> = List(array.length()) { i ->
+  val r = array.getJSONObject(i)
+  OfficialStudyResource(
+   grade = r.optInt("grade"),
+   areaCode = r.optString("areaCode"),
+   title = r.optString("title"),
+   publisher = optNonNullString(r, "publisher").orEmpty(),
+   year = r.optInt("year"),
+   sourceUrl = r.optString("sourceUrl"),
+   note = optNonNullString(r, "note").orEmpty()
+  )
+ }
+
+ /** Modo del tutor; un modo desconocido cae en pistas guiadas, como la web. */
+ fun parseTutorSupport(json: JSONObject): TutorSupport {
+  val mode = json.optString("mode")
+  if (mode != TutorSupport.GUIDED && mode != TutorSupport.DIRECT) return TutorSupport.FALLBACK
+  return TutorSupport(
+   mode = mode,
+   classroomName = optNonNullString(json, "classroomName")?.takeIf { it.isNotBlank() },
+   source = optNonNullString(json, "source") ?: "PREDETERMINADO"
+  )
+ }
+
+ fun parseLeaderboardPrivacy(json: JSONObject): LeaderboardPrivacy = LeaderboardPrivacy(
+  mostrarEnClasificacion = json.optBoolean("mostrarEnClasificacion", true),
+  aliasPublico = optNonNullString(json, "aliasPublico")?.takeIf { it.isNotBlank() },
+  mostrarComo = if (json.optString("mostrarComo") == LeaderboardPrivacy.NOMBRE) LeaderboardPrivacy.NOMBRE else LeaderboardPrivacy.ALIAS
+ )
+
+ /**
+  * `GET /student/accessories/equipped`: tipo → código. Acepta claves en minúscula o mayúscula, como
+  * `normalizeAccessories` de useEquippedAccessories.ts, y devuelve SOMBRERO/VESTIMENTA/FONDO.
+  */
+ fun parseEquippedAccessories(json: JSONObject): Map<String, String> = buildMap {
+  listOf("SOMBRERO", "VESTIMENTA", "FONDO").forEach { type ->
+   val code = optNonNullString(json, type.lowercase()) ?: optNonNullString(json, type)
+   if (code != null) put(type, code)
+  }
  }
 }

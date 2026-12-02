@@ -23,6 +23,7 @@ import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.RouteNode
+import pe.rupi.mobile.data.remote.RupiServerConfig
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.RouteDetailUiState
 import pe.rupi.mobile.ui.state.TopicsUiState
@@ -53,15 +54,13 @@ internal fun refreshStudentGreetings() {
 fun mountLoginScreen(
 	scaffold: ScreenScaffold,
 	onLogin: (serverUrl: String, username: String, password: String) -> Unit,
-	onOpenSavedSummaries: () -> Unit
+	onOpenSavedSummaries: () -> Unit,
+	onDemoSlotReady: (slot: LinearLayout, serverUrl: String) -> Unit = { _, _ -> }
 ) {
 	scaffold.mountLoginPage()
 
-	val defaultServer = if (BuildConfig.DEBUG) {
-		if (isEmulator()) "http://10.0.2.2:8081" else "http://127.0.0.1:8081"
-	} else {
-		"https://api.rupi.pe"
-	}
+	// Servidor configurado al compilar (rupiServerUrl); vacío si falta y la app lo avisa al ingresar.
+	val defaultServer = RupiServerConfig.resolve(BuildConfig.RUPI_SERVER_URL, BuildConfig.DEBUG, isEmulator()).orEmpty()
 
 	fun renderAuthForm(isRegister: Boolean) {
 		scaffold.rebuildBody(preserveScroll = false) {
@@ -233,6 +232,13 @@ fun mountLoginScreen(
 				addView(toggleRow, LinearLayout.LayoutParams(-1, -2))
 			}
 
+			// Acceso técnico de prueba local: solo si el servidor lo ofrece y en compilación de desarrollo, como la web.
+			if (!isRegister && BuildConfig.DEBUG) {
+				val demoSlot = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+				addView(demoSlot, LinearLayout.LayoutParams(-1, -2))
+				onDemoSlotReady(demoSlot, defaultServer)
+			}
+
 			// Botón de resúmenes sin conexión
 			button("Estudiar sin conexión\nResúmenes descargados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) {
 				onOpenSavedSummaries()
@@ -283,7 +289,9 @@ fun mountTopicsScreen(
 	onQuestsSelected: () -> Unit = {},
 	routesProvider: () -> List<LearningRouteSummary> = { emptyList() },
 	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
-		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
+		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") },
+	tutorConsentActions: TutorConsentActions? = null,
+	onLoadTutorSupport: (String, (pe.rupi.mobile.data.model.TutorSupport) -> Unit) -> Unit = { _, _ -> }
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -356,7 +364,13 @@ fun mountTopicsScreen(
 		// TAB 1: TUTOR IA (CHAT AUTÉNTICO CON RUPI - ESTILO SLATE / DUOLINGO)
 		// -----------------------------------------------------------------
 		scaffold.into(tutorSection) {
-			buildTutorTab(scaffold, routesProvider, onAskTutor)
+			buildTutorTab(
+				scaffold, routesProvider, onAskTutor,
+				onLoadConsent = { onResult ->
+					tutorConsentActions?.load?.invoke(onResult) { /* el chat sigue disponible si la lectura falla, como en la web */ }
+				},
+				onLoadSupport = onLoadTutorSupport
+			)
 		}
 		addView(tutorSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -468,6 +482,12 @@ fun mountTopicsScreen(
 			val noticesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 			onNoticesReady(noticesHost)
+			// Permiso del apoderado para la Tutoría IA, igual que la tarjeta de Mi Perfil en la web.
+			if (tutorConsentActions != null) {
+				val consentHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+				addView(consentHost, LinearLayout.LayoutParams(-1, -2))
+				renderTutorConsentCard(scaffold, consentHost, tutorConsentActions)
+			}
 
 			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onOpenCompleted, onLogout)
 		}
@@ -488,7 +508,8 @@ fun renderCaminoRoadmap(
 	activeRoute: LearningRouteSummary?,
 	onOpenRoadmaps: (community: Boolean) -> Unit,
 	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
-	onBlockedNode: () -> Unit
+	onBlockedNode: () -> Unit,
+	extras: RouteExtras? = null
 ) {
 	routesContainer.removeAllViews()
 	if (!topicsState.routesLoaded) return
@@ -516,7 +537,8 @@ fun renderCaminoRoadmap(
 				state = routeDetailState,
 				onOpenNode = onOpenNode,
 				onBlockedNode = onBlockedNode,
-				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) }
+				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) },
+				extras = extras
 			)
 		} else {
 			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {

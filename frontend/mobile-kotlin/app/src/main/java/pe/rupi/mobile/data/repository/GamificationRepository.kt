@@ -3,6 +3,8 @@ package pe.rupi.mobile.data.repository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pe.rupi.mobile.data.model.AchievementsOverview
+import pe.rupi.mobile.data.model.ClassroomLeaderboard
+import pe.rupi.mobile.data.model.LeaderboardPrivacy
 import pe.rupi.mobile.data.model.DailyChallenge
 import pe.rupi.mobile.data.model.DailyChallengeCompletion
 import pe.rupi.mobile.data.model.DailyGoalDashboard
@@ -15,9 +17,13 @@ import pe.rupi.mobile.data.remote.RupiRemoteDataSource
  * Repositorio de gamificación: logros/aula, meta diaria y reto diario.
  */
 interface GamificationRepository {
- suspend fun getAchievements(): AchievementsOverview
+ suspend fun getAchievements(sort: String = LeaderboardPrivacy.SORT_XP): AchievementsOverview
+ suspend fun getLeaderboard(sort: String): ClassroomLeaderboard
+ suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy
+ suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getProfileSummary(): ProfileSummary
  suspend fun getWardrobe(): Wardrobe
+ suspend fun getEquippedAccessories(): Map<String, String>
  suspend fun unlockAccessory(code: String)
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
@@ -31,10 +37,17 @@ class DefaultGamificationRepository(
  private val remote: RupiRemoteDataSource
 ) : GamificationRepository {
 
- override suspend fun getAchievements(): AchievementsOverview = coroutineScope {
+ override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard = remote.getLeaderboard(sort)
+
+ override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = remote.getLeaderboardPrivacy()
+
+ override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy =
+  remote.updateLeaderboardPrivacy(privacy)
+
+ override suspend fun getAchievements(sort: String): AchievementsOverview = coroutineScope {
   val experienceDeferred = async { remote.getExperience() }
   val streakDeferred = async { remote.getStreak() }
-  val leaderboardDeferred = async { remote.getLeaderboard() }
+  val leaderboardDeferred = async { remote.getLeaderboard(sort) }
   val badgesDeferred = async { remote.getBadges() }
   AchievementsOverview(
    experience = experienceDeferred.await(),
@@ -47,6 +60,8 @@ class DefaultGamificationRepository(
  override suspend fun getProfileSummary(): ProfileSummary = remote.getProfileSummary()
 
  override suspend fun getWardrobe(): Wardrobe = remote.getWardrobe()
+
+ override suspend fun getEquippedAccessories(): Map<String, String> = remote.getEquippedAccessories()
 
  override suspend fun unlockAccessory(code: String) = remote.unlockAccessory(code)
 

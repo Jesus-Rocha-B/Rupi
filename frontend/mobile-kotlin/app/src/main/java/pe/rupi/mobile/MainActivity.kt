@@ -31,6 +31,8 @@ import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
 import pe.rupi.mobile.ui.screens.StudentIdentity
 import pe.rupi.mobile.ui.screens.TutorSession
+import pe.rupi.mobile.ui.screens.TutorConsentActions
+import pe.rupi.mobile.ui.screens.TutorConsentStore
 import pe.rupi.mobile.ui.screens.refreshStudentGreetings
 import pe.rupi.mobile.ui.screens.renderProfileBadges
 import pe.rupi.mobile.ui.screens.renderQuestsLive
@@ -57,6 +59,7 @@ import pe.rupi.mobile.ui.state.NoticeMessage
 import pe.rupi.mobile.ui.state.NoticeTone
 import pe.rupi.mobile.ui.state.NotificationEffect
 import pe.rupi.mobile.ui.viewmodel.AuthViewModel
+import pe.rupi.mobile.ui.viewmodel.ExploreViewModel
 import pe.rupi.mobile.ui.viewmodel.GamificationViewModel
 import pe.rupi.mobile.ui.viewmodel.NavigationViewModel
 import pe.rupi.mobile.ui.viewmodel.NotificationsViewModel
@@ -78,6 +81,13 @@ class MainActivity : ComponentActivity() {
  private val gamificationVm: GamificationViewModel by viewModels { container.viewModelFactory }
  private val notificationsVm: NotificationsViewModel by viewModels { container.viewModelFactory }
  private val studyResourcesVm: StudyResourcesViewModel by viewModels { container.viewModelFactory }
+ private val exploreVm: ExploreViewModel by viewModels { container.viewModelFactory }
+ private val routeToolsVm: pe.rupi.mobile.ui.viewmodel.RouteToolsViewModel by viewModels { container.viewModelFactory }
+ private var exploreViews: pe.rupi.mobile.ui.screens.ExploreViews? = null
+ private var reviewLibraryViews: pe.rupi.mobile.ui.screens.ReviewLibraryViews? = null
+ private var reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
+ private var calendarSelection = pe.rupi.mobile.ui.screens.CalendarSelection()
+ private var downloadsByNode = false
 
  private var voice: RupiVoice? = null
  private lateinit var scaffold: ScreenScaffold
@@ -99,6 +109,152 @@ class MainActivity : ComponentActivity() {
  private var lessonStepIndex: Int = 0
  private var lessonStepKey: String? = null
  private var lastRenderedAchievements: Any? = null
+ /** Enlace de la web pendiente de abrir (llega antes de iniciar sesión o antes de cargar las rutas). */
+ private var pendingDeepLink: pe.rupi.mobile.data.model.DeepLink? = null
+ private var pendingReviewSlug: String? = null
+ private var pendingChallengeDate: String? = null
+
+ private fun captureDeepLink(intent: android.content.Intent?): Boolean {
+  val data = intent?.data ?: return false
+  val link = pe.rupi.mobile.data.model.DeepLinks.fromUri(data.scheme, data.host, data.encodedPath, BuildConfig.RUPI_DEEP_LINK_HOST)
+   ?: return false
+  pendingDeepLink = link
+  return true
+ }
+
+ /** Abre el enlace pendiente cuando ya hay sesión y rutas; si falta algo, espera a que llegue. */
+ private fun resolveDeepLink() {
+  val link = pendingDeepLink ?: return
+  if (authVm.sessionState.value !is SessionState.Authenticated) {
+   if (link != pe.rupi.mobile.data.model.DeepLink.Login && navigationVm.current is NavDestination.Login) {
+    scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.LOGIN_FIRST)
+   }
+   if (link == pe.rupi.mobile.data.model.DeepLink.Login) pendingDeepLink = null
+   return
+  }
+  val routes = topicsVm.uiState.value
+  val needsRoutes = link is pe.rupi.mobile.data.model.DeepLink.Camino && link.ref.isNotEmpty() ||
+   link is pe.rupi.mobile.data.model.DeepLink.Review
+  if (needsRoutes && !routes.routesLoaded) {
+   if (!routes.isLoading) topicsVm.loadRoutes()
+   return
+  }
+  pendingDeepLink = null
+  pendingAutoResumeRoute = false
+  when (link) {
+   pe.rupi.mobile.data.model.DeepLink.Login -> Unit
+   is pe.rupi.mobile.data.model.DeepLink.Camino -> {
+    topicsTab = 0
+    if (link.ref.isEmpty()) {
+     navigationVm.resetTo(NavDestination.Topics)
+    } else {
+     val route = pe.rupi.mobile.data.model.DeepLinks.findRoute(routes.routes, link.ref)
+     navigationVm.resetTo(NavDestination.Topics)
+     if (route != null) {
+      saveLastRouteId(route.versionRouteId)
+      routeLessonVm.loadRouteDetail(route, force = true)
+      renderTopicsRoutes()
+     } else {
+      scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.ROUTE_NOT_FOUND, NoticeTone.ERROR)
+     }
+    }
+   }
+   is pe.rupi.mobile.data.model.DeepLink.Profile -> {
+    topicsTab = 4
+    navigationVm.resetTo(NavDestination.Topics)
+    if (pe.rupi.mobile.data.model.DeepLinks.isForeignProfile(link.alias, authVm.currentUsername())) {
+     scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.PROFILE_NOT_FOUND, NoticeTone.ERROR)
+    }
+   }
+   is pe.rupi.mobile.data.model.DeepLink.DailyChallenge -> {
+    navigationVm.resetTo(NavDestination.Topics)
+    pendingChallengeDate = link.date.takeIf { it.isNotEmpty() }
+    lastRenderedChallengeSignature = null
+    gamificationVm.loadDailyChallenge(force = true)
+    navigationVm.navigateTo(NavDestination.DailyChallenge)
+   }
+   is pe.rupi.mobile.data.model.DeepLink.Review -> {
+    navigationVm.resetTo(NavDestination.Topics)
+    pendingReviewSlug = link.slug.takeIf { it.isNotEmpty() }
+    openReviewLibrary()
+    resolveReviewSlug()
+   }
+  }
+ }
+
+ /** /repaso/<slug>: cuando cargan los temas se abre el de ese slug (la primera ruta que lo tenga gana). */
+ private fun resolveReviewSlug() {
+  val slug = pendingReviewSlug ?: return
+  val state = routeToolsVm.reviewTopics.value
+  if (state.isLoading) return
+  val topics = state.data ?: if (state.error != null) emptyList() else return
+  pendingReviewSlug = null
+  val topic = topics.firstOrNull { it.slug == slug }
+  if (topic != null) openReview(topic)
+  else if (state.error == null) scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.REVIEW_NOT_FOUND, NoticeTone.ERROR)
+ }
+
+ /** /reto-diario/<fecha>: solo existe el reto de hoy; otra fecha (o una inválida) se avisa como la web. */
+ private fun checkChallengeDate(challenge: pe.rupi.mobile.data.model.DailyChallenge?) {
+  val requested = pendingChallengeDate ?: return
+  if (challenge == null) return
+  pendingChallengeDate = null
+  val loaded = pe.rupi.mobile.data.model.DeepLinks.challengeDateFromIso(challenge.date)
+  if (pe.rupi.mobile.data.model.DeepLinks.normalizeChallengeDate(requested) != loaded) {
+   scaffold.showLocalNotice(pe.rupi.mobile.data.model.DeepLinks.CHALLENGE_NOT_FOUND, NoticeTone.ERROR)
+  }
+ }
+
+ override fun onNewIntent(intent: android.content.Intent) {
+  super.onNewIntent(intent)
+  setIntent(intent)
+  if (captureDeepLink(intent)) resolveDeepLink()
+ }
+
+ private var demoSlot: android.widget.LinearLayout? = null
+ private var demoServer: String = ""
+
+ /** Botón de sesión de prueba (LoginView.tsx): aparece solo cuando `auth/options` dice demoAvailable. */
+ private fun renderDemoSlot() {
+  val slot = demoSlot ?: return
+  slot.removeAllViews()
+  if (!authVm.uiState.value.demoAvailable) return
+  scaffold.into(slot) {
+   muted("Acceso de prueba local (solo desarrollo, sin datos personales)")
+   button("Estudiante (Carlos Rivas)", enabled = !authVm.uiState.value.isLoading, kind = RupiUi.Kind.STICKER) {
+    authVm.loginDemo(demoServer) { afterLogin(demoServer, "estudiante.demo") }
+   }.apply { contentDescription = "Acceder con sesión de prueba local de estudiante" }
+  }
+ }
+
+ private fun afterLogin(serverText: String, username: String) {
+  pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
+  topicsVm.invalidateCache()
+  topicsVm.loadRoutes(force = true)
+  navigationVm.resetTo(NavDestination.Topics)
+  resolveDeepLink()
+ }
+ private val leaderboardDraft = pe.rupi.mobile.ui.screens.LeaderboardPrivacyDraft()
+ private val leaderboardActions by lazy {
+  pe.rupi.mobile.ui.screens.LeaderboardActions(
+   draft = leaderboardDraft,
+   onSort = { gamificationVm.setLeaderboardSort(it) },
+   onTogglePrivacy = {
+    leaderboardDraft.panelOpen = !leaderboardDraft.panelOpen
+    if (leaderboardDraft.panelOpen) gamificationVm.loadLeaderboardPrivacy()
+    redrawAchievements()
+   },
+   onSavePrivacy = { gamificationVm.saveLeaderboardPrivacy(it) },
+   onRedraw = { redrawAchievements() }
+  )
+ }
+
+ private fun redrawAchievements() {
+  if (navigationVm.current != NavDestination.Achievements) return
+  val state = gamificationVm.achievementsState.value
+  lastRenderedAchievements = state
+  renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
+ }
  private var lastRenderedDailyGoal: Any? = null
  private var lastRenderedChallengeSignature: Any? = null
  private var lastRenderedNotifications: Any? = null
@@ -156,10 +312,12 @@ class MainActivity : ComponentActivity() {
 
   val authenticated = authVm.restoreSession()
   val openNotifications = intent.getBooleanExtra("notifications", false)
-  pendingAutoResumeRoute = savedInstanceState == null && !openNotifications
+  val fromLink = savedInstanceState == null && captureDeepLink(intent)
+  pendingAutoResumeRoute = savedInstanceState == null && !openNotifications && !fromLink
   navigationVm.initialize(authenticated = authenticated, openNotifications = openNotifications)
 
   observeState()
+  if (fromLink) resolveDeepLink()
  }
 
  override fun onStart() {
@@ -224,12 +382,14 @@ class MainActivity : ComponentActivity() {
       if (navigationVm.current is NavDestination.Login) {
        scaffold.isBusy = state.isLoading
        scaffold.updateNotice(state.notice)
+       renderDemoSlot()
       }
      }
     }
 
     launch {
      topicsVm.uiState.collect { state ->
+      if (state.routesLoaded && pendingDeepLink != null) resolveDeepLink()
       when (navigationVm.current) {
        is NavDestination.Topics -> {
         scaffold.isBusy = state.isLoading
@@ -246,6 +406,10 @@ class MainActivity : ComponentActivity() {
        NavDestination.Roadmaps -> {
         scaffold.isBusy = false
         showRoadmaps()
+       }
+       NavDestination.Explore -> {
+        scaffold.isBusy = state.isLoading
+        scaffold.updateNotice(state.notice)
        }
        NavDestination.Completed -> {
         scaffold.isBusy = false
@@ -267,6 +431,7 @@ class MainActivity : ComponentActivity() {
          renderTopicsRoutes()
         }
        }
+       is NavDestination.Downloads -> showDownloads((navigationVm.current as NavDestination.Downloads).route)
        is NavDestination.RouteDetail -> {
         scaffold.isBusy = state.isLoading
         scaffold.updateNotice(state.notice)
@@ -281,7 +446,8 @@ class MainActivity : ComponentActivity() {
            routeLessonVm.openLesson(route, node, force = true)
            navigationVm.navigateTo(NavDestination.Lesson(route, node))
           },
-          onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+          onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+          extras = routeExtras
          )
         }
        }
@@ -300,6 +466,72 @@ class MainActivity : ComponentActivity() {
         lastRenderedLessonSignature = signature
         renderLessonScreen(state)
        }
+      }
+     }
+    }
+
+    launch {
+     routeToolsVm.diploma.collect { state ->
+      val dest = navigationVm.current
+      if (dest is NavDestination.Diploma) {
+       scaffold.isBusy = state.isLoading
+       showDiploma(dest.route)
+      }
+     }
+    }
+
+    launch {
+     routeToolsVm.reviewTopics.collect { state ->
+      val views = reviewLibraryViews
+      if (navigationVm.current is NavDestination.ReviewLibrary && views != null) {
+       pe.rupi.mobile.ui.screens.renderReviewLibrary(scaffold, views, state)
+      }
+      if (navigationVm.current is NavDestination.ReviewLibrary) resolveReviewSlug()
+     }
+    }
+
+    launch {
+     routeToolsVm.review.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Review) showReview(dest.topic)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.reinforcement, routeToolsVm.savingResource) { a, b -> a to b }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Reinforcement) showReinforcement(dest.route, dest.node)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.calendar, routeToolsVm.reminders, routeToolsVm.readingReminder) { a, b, c -> Triple(a, b, c) }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Calendar) showCalendar(dest.route)
+     }
+    }
+
+    // Como la web, los recordatorios se vuelven a consultar cada minuto mientras el calendario está abierto.
+    launch {
+     while (true) {
+      kotlinx.coroutines.delay(60_000)
+      val dest = navigationVm.current
+      if (dest is NavDestination.Calendar) routeToolsVm.loadReminders(dest.route.versionRouteId)
+     }
+    }
+
+    launch {
+     kotlinx.coroutines.flow.combine(routeToolsVm.downloads, routeToolsVm.studyResources) { a, b -> a to b }.collect {
+      val dest = navigationVm.current
+      if (dest is NavDestination.Downloads) showDownloads(dest.route)
+     }
+    }
+
+    launch {
+     exploreVm.uiState.collect { state ->
+      val views = exploreViews
+      if (navigationVm.current is NavDestination.Explore && views != null) {
+       pe.rupi.mobile.ui.screens.renderExploreResults(scaffold, views, state, exploreActions())
       }
      }
     }
@@ -328,14 +560,28 @@ class MainActivity : ComponentActivity() {
 
     launch {
      gamificationVm.wardrobeState.collect { state ->
-      // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto.
-      state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
+      // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto; manda
+      // `accessories/equipped` y el armario solo cubre mientras esa lectura no ha llegado.
+      if (gamificationVm.equipped.value == null) state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
       when (navigationVm.current) {
        is NavDestination.Wardrobe -> {
         scaffold.isBusy = state.isLoading || state.busyCode != null
         scaffold.updateNotice(state.notice)
         showWardrobe(state)
        }
+       is NavDestination.Topics ->
+        profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
+       else -> Unit
+      }
+     }
+    }
+
+    launch {
+     gamificationVm.equipped.collect { equipped ->
+      if (equipped == null) return@collect
+      EquippedLook.update(equipped)
+      when (navigationVm.current) {
+       is NavDestination.Wardrobe -> showWardrobe()
        is NavDestination.Topics ->
         profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
        else -> Unit
@@ -393,9 +639,9 @@ class MainActivity : ComponentActivity() {
        is NavDestination.Achievements -> {
         scaffold.isBusy = state.isLoading
         scaffold.updateNotice(state.notice)
-        if (lastRenderedAchievements !== state.overview) {
-         lastRenderedAchievements = state.overview
-         renderAchievementsBody(scaffold, state) { backToTopics() }
+        if (lastRenderedAchievements !== state) {
+         lastRenderedAchievements = state
+         renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
         }
        }
        NavDestination.Completed -> {
@@ -448,6 +694,7 @@ class MainActivity : ComponentActivity() {
          }
         )
        }
+       checkChallengeDate(state.challenge)
       }
      }
     }
@@ -602,22 +849,25 @@ class MainActivity : ComponentActivity() {
   mountedDestination = destination
   networkLostDuringView = false
   topicsRoutesContainer = null
+  exploreViews = null
+  reviewLibraryViews = null
 
   when (destination) {
    NavDestination.Login -> {
     mountLoginScreen(
      scaffold = scaffold,
      onLogin = { serverText, username, secret ->
-      authVm.login(serverText, username, secret) {
-       pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
-       topicsVm.invalidateCache()
-       topicsVm.loadRoutes(force = true)
-       navigationVm.resetTo(NavDestination.Topics)
-      }
+      authVm.login(serverText, username, secret) { afterLogin(serverText, username) }
      },
      onOpenSavedSummaries = {
       studyResourcesVm.loadSavedSummaries()
       navigationVm.navigateTo(NavDestination.SavedSummaries)
+     },
+     onDemoSlotReady = { slot, server ->
+      demoSlot = slot
+      demoServer = server
+      renderDemoSlot()
+      authVm.checkDemoOptions(server)
      }
     )
     scaffold.updateNotice(authVm.uiState.value.notice)
@@ -687,6 +937,13 @@ class MainActivity : ComponentActivity() {
      onAskTutor = { routeId, message, history, onReply, onError ->
       topicsVm.askTutor(routeId, message, history, onReply, onError)
      },
+     onLoadTutorSupport = { routeId, onResult -> topicsVm.loadTutorSupport(routeId, onResult) },
+     tutorConsentActions = TutorConsentActions(
+      load = { onResult, onError -> topicsVm.loadTutorConsent(onResult, onError) },
+      save = { granted, name, relation, onResult, onError ->
+       topicsVm.updateTutorConsent(granted, name, relation, onResult, onError)
+      }
+     ),
      onBadgesReady = { host ->
       profileBadgesHost = host
       renderBadgesCard(host, gamificationVm.achievementsState.value)
@@ -720,8 +977,9 @@ class MainActivity : ComponentActivity() {
     scaffold.mountPage("Mis logros")
     gamificationVm.loadAchievements()
     val state = gamificationVm.achievementsState.value
-    lastRenderedAchievements = state.overview
-    renderAchievementsBody(scaffold, state) { backToTopics() }
+    lastRenderedAchievements = state
+    leaderboardDraft.panelOpen = false
+    renderAchievementsBody(scaffold, state, { backToTopics() }, leaderboardActions)
     scaffold.updateNotice(state.notice)
    }
 
@@ -762,6 +1020,55 @@ class MainActivity : ComponentActivity() {
    NavDestination.Roadmaps -> {
     scaffold.mountPage("Roadmaps")
     showRoadmaps()
+   }
+
+   is NavDestination.Diploma -> {
+    scaffold.mountPage("Mi diploma")
+    routeToolsVm.loadDiploma(destination.route.versionRouteId)
+    showDiploma(destination.route)
+   }
+
+   NavDestination.ReviewLibrary -> {
+    routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes)
+    reviewLibraryViews = pe.rupi.mobile.ui.screens.mountReviewLibrary(
+     scaffold = scaffold,
+     state = routeToolsVm.reviewTopics.value,
+     onOpen = { topic -> openReview(topic) },
+     onRetry = { routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes, force = true) }
+    )
+   }
+
+   is NavDestination.Review -> {
+    scaffold.mountPage("Repaso")
+    routeToolsVm.loadReview(destination.topic)
+    showReview(destination.topic)
+   }
+
+   is NavDestination.Reinforcement -> {
+    scaffold.mountPage("Un ratito para practicar")
+    if (routeToolsVm.reinforcement.value.key != "${destination.route.versionRouteId}:${destination.node.id}") {
+     routeToolsVm.loadReinforcement(destination.route.versionRouteId, destination.node.id)
+    }
+    showReinforcement(destination.route, destination.node)
+   }
+
+   is NavDestination.Downloads -> {
+    scaffold.mountPage("Mochila escolar")
+    routeToolsVm.loadStudyResources(destination.route.versionRouteId)
+    if (downloadsDetailFor(destination.route) == null) routeLessonVm.loadRouteDetail(destination.route)
+    showDownloads(destination.route)
+   }
+
+   is NavDestination.Calendar -> {
+    scaffold.mountPage("Calendario")
+    routeToolsVm.loadCalendar(destination.route.versionRouteId)
+    routeToolsVm.loadReminders(destination.route.versionRouteId)
+    showCalendar(destination.route)
+   }
+
+   NavDestination.Explore -> {
+    exploreViews = pe.rupi.mobile.ui.screens.mountExploreScreen(scaffold, exploreVm.uiState.value, exploreActions())
+    exploreVm.open(roadmapsCommunity)
    }
 
    NavDestination.Completed -> {
@@ -812,7 +1119,8 @@ class MainActivity : ComponentActivity() {
       routeLessonVm.openLesson(route, node, force = true)
       navigationVm.navigateTo(NavDestination.Lesson(route, node))
      },
-     onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+     onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+     extras = routeExtras
     )
     scaffold.updateNotice(state.notice)
    }
@@ -946,7 +1254,141 @@ class MainActivity : ComponentActivity() {
     routeLessonVm.openLesson(route, node, force = true)
     navigationVm.navigateTo(NavDestination.Lesson(route, node))
    },
-   onBlockedNode = { routeLessonVm.showBlockedNodeNotice() }
+   onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
+   extras = routeExtras
+  )
+ }
+
+ /** Herramientas de la ruta bajo el resumen del camino (diploma cuando está completa, y las que siguen). */
+ private val routeExtras: pe.rupi.mobile.ui.screens.RouteExtras = { route, detail ->
+  val summary = detail.route
+  if (summary.isCompleted) {
+   button("Ver mi diploma", kind = RupiUi.Kind.SUN, iconRes = R.drawable.ic_award) {
+    openDiploma(route.copy(completedNodes = summary.completedNodes, totalNodes = summary.totalNodes))
+   }
+  }
+  if (summary.completedNodes > 0) {
+   button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) { openReviewLibrary() }
+  }
+  button("Calendario y evaluaciones", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_clock) { openCalendar(route) }
+  button("Descargar para estudiar sin internet", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) { openDownloads(route) }
+ }
+
+ private fun openReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
+  routeToolsVm.loadReinforcement(route.versionRouteId, node.id)
+  navigationVm.navigateTo(NavDestination.Reinforcement(route, node))
+ }
+
+ private fun showReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
+  val key = "${route.versionRouteId}:${node.id}"
+  val state = routeToolsVm.reinforcement.value.takeIf { it.key == key } ?: pe.rupi.mobile.ui.viewmodel.LoadState()
+  scaffold.isBusy = state.isLoading
+  pe.rupi.mobile.ui.screens.renderReinforcementBody(
+   scaffold = scaffold,
+   node = node,
+   state = state,
+   saving = routeToolsVm.savingResource.value,
+   onRetry = { routeToolsVm.loadReinforcement(route.versionRouteId, node.id) },
+   onOpenResource = { url -> openExternalLink(url) },
+   onComplete = { id -> routeToolsVm.completeReinforcement(route.versionRouteId, node.id, id) },
+   onBack = { navigationVm.navigateUp() }
+  )
+ }
+
+ private fun openDownloads(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  downloadsByNode = false
+  routeToolsVm.loadStudyResources(route.versionRouteId, force = true)
+  navigationVm.navigateTo(NavDestination.Downloads(route))
+ }
+
+ private fun downloadsDetailFor(route: pe.rupi.mobile.data.model.LearningRouteSummary): pe.rupi.mobile.data.model.RouteDetail? {
+  val state = routeLessonVm.routeDetailState.value
+  val detail = state.detail ?: return null
+  return detail.takeIf {
+   state.route?.versionRouteId == route.versionRouteId || detail.route.versionRouteId == route.versionRouteId
+  }
+ }
+
+ private fun showDownloads(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  val id = route.versionRouteId
+  pe.rupi.mobile.ui.screens.renderDownloadsBody(
+   scaffold = scaffold,
+   detail = downloadsDetailFor(route),
+   byNode = downloadsByNode,
+   statuses = routeToolsVm.downloads.value,
+   resources = routeToolsVm.studyResources.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   onScope = { byNode -> downloadsByNode = byNode; showDownloads(route) },
+   onDownload = { item ->
+    routeToolsVm.download(id, route.title, item) { name, bytes -> PackageSaver.save(applicationContext, name, bytes) }
+   },
+   onOpenLink = { url -> openExternalLink(url) },
+   onRetryResources = { routeToolsVm.loadStudyResources(id, force = true) }
+  )
+ }
+
+ private fun openCalendar(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  calendarSelection = pe.rupi.mobile.ui.screens.CalendarSelection()
+  routeToolsVm.loadCalendar(route.versionRouteId, force = true)
+  routeToolsVm.loadReminders(route.versionRouteId)
+  navigationVm.navigateTo(NavDestination.Calendar(route))
+ }
+
+ private fun showCalendar(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  val id = route.versionRouteId
+  val calendar = routeToolsVm.calendar.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState()
+  scaffold.isBusy = calendar.isLoading && calendar.data == null
+  pe.rupi.mobile.ui.screens.renderCalendarBody(
+   scaffold = scaffold,
+   route = route,
+   calendar = calendar,
+   reminders = routeToolsVm.reminders.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   reading = routeToolsVm.readingReminder.value,
+   selection = calendarSelection,
+   onRetry = { routeToolsVm.loadCalendar(id, force = true); routeToolsVm.loadReminders(id) },
+   onMarkRead = { reminderId -> routeToolsVm.markReminderRead(id, reminderId) },
+   onChanged = { showCalendar(route) }
+  )
+ }
+
+ private fun openReviewLibrary() {
+  // Los temas se calculan con las rutas ya inscritas: se vuelven a pedir por si hubo avance.
+  routeToolsVm.loadReviewTopics(topicsVm.uiState.value.routes, force = true)
+  navigationVm.navigateTo(NavDestination.ReviewLibrary)
+ }
+
+ private fun openReview(topic: pe.rupi.mobile.data.model.ReviewTopic) {
+  reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress()
+  routeToolsVm.loadReview(topic, force = true)
+  navigationVm.navigateTo(NavDestination.Review(topic))
+ }
+
+ private fun showReview(topic: pe.rupi.mobile.data.model.ReviewTopic) {
+  val key = "${topic.route.versionRouteId}:${topic.node.id}"
+  val state = routeToolsVm.review.value
+  scaffold.isBusy = state.isLoading && state.key == key
+  pe.rupi.mobile.ui.screens.renderReviewPractice(
+   scaffold = scaffold,
+   topic = topic,
+   state = state.takeIf { it.key == key } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   round = routeToolsVm.reviewRound,
+   progress = reviewProgress,
+   onRetry = { reviewProgress = pe.rupi.mobile.ui.screens.ReviewPracticeProgress(); routeToolsVm.loadReview(topic, force = true) },
+   onBack = { navigationVm.navigateUp() }
+  )
+ }
+
+ private fun openDiploma(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  routeToolsVm.loadDiploma(route.versionRouteId, force = true)
+  navigationVm.navigateTo(NavDestination.Diploma(route))
+ }
+
+ private fun showDiploma(route: pe.rupi.mobile.data.model.LearningRouteSummary) {
+  pe.rupi.mobile.ui.screens.renderDiplomaBody(
+   scaffold = scaffold,
+   route = route,
+   state = routeToolsVm.diploma.value.takeIf { it.key == route.versionRouteId } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
+   onRetry = { routeToolsVm.loadDiploma(route.versionRouteId, force = true) },
+   onBack = { navigationVm.navigateUp() }
   )
  }
 
@@ -999,7 +1441,9 @@ class MainActivity : ComponentActivity() {
    onOpenVisualSummary = { topic ->
     studyResourcesVm.loadVisualSummary(topic, force = true)
     navigationVm.navigateTo(NavDestination.VisualSummary(topic))
-   }
+   },
+   onOpenDiploma = { route -> openDiploma(route) },
+   onOpenReinforcement = { route, node -> openReinforcement(route, node) }
   )
  }
 
@@ -1057,9 +1501,33 @@ class MainActivity : ComponentActivity() {
    community = roadmapsCommunity,
    onBack = { navigationVm.navigateUp() },
    onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
-   onOpenRoute = { route -> selectActiveRoute(route) }
+   onOpenRoute = { route -> selectActiveRoute(route) },
+   onExplore = { navigationVm.navigateTo(NavDestination.Explore) },
+   onOpenDiploma = { route -> openDiploma(route) }
   )
  }
+
+ private fun exploreActions() = pe.rupi.mobile.ui.screens.ExploreActions(
+  onTab = { community -> roadmapsCommunity = community; exploreVm.setCommunity(community) },
+  onQuery = { exploreVm.setQuery(it) },
+  onGrade = { exploreVm.setGrade(it) },
+  onArea = { exploreVm.setArea(it) },
+  onRetry = { exploreVm.retry() },
+  onOpenRoute = { result ->
+   val enrolled = topicsVm.uiState.value.routes.map { it.versionRouteId }.toSet()
+   exploreVm.openRoute(result, enrolled) { route ->
+    topicsVm.invalidateCache()
+    topicsVm.loadRoutes(force = true)
+    selectActiveRoute(route)
+   }
+  },
+  onJoinByCode = { code ->
+   topicsVm.joinByCode(code) { joined ->
+    routeLessonVm.loadRouteDetail(joined.route, welcomeNotice = joined.message, force = true)
+    navigationVm.navigateTo(NavDestination.RouteDetail(joined.route))
+   }
+  }
+ )
 
  private fun openCompleted() {
   navigationVm.navigateTo(NavDestination.Completed)
@@ -1120,7 +1588,8 @@ class MainActivity : ComponentActivity() {
     skin.set(this, "equipped", equip)
     showWardrobe()
    },
-   onRefresh = { gamificationVm.loadWardrobe(force = true) }
+   onRefresh = { gamificationVm.loadWardrobe(force = true) },
+   equipped = gamificationVm.equipped.value
   )
  }
 
@@ -1129,11 +1598,14 @@ class MainActivity : ComponentActivity() {
   StudentIdentity.clear()
   EquippedLook.clear()
   TutorSession.clear()
+  TutorConsentStore.clear()
   topicsVm.clear()
   routeLessonVm.clear()
   gamificationVm.clear()
   notificationsVm.clear()
   studyResourcesVm.clear()
+  exploreVm.clear()
+  routeToolsVm.clear()
  }
 
  private fun openExternalLink(link: String) {

@@ -19,10 +19,19 @@ import java.util.UUID
  * Mantiene cookies de sesión en memoria, cabecera HU-43 (`X-Rupi-Cliente: MOVIL`),
  * validación HTTPS en release, límites de respuesta anti-DoS y comprobación SHA-256 en tiempo constante.
  */
-class RupiApi(server: String) {
+class RupiApi(
+ server: String,
+ /** Esperas antes de cada reintento de una lectura (las pruebas usan esperas cortas). */
+ private val retryDelaysMs: List<Long> = RETRY_DELAYS_MS
+) {
  private val base = URI(server.trim().trimEnd('/'))
  private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
  val pending = mutableMapOf<String, String>()
+
+ /** Nombre de usuario de la sesión (el campo opcional "username" del servidor o el escrito al ingresar). */
+ @Volatile
+ var username: String? = null
+  private set
 
  init {
   require(
@@ -42,6 +51,40 @@ class RupiApi(server: String) {
   const val MAX_JSON_RESPONSE_BYTES = 2 * 1024 * 1024
   const val MAX_DOWNLOAD_BYTES = 15 * 1024 * 1024
   private const val SESSION_COOKIE_NAME = "rupi_session"
+
+  /** Igual que la web (services/http.ts): dos reintentos de lectura, a los 400 ms y a los 1200 ms. */
+  val RETRY_DELAYS_MS: List<Long> = listOf(400L, 1200L)
+  private val RETRYABLE_STATUS = setOf(502, 503, 504)
+
+  /** Respuesta 502/503/504: el servidor se está reiniciando o un proxy no lo alcanzó. */
+  fun isRetryableStatus(status: Int): Boolean = status in RETRYABLE_STATUS
+
+  /**
+   * Reintento breve de lecturas, con las mismas reglas que `fetchWithRetry` de la web: solo GET/HEAD, solo ante
+   * fallo de red ([java.io.IOException]) o 502/503/504, nunca escrituras ni 4xx (ni la sesión cerrada, que es un 401).
+   */
+  fun <T> withReadRetry(
+   method: String,
+   delaysMs: List<Long> = RETRY_DELAYS_MS,
+   sleep: (Long) -> Unit = { Thread.sleep(it) },
+   block: () -> T
+  ): T {
+   val readOnly = method.uppercase(Locale.ROOT) in setOf("GET", "HEAD")
+   if (!readOnly) return block()
+   var attempt = 0
+   while (true) {
+    val canRetry = attempt < delaysMs.size
+    try {
+     return block()
+    } catch (e: java.io.IOException) {
+     if (!canRetry) throw e
+    } catch (e: RupiHttpException) {
+     if (!canRetry || !isRetryableStatus(e.status)) throw e
+    }
+    sleep(delaysMs[attempt])
+    attempt++
+   }
+  }
 
   fun isLocalOrLanHost(host: String?): Boolean {
    if (host == null) return false
@@ -114,7 +157,40 @@ class RupiApi(server: String) {
 
  fun download(path: String): ByteArray = requestBytes(path, "GET", null, MAX_DOWNLOAD_BYTES)
 
- private fun requestBytes(path: String, method: String, body: JSONObject?, maxBytes: Int): ByteArray {
+ /**
+  * Paquete de estudio con su `Content-Disposition`. Como `downloadStudyPackage` de la web, no se reintenta
+  * (son hasta 15 MB) y si trae `X-Rupi-Paquete-Sha256` se comprueba antes de entregarlo.
+  */
+ fun downloadPackage(path: String): pe.rupi.mobile.data.model.DownloadedPackage {
+  var disposition: String? = null
+  val bytes = requestOnce(path, "GET", null, MAX_DOWNLOAD_BYTES, true) { connection ->
+   disposition = connection.getHeaderField("Content-Disposition")
+  }
+  return pe.rupi.mobile.data.model.DownloadedPackage(bytes, disposition)
+ }
+
+ /**
+  * [sessionRequest] = false solo en el login: ahí un 401 significa "usuario o clave incorrectos",
+  * no "tu sesión terminó", y se entrega como [RupiHttpException] para mostrar el mismo aviso que la web.
+  */
+ private fun requestBytes(
+  path: String,
+  method: String,
+  body: JSONObject?,
+  maxBytes: Int,
+  sessionRequest: Boolean = true
+ ): ByteArray = withReadRetry(method, retryDelaysMs) {
+  requestOnce(path, method, body, maxBytes, sessionRequest)
+ }
+
+ private fun requestOnce(
+  path: String,
+  method: String,
+  body: JSONObject?,
+  maxBytes: Int,
+  sessionRequest: Boolean,
+  onSuccess: ((HttpURLConnection) -> Unit)? = null
+ ): ByteArray {
   val uri = validateApiPath(base, path)
   val connection = uri.toURL().openConnection() as HttpURLConnection
   try {
@@ -146,23 +222,27 @@ class RupiApi(server: String) {
     } catch (_: Exception) {
      ""
     }
-    if (status == 401) {
+    if (status == 401 && sessionRequest) {
      cookies.cookieStore.removeAll()
      throw sessionEnded(
       connection.getHeaderField("X-Rupi-Sesion-Cerrada"),
       connection.getHeaderField("X-Rupi-Sesion-Nueva")
      )
     }
-    throw IllegalStateException(message.ifBlank { "No pudimos consultar Rupi. Revisa tu conexión o vuelve a iniciar sesión." })
+    throw RupiHttpException(
+     status = status,
+     message = message.ifBlank { "No pudimos consultar Rupi. Revisa tu conexión o vuelve a iniciar sesión." },
+     code = try { JSONObject(text).optString("code").ifBlank { null } } catch (_: Exception) { null },
+     retryAfterSeconds = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+    )
    }
    cookies.put(uri, connection.headerFields)
    val bytes = if (status == 204) byteArrayOf() else connection.inputStream.use { readBoundedBytes(it, maxBytes) }
    val expected = connection.getHeaderField("X-Rupi-Paquete-Sha256")
    if (expected != null) {
-    check(verifySha256ConstantTime(bytes, expected)) {
-     "La descarga no pasó la verificación de integridad. Vuelve a intentarlo."
-    }
+    if (!verifySha256ConstantTime(bytes, expected)) throw PackageIntegrityException()
    }
+   onSuccess?.invoke(connection)
    return bytes
   } finally {
    connection.disconnect()
@@ -171,15 +251,42 @@ class RupiApi(server: String) {
 
  fun login(username: String, password: String) {
   val user = JSONObject(
-   request(
+   requestBytes(
     "/api/v1/auth/login",
     "POST",
-    JSONObject().put("username", username).put("password", password)
-   )
+    JSONObject().put("username", username).put("password", password),
+    MAX_JSON_RESPONSE_BYTES,
+    sessionRequest = false
+   ).toString(Charsets.UTF_8)
   )
+  requireStudent(user)
+  this.username = user.optString("username").takeIf { it.isNotBlank() && it != "null" } ?: username.trim()
+ }
+
+ /** `GET auth/options`: el servidor dice si ofrece la sesión de prueba local (solo en su propio equipo). */
+ fun demoAvailable(): Boolean = JSONObject(
+  requestBytes("/api/v1/auth/options", "GET", null, MAX_JSON_RESPONSE_BYTES, sessionRequest = false).toString(Charsets.UTF_8)
+ ).optBoolean("demoAvailable", false)
+
+ /** `POST auth/demo`: sesión de prueba del estudiante de ejemplo, como `loginDemo` de la web. */
+ fun loginDemo() {
+  val user = JSONObject(
+   requestBytes("/api/v1/auth/demo", "POST", null, MAX_JSON_RESPONSE_BYTES, sessionRequest = false).toString(Charsets.UTF_8)
+  )
+  requireStudent(user)
+  username = user.optString("username").takeIf { it.isNotBlank() && it != "null" }
+ }
+
+ private fun requireStudent(user: JSONObject) {
   if (user.optString("role") != "ESTUDIANTE") {
+   // La app es del aula del estudiante; docentes y administración usan la web. Se cierra en el
+   // servidor la sesión recién abierta para no dejarla viva sin dueño en este celular.
+   try {
+    request("/api/v1/auth/logout", "POST")
+   } catch (_: Exception) {
+   }
    cookies.cookieStore.removeAll()
-   error("Este cliente de práctica está destinado a estudiantes.")
+   throw NotStudentAccount(user.optString("role"))
   }
  }
 
@@ -236,3 +343,18 @@ class RupiApi(server: String) {
   pending.clear()
  }
 }
+
+/** Respuesta de error del servidor con su código HTTP, para dar el mismo aviso que la web según el caso. */
+class RupiHttpException(
+ val status: Int,
+ message: String,
+ val code: String? = null,
+ val retryAfterSeconds: Long? = null
+) : IllegalStateException(message)
+
+/** El archivo descargado no coincide con el SHA-256 que anunció el servidor (`X-Rupi-Paquete-Sha256`). */
+class PackageIntegrityException : IllegalStateException("La descarga no pasó la verificación de integridad. Vuelve a intentarlo.")
+
+/** La cuenta inició sesión bien pero no es de estudiante (DOCENTE, ADMIN…): la app no la atiende. */
+
+class NotStudentAccount(val role: String) : IllegalStateException("Esta app es para estudiantes.")
