@@ -1,8 +1,8 @@
 /**
  * Rutas legibles de la aplicación del estudiante.
  *
- * Esquema:
- *   /                                   → Mi Camino (sin ruta elegida)
+ * Esquema (la raíz redirige a /inicio):
+ *   /                                   → redirige a /inicio
  *   /mi-camino                          → Mi Camino
  *   /mi-camino/:routeId                 → mapa de esa ruta
  *   /mi-camino/:routeId/parada/:nodeId  → lección de esa parada
@@ -42,7 +42,7 @@ function safeDecode(segment: string): string {
 export function parseAppPath(pathname: string): ParsedAppPath | null {
   const parts = pathname.split('/').filter(Boolean).map(safeDecode)
 
-  if (parts.length === 0) return { view: 'camino', routeId: '', nodeId: '' }
+  if (parts.length === 0) return { view: 'inicio', routeId: '', nodeId: '' }
 
   const [first, ...rest] = parts
 

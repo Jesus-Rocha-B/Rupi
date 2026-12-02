@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildAppPath, parseAppPath } from '../src/routing/appPaths.ts'
 
-test('la raíz y /mi-camino muestran Mi Camino sin ruta', () => {
-  assert.deepEqual(parseAppPath('/'), { view: 'camino', routeId: '', nodeId: '' })
+test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
+  assert.deepEqual(parseAppPath('/'), { view: 'inicio', routeId: '', nodeId: '' })
   assert.deepEqual(parseAppPath('/mi-camino'), { view: 'camino', routeId: '', nodeId: '' })
   assert.deepEqual(parseAppPath('/mi-camino/'), { view: 'camino', routeId: '', nodeId: '' })
 })

@@ -71,7 +71,9 @@ const INITIAL_PATH = typeof window !== 'undefined' ? parseAppPath(window.locatio
 // Compatibilidad: ?route=<id> de los enlaces viejos se trata igual que /mi-camino/<id>.
 const LEGACY_ROUTE_PARAM = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('route') ?? '' : ''
 const INITIAL_ROUTE_ID = INITIAL_PATH?.routeId || LEGACY_ROUTE_PARAM
-const INITIAL_VIEW: AppView = INITIAL_PATH && INITIAL_PATH.view !== 'leccion' ? INITIAL_PATH.view : 'camino'
+// Un enlace viejo ?route=<id> en la raíz debe abrir el mapa de esa ruta, no /inicio.
+const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.pathname === '/'
+const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH && INITIAL_PATH.view !== 'leccion' ? INITIAL_PATH.view : 'camino'
 const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
 
 
@@ -938,88 +940,66 @@ function App() {
                         </span>
                       </div>
                     )}
-                    {selectedRoute && selectedRoute.grade.number !== studentEnrolledGrade && (
-                      <span className="exploring-grade-pill" title="Explorando contenido de otro grado escolar">
-                        <Compass size={13} aria-hidden="true" />
-                        <span>Explorando</span>
-                      </span>
-                    )}
                   </div>
                   <h1 id="course-title">
                     {selectedRoute ? selectedRoute.title : 'Mi ruta de aprendizaje'}
                   </h1>
                 </div>
 
-                <div className="course-heading-meta">
-
-                  {(() => {
-                    const isCommunity = Boolean(
-                      selectedRoute && (
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
-                        (selectedRoute as { category?: string }).category === 'COMUNIDAD' ||
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('PROFESOR') ||
-                        routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('CARLOS') ||
-                        !['COM', 'MAT', 'CYT'].includes(selectedRoute.area?.code || '')
-                      )
+                {(() => {
+                  const selectedSummary = selectedRoute
+                    ? routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)
+                    : undefined
+                  const isCommunity = Boolean(
+                    selectedRoute && (
+                      selectedSummary?.category === 'COMUNIDAD' ||
+                      (selectedRoute as { category?: string }).category === 'COMUNIDAD'
                     )
-
-                    return (
-                      <>
-                        {isCommunity && student.role === 'ESTUDIANTE' && (
-                          <>
-                            <button
-                              type="button"
-                              className="course-switch-tab review-nav"
-                              onClick={() => setCurrentView('reto-diario')}
-                            >
-                              <Puzzle size={18} aria-hidden="true" />
-                              <span>Reto diario</span>
-                            </button>
-                            <button
-                              type="button"
-                              className="course-switch-tab review-nav"
-                              onClick={() => setCurrentView('repaso')}
-                            >
-                              <Gamepad2 size={18} aria-hidden="true" />
-                              <span>Repasar y jugar</span>
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          className="change-grade-btn"
-                          onClick={() => {
-                            if (isCommunity) {
-                              setCurrentView('explorar')
-                            } else {
-                              setSelectedGrade(null)
-                              setSelectedCourse(null)
-                              setRouteId('')
-                              clearStoredNavigation()
-                              resetView()
-                            }
-                          }}
-                          title={isCommunity ? 'Explorar otros roadmaps de la comunidad o docentes' : 'Cambiar de grado o sección escolar'}
-                          aria-label={isCommunity ? 'Cambiar de roadmap' : 'Cambiar de grado o sección escolar'}
-                        >
-                          <Compass size={16} aria-hidden="true" />
-                          <span>{isCommunity ? 'Cambiar roadmap' : 'Cambiar grado'}</span>
-                        </button>
-                      </>
-                    )
-                  })()}
-                </div>
+                  )
+                  if (!isCommunity) return null
+                  return (
+                    <div className="course-heading-meta">
+                      {student.role === 'ESTUDIANTE' && (
+                        <>
+                          <button
+                            type="button"
+                            className="course-switch-tab review-nav"
+                            onClick={() => setCurrentView('reto-diario')}
+                          >
+                            <Puzzle size={18} aria-hidden="true" />
+                            <span>Reto diario</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="course-switch-tab review-nav"
+                            onClick={() => setCurrentView('repaso')}
+                          >
+                            <Gamepad2 size={18} aria-hidden="true" />
+                            <span>Repasar y jugar</span>
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="change-grade-btn"
+                        onClick={() => setCurrentView('explorar')}
+                        title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
+                        aria-label="Cambiar roadmap"
+                      >
+                        <Compass size={16} aria-hidden="true" />
+                        <span>Cambiar roadmap</span>
+                      </button>
+                    </div>
+                  )
+                })()}
               </div>
             </section>
 
-            {/* Barra interactiva de cambio ágil de materia escolar solo para rutas oficiales */}
+            {/* Barra interactiva única para rutas oficiales RUPI: materias + Reto diario + Repasar y jugar + Cambiar roadmap en la misma línea */}
             {!(
               selectedRoute && (
                 routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
-                (selectedRoute as { category?: string }).category === 'COMUNIDAD' ||
-                routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('PROFESOR') ||
-                routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.authorName?.toUpperCase().includes('CARLOS') ||
-                !['COM', 'MAT', 'CYT'].includes(selectedRoute.area?.code || '')
+                (selectedRoute as { category?: string }).category === 'COMUNIDAD'
               )
             ) && (
               <nav className="course-switch-bar" aria-label="Cambiar de materia">
@@ -1055,8 +1035,39 @@ function App() {
                   <FlaskConical size={18} aria-hidden="true" />
                   <span>Ciencia y Tecnología</span>
                 </button>
-                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('reto-diario')}><Puzzle size={18} aria-hidden="true" /><span>Reto diario</span></button>}
-                {student.role === 'ESTUDIANTE' && <button type="button" className="course-switch-tab review-nav" onClick={() => setCurrentView('repaso')}><Gamepad2 size={18} aria-hidden="true" /><span>Repasar y jugar</span></button>}
+
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginLeft: 'auto', flexShrink: 0 }}>
+                  {student.role === 'ESTUDIANTE' && (
+                    <>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={() => setCurrentView('reto-diario')}
+                      >
+                        <Puzzle size={18} aria-hidden="true" />
+                        <span>Reto diario</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={() => setCurrentView('repaso')}
+                      >
+                        <Gamepad2 size={18} aria-hidden="true" />
+                        <span>Repasar y jugar</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="change-grade-btn"
+                    onClick={() => setCurrentView('explorar')}
+                    title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
+                    aria-label="Cambiar roadmap"
+                  >
+                    <Compass size={16} aria-hidden="true" />
+                    <span>Cambiar roadmap</span>
+                  </button>
+                </div>
               </nav>
             )}
 
