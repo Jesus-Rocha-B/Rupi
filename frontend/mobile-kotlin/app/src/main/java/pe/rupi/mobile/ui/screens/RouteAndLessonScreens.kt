@@ -604,40 +604,49 @@ fun renderLessonBody(
 		when {
 			// PANTALLA 1: De qué trata la lección
 			activeStep == 0 -> {
-				val introCard = stickerCard(fill = Color.WHITE) {
+				val plainBlocks = otherBlocks.filter { it.resourceUrl == null && it.type != LessonBlockType.ADJUNTO }
+				val introduction = lesson.instructions?.trim()?.takeIf { it.isNotEmpty() }
+					?: plainBlocks.firstNotNullOfOrNull { it.text?.trim()?.takeIf(String::isNotEmpty) }
+					?: "Vamos a explorar «${node.title}»."
+				// When the same introduction also arrives as a text block, present it only once.
+				val remainingBlocks = otherBlocks.filterNot { it in plainBlocks && it.text?.trim() == introduction }
+				val sentences = java.text.BreakIterator.getSentenceInstance(java.util.Locale.forLanguageTag("es-PE"))
+				sentences.setText(introduction)
+				val lastSentence = sentences.preceding(introduction.length)
+				val splitIntro = lastSentence > 0 && remainingBlocks.none { !it.text.isNullOrBlank() }
+				val introText = if (splitIntro) introduction.substring(0, lastSentence).trim() else introduction
+				val prompt = if (splitIntro) introduction.substring(lastSentence).trim() else null
+				val introCard = stickerCard(fill = Color.rgb(255, 250, 243)) {
 					val guideRow = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.CENTER_VERTICAL
 						setPadding(0, dp(2), 0, dp(6))
 					}
 					val guideMascot = ImageView(context).apply {
-						setImageResource(R.drawable.rupi_explorer)
+						setImageResource(R.drawable.rupi_classmate)
 						scaleType = ImageView.ScaleType.FIT_CENTER
-						contentDescription = "Rupi, el gallito de las rocas explorador"
+						contentDescription = "Rupi estudiante con mochila y cuaderno"
 					}
-					guideRow.addView(guideMascot, LinearLayout.LayoutParams(dp(68), dp(70)).apply {
+					guideRow.addView(guideMascot, LinearLayout.LayoutParams(dp((context.resources.configuration.screenWidthDp / 4).coerceIn(68, 126)), dp(142)).apply {
 						rightMargin = dp(8)
 					})
 					floatWhenVisible(guideMascot, 3)
 					val guideBubble = LinearLayout(context).apply {
 						orientation = LinearLayout.VERTICAL
 						gravity = Gravity.CENTER_VERTICAL
-						background = RupiUi.speechBalloon(context, RupiUi.LEAF, RupiUi.LEAF_DARK)
+						background = RupiUi.rounded(Color.rgb(210, 246, 212), dp(18).toFloat())
 						setPadding(dp(12), dp(8), dp(12), dp(10))
 					}
 					guideBubble.addView(TextView(context).apply {
 						text = "¿De qué trata esta parada?"
 						typeface = RupiUi.fontExtraBold(context)
-						textSize = 14f
+						textSize = 18f
 						setTextColor(RupiUi.FOREST)
 					})
-					val introText = lesson.instructions?.takeIf { it.isNotBlank() }
-						?: otherBlocks.firstNotNullOfOrNull { it.text?.takeIf { t -> t.isNotBlank() } }
-						?: "Descubre los conceptos clave de esta lección y ponlos en práctica."
 					guideBubble.addView(TextView(context).apply {
 						text = introText
 						typeface = RupiUi.fontBody(context)
-						textSize = 13f
+						textSize = 16f
 						setTextColor(RupiUi.INK)
 						setPadding(0, dp(3), 0, 0)
 					})
@@ -646,13 +655,19 @@ fun renderLessonBody(
 
 					listen("la lección", kind = RupiUi.Kind.TANGERINE) {
 						(listOf(lesson.title) +
-							listOfNotNull(lesson.instructions) +
-							lesson.blocks.mapNotNull { it.text }).joinToString(". ")
+							listOfNotNull(introText, prompt) +
+							remainingBlocks.mapNotNull { it.text }).distinct().joinToString("\n")
 					}
 				}
 				animatePopIn(introCard)
 
-				otherBlocks.forEach { block ->
+				prompt?.let { instruction ->
+					stickerCard(fill = Color.rgb(255, 247, 210)) {
+						addView(label(context, instruction, 18f, RupiUi.FOREST, true))
+					}
+				}
+
+				remainingBlocks.forEach { block ->
 					val link = block.resourceUrl
 					val body = block.text
 					when {
@@ -663,11 +678,11 @@ fun renderLessonBody(
 							if (link != null) button("Abrir material", kind = RupiUi.Kind.QUIET) { onOpenExternalLink(link) }
 						}
 						block.type == LessonBlockType.DESTACADO && body != null -> feedback(body, NoticeTone.INFO)
-						body != null -> card { body.split("\n\n").forEach { text(it, 17) } }
+						body != null -> stickerCard(fill = Color.rgb(255, 247, 210)) { body.split("\n\n").forEach { text(it, 17) } }
 					}
 				}
 
-				button("Siguiente", kind = RupiUi.Kind.LEAF, iconRes = RupiUi.Kind.LEAF.let { R.drawable.ic_chevron_right }) {
+				button("Siguiente", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_chevron_right) {
 					onStepChange(1)
 				}
 			}
