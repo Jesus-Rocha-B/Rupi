@@ -4888,6 +4888,109 @@ body, button, input, select, textarea {
   justify-content: flex-end;
 }
 
+/* Cambio de ruta (pestañas de área, otra ruta, volver a mis rutas): el aula queda en pantalla, el contenido
+   reserva su alto y la ruta nueva entra con un fundido y un leve ascenso. */
+.route-stage {
+  min-height: 560px;
+}
+
+.route-stage-pending {
+  min-height: 560px;
+}
+
+.route-enter {
+  animation: route-enter 220ms ease-out both;
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.route-stage-loading {
+  animation: route-fade-in 180ms ease-out both;
+}
+
+@keyframes route-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.route-stage-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Encabezado esqueleto: reserva el alto desde el primer instante y se deja ver tras 150 ms. */
+.route-heading-skeleton {
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.route-heading-skeleton.is-visible {
+  opacity: 1;
+}
+
+.route-skeleton-chip {
+  width: 150px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.route-skeleton-chip.is-short {
+  width: 120px;
+}
+
+.route-skeleton-title {
+  width: min(420px, 80%);
+  height: 30px;
+  margin-top: 10px;
+  border-radius: 8px;
+}
+
+/* Pestaña de área: el color y la sombra cambian con suavidad y al activarse da un pequeño salto. */
+.course-switch-tab {
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.course-switch-tab.active {
+  animation: tab-activate 180ms ease-out;
+}
+
+@keyframes tab-activate {
+  0% { transform: translateY(1px) scale(0.97); }
+  60% { transform: translateY(-2px) scale(1.03); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter,
+  .route-stage-loading,
+  .course-switch-tab.active {
+    animation: none;
+  }
+  .route-heading-skeleton {
+    transition: none;
+  }
+  .route-stage .skeleton-box,
+  .route-stage .skeleton-line,
+  .route-stage .skeleton-circle,
+  .route-heading-skeleton .skeleton-box,
+  .route-heading-skeleton .skeleton-line {
+    animation: none;
+  }
+}
+
 .course-heading-actions {
   display: flex;
   align-items: center;

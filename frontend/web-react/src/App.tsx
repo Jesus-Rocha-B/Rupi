@@ -23,7 +23,7 @@ import {
   Volume2,
 } from 'lucide-react'
 import { Roadmap } from './features/roadmap/Roadmap'
-import { RoadmapSkeleton } from './features/roadmap/RoadmapSkeleton'
+import { RoadmapSkeleton, RouteHeadingSkeleton } from './features/roadmap/RoadmapSkeleton'
 import {
   ApiError,
   fetchRouteDetail,
@@ -105,6 +105,9 @@ const NAVIGATION_KEYS = ['rupi_selected_grade', 'rupi_selected_course']
 // Claves antiguas que guardaban el grado en la tableta y lo heredaba el siguiente alumno.
 const LEGACY_GRADE_KEYS = ['rupi_student_manual_grade', 'rupi_student_enrolled_grade']
 const SLOW_LOADING_MS = 8000
+// Esqueleto al cambiar de ruta: aparece tras 150 ms de carga y, una vez visible, dura al menos 250 ms.
+const ROUTE_SKELETON_DELAY_MS = 150
+const ROUTE_SKELETON_MIN_MS = 250
 
 function readStorage(key: string): string | null {
   try {
@@ -482,6 +485,45 @@ function App() {
     return () => clearTimeout(timer)
   }, [loading, reloadKey])
 
+  // Cambio de ruta dentro del aula (pestañas de área, otra ruta, volver a mis rutas): el aula sigue en pantalla.
+  // El esqueleto aparece solo si la carga pasa de 150 ms (sin destellos en cargas rápidas) y, una vez visible,
+  // se queda al menos 250 ms. Mientras tanto el contenido anterior ya no se muestra: resetView lo limpia para no
+  // dejar datos de la ruta anterior bajo el título de la nueva.
+  const [routeSkeletonVisible, setRouteSkeletonVisible] = useState(false)
+  const routeSkeletonShownAt = useRef(0)
+  useEffect(() => {
+    if (loading) {
+      if (routeSkeletonVisible) return
+      const timer = setTimeout(() => {
+        routeSkeletonShownAt.current = Date.now()
+        setRouteSkeletonVisible(true)
+      }, ROUTE_SKELETON_DELAY_MS)
+      return () => clearTimeout(timer)
+    }
+    if (!routeSkeletonVisible) return
+    const remaining = ROUTE_SKELETON_MIN_MS - (Date.now() - routeSkeletonShownAt.current)
+    const timer = setTimeout(() => setRouteSkeletonVisible(false), Math.max(0, remaining))
+    return () => clearTimeout(timer)
+  }, [loading, routeSkeletonVisible])
+  const routeBusy = loading || routeSkeletonVisible
+
+  // Al terminar el cambio, si la persona había bajado, el inicio del contenido vuelve a quedar a la vista
+  // (suave, o inmediato con movimiento reducido). Después Roadmap centra la parada actual como siempre.
+  const wasRouteBusy = useRef(false)
+  useEffect(() => {
+    if (routeBusy) {
+      wasRouteBusy.current = true
+      return
+    }
+    if (!wasRouteBusy.current) return
+    wasRouteBusy.current = false
+    if (currentView !== 'camino') return
+    const main = document.getElementById('main-content')
+    if (!main || main.getBoundingClientRect().top >= 0) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    main.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [routeBusy, currentView])
+
   // HU-43: una sola sesión por cuenta. Si la misma cuenta se abre en el celular u otra computadora, esta pantalla
   // se entera al volver a ella o en el siguiente minuto, aunque no esté pidiendo datos en ese momento.
   const studentId = student?.id
@@ -785,8 +827,9 @@ function App() {
     }
   }
 
-  // Estado de carga inicial
-  if (loading) {
+  // Estado de carga inicial (todavía no hay sesión cargada). Con el aula ya abierta, un cambio de ruta
+  // se muestra dentro de Mi Camino y no reemplaza toda la pantalla.
+  if (loading && !student) {
     return (
       <div className="app-loading-screen" aria-busy="true">
         <p role="status">Cargando tu aula y tu progreso…</p>
@@ -1093,9 +1136,11 @@ function App() {
         {/* Pantalla 3: Mi Camino (Mapa interactivo despejado y enfocado en la lección actual) */}
         {currentView === 'camino' && (
           <>
+            {/* Mientras llega la ruta nueva, un encabezado esqueleto reserva el mismo alto. */}
+            {routeBusy && <RouteHeadingSkeleton visible={routeSkeletonVisible} />}
             {/* Ruta inexistente: sin encabezado ni barra de materias, para no aparentar una ruta cargada. */}
-            {errorType !== 'NOT_FOUND' && (
-            <section className="course-heading" aria-labelledby="course-title">
+            {errorType !== 'NOT_FOUND' && !routeBusy && (
+            <section className="course-heading route-enter" aria-labelledby="course-title">
               <div className="course-heading-layout">
                 <div className="course-heading-main">
                   <div className="course-grade-strip">
@@ -1250,6 +1295,28 @@ function App() {
               </nav>
             )}
 
+            {/* Contenido de la ruta: alto mínimo fijo para que el cambio no colapse la página ni mueva el scroll. */}
+            <div className="route-stage" aria-busy={routeBusy}>
+            {routeBusy && (
+              routeSkeletonVisible ? (
+                <div className="route-stage-loading">
+                  <p role="status" className="route-stage-status">Cargando la ruta…</p>
+                  {slowLoading && (
+                    <div className="app-loading-slow" role="alert">
+                      <p>La conexión está lenta. Tu avance sigue guardado.</p>
+                      <button type="button" className="status-action-btn" onClick={retry}>
+                        <RefreshCw aria-hidden="true" />Reintentar
+                      </button>
+                    </div>
+                  )}
+                  <RoadmapSkeleton />
+                </div>
+              ) : (
+                <div className="route-stage-pending" aria-hidden="true" />
+              )
+            )}
+            {!routeBusy && (
+            <div className="route-stage-content route-enter">
             {/* Los errores se muestran fuera de los casos A y B: cuando fallan, no hay ruta cargada
                 y antes quedaban ocultos tras «Ruta en preparación», sin opción de reintentar. */}
             {errorType === 'NETWORK' && (
@@ -1422,6 +1489,9 @@ function App() {
                 </div>
               </section>
             )}
+            </div>
+            )}
+            </div>
           </>
         )}
 
