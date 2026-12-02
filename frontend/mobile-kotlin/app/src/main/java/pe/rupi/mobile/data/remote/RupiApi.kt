@@ -114,7 +114,17 @@ class RupiApi(server: String) {
 
  fun download(path: String): ByteArray = requestBytes(path, "GET", null, MAX_DOWNLOAD_BYTES)
 
- private fun requestBytes(path: String, method: String, body: JSONObject?, maxBytes: Int): ByteArray {
+ /**
+  * [sessionRequest] = false solo en el login: ahí un 401 significa "usuario o clave incorrectos",
+  * no "tu sesión terminó", y se entrega como [RupiHttpException] para mostrar el mismo aviso que la web.
+  */
+ private fun requestBytes(
+  path: String,
+  method: String,
+  body: JSONObject?,
+  maxBytes: Int,
+  sessionRequest: Boolean = true
+ ): ByteArray {
   val uri = validateApiPath(base, path)
   val connection = uri.toURL().openConnection() as HttpURLConnection
   try {
@@ -146,14 +156,19 @@ class RupiApi(server: String) {
     } catch (_: Exception) {
      ""
     }
-    if (status == 401) {
+    if (status == 401 && sessionRequest) {
      cookies.cookieStore.removeAll()
      throw sessionEnded(
       connection.getHeaderField("X-Rupi-Sesion-Cerrada"),
       connection.getHeaderField("X-Rupi-Sesion-Nueva")
      )
     }
-    throw IllegalStateException(message.ifBlank { "No pudimos consultar Rupi. Revisa tu conexión o vuelve a iniciar sesión." })
+    throw RupiHttpException(
+     status = status,
+     message = message.ifBlank { "No pudimos consultar Rupi. Revisa tu conexión o vuelve a iniciar sesión." },
+     code = try { JSONObject(text).optString("code").ifBlank { null } } catch (_: Exception) { null },
+     retryAfterSeconds = connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+    )
    }
    cookies.put(uri, connection.headerFields)
    val bytes = if (status == 204) byteArrayOf() else connection.inputStream.use { readBoundedBytes(it, maxBytes) }
@@ -171,15 +186,23 @@ class RupiApi(server: String) {
 
  fun login(username: String, password: String) {
   val user = JSONObject(
-   request(
+   requestBytes(
     "/api/v1/auth/login",
     "POST",
-    JSONObject().put("username", username).put("password", password)
-   )
+    JSONObject().put("username", username).put("password", password),
+    MAX_JSON_RESPONSE_BYTES,
+    sessionRequest = false
+   ).toString(Charsets.UTF_8)
   )
   if (user.optString("role") != "ESTUDIANTE") {
+   // La app es del aula del estudiante; docentes y administración usan la web. Se cierra en el
+   // servidor la sesión recién abierta para no dejarla viva sin dueño en este celular.
+   try {
+    request("/api/v1/auth/logout", "POST")
+   } catch (_: Exception) {
+   }
    cookies.cookieStore.removeAll()
-   error("Este cliente de práctica está destinado a estudiantes.")
+   throw NotStudentAccount(user.optString("role"))
   }
  }
 
@@ -236,3 +259,14 @@ class RupiApi(server: String) {
   pending.clear()
  }
 }
+
+/** Respuesta de error del servidor con su código HTTP, para dar el mismo aviso que la web según el caso. */
+class RupiHttpException(
+ val status: Int,
+ message: String,
+ val code: String? = null,
+ val retryAfterSeconds: Long? = null
+) : IllegalStateException(message)
+
+/** La cuenta inició sesión bien pero no es de estudiante (DOCENTE, ADMIN…): la app no la atiende. */
+class NotStudentAccount(val role: String) : IllegalStateException("Esta app es para estudiantes.")

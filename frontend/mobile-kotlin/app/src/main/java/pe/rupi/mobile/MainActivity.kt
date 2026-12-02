@@ -31,6 +31,8 @@ import pe.rupi.mobile.ui.screens.renderAchievementsBody
 import pe.rupi.mobile.ui.screens.renderAiPracticeBody
 import pe.rupi.mobile.ui.screens.StudentIdentity
 import pe.rupi.mobile.ui.screens.TutorSession
+import pe.rupi.mobile.ui.screens.TutorConsentActions
+import pe.rupi.mobile.ui.screens.TutorConsentStore
 import pe.rupi.mobile.ui.screens.refreshStudentGreetings
 import pe.rupi.mobile.ui.screens.renderProfileBadges
 import pe.rupi.mobile.ui.screens.renderQuestsLive
@@ -687,6 +689,12 @@ class MainActivity : ComponentActivity() {
      onAskTutor = { routeId, message, history, onReply, onError ->
       topicsVm.askTutor(routeId, message, history, onReply, onError)
      },
+     tutorConsentActions = TutorConsentActions(
+      load = { onResult, onError -> topicsVm.loadTutorConsent(onResult, onError) },
+      save = { granted, name, relation, onResult, onError ->
+       topicsVm.updateTutorConsent(granted, name, relation, onResult, onError)
+      }
+     ),
      onBadgesReady = { host ->
       profileBadgesHost = host
       renderBadgesCard(host, gamificationVm.achievementsState.value)
@@ -1129,6 +1137,7 @@ class MainActivity : ComponentActivity() {
   StudentIdentity.clear()
   EquippedLook.clear()
   TutorSession.clear()
+  TutorConsentStore.clear()
   topicsVm.clear()
   routeLessonVm.clear()
   gamificationVm.clear()

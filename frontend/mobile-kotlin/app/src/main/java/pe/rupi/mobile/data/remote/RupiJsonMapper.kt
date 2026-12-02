@@ -450,4 +450,16 @@ object RupiJsonMapper {
    route = route
   )
  }
+ /** Permiso del apoderado para la Tutoría IA; los textos vacíos o "null" se tratan como ausentes. */
+ fun parseTutorConsent(json: JSONObject): TutorConsent {
+  fun text(key: String): String? =
+   if (json.isNull(key)) null else json.optString(key).trim().takeIf { it.isNotEmpty() && it != "null" }
+  val granted = json.optBoolean("granted")
+  return TutorConsent(
+   granted = granted,
+   state = text("state") ?: if (granted) "OTORGADO" else "PENDIENTE",
+   tutorName = text("tutorName"),
+   relation = text("relation")
+  )
+ }
 }

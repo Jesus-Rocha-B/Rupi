@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pe.rupi.mobile.data.model.RupiSessionExpired
+import pe.rupi.mobile.data.remote.NotStudentAccount
+import pe.rupi.mobile.data.remote.RupiHttpException
 import pe.rupi.mobile.data.repository.AuthRepository
 import pe.rupi.mobile.data.repository.SessionState
 import pe.rupi.mobile.ui.state.LoginUiState
@@ -33,54 +35,28 @@ class AuthViewModel(
   authRepository.consumeUnauthenticatedNotice()
  }
 
+ /**
+  * Inicia sesión solo en el servidor configurado. Antes, si fallaba, la app reenviaba usuario y clave
+  * por HTTP a varias IPs fijas de la red; ahora nunca sale de la dirección elegida y muestra el error real.
+  */
  fun login(serverUrl: String, username: String, password: String, onSuccess: () -> Unit) {
   if (_uiState.value.isLoading) return
+  val target = serverUrl.trim().trimEnd('/')
+  if (target.isEmpty()) {
+   _uiState.value = LoginUiState(isLoading = false, notice = errorNotice(LoginErrors.NO_SERVER))
+   return
+  }
   _uiState.value = LoginUiState(isLoading = true, notice = loadingNotice())
   viewModelScope.launch {
-   val candidates = linkedSetOf(
-    serverUrl.trim().trimEnd('/'),
-    "http://127.0.0.1:8081",
-    "http://192.168.0.11:8081",
-    "http://192.168.0.9:8081",
-    "http://10.0.2.2:8081"
-   )
-   var lastException: Exception? = null
-   for (target in candidates) {
-    try {
-     authRepository.login(target, username, password)
-     _uiState.value = LoginUiState(isLoading = false, notice = null)
-     onSuccess()
-     return@launch
-    } catch (e: CancellationException) {
-     throw e
-    } catch (e: Exception) {
-     lastException = e
-     val rawMsg = e.message ?: ""
-     val isConnectionRefused = rawMsg.contains("failed to connect", ignoreCase = true) ||
-      rawMsg.contains("ECONNREFUSED", ignoreCase = true) ||
-      rawMsg.contains("ConnectException", ignoreCase = true) ||
-      rawMsg.contains("Network is unreachable", ignoreCase = true)
-     if (!isConnectionRefused) {
-      break
-     }
-    }
+   try {
+    authRepository.login(target, username, password)
+    _uiState.value = LoginUiState(isLoading = false, notice = null)
+    onSuccess()
+   } catch (e: CancellationException) {
+    throw e
+   } catch (e: Exception) {
+    _uiState.value = LoginUiState(isLoading = false, notice = errorNotice(LoginErrors.message(e)))
    }
-   val e = lastException ?: Exception("Error desconocido")
-   val rawMsg = e.message ?: ""
-   val friendly = when {
-    rawMsg.contains("failed to connect", ignoreCase = true) ||
-     rawMsg.contains("ECONNREFUSED", ignoreCase = true) ||
-     rawMsg.contains("ConnectException", ignoreCase = true) ->
-     "No pudimos conectar con el servidor escolar en $serverUrl (puerto 8081). Verifica que el backend esté encendido (Iniciar-Rupi)."
-    rawMsg.contains("timeout", ignoreCase = true) ->
-     "El servidor demoró demasiado en responder. Revisa la conexión de red de tu dispositivo."
-    rawMsg.isNotBlank() -> rawMsg
-    else -> "No pudimos iniciar sesión. Revisa tus credenciales o conexión."
-   }
-   _uiState.value = LoginUiState(
-    isLoading = false,
-    notice = errorNotice(friendly)
-   )
   }
  }
 
@@ -97,5 +73,48 @@ class AuthViewModel(
     onError(e.message ?: "No pudimos cerrar sesión. Revisa tu conexión.")
    }
   }
+ }
+}
+
+/**
+ * Mensajes del inicio de sesión: los mismos que la web (LoginView.tsx) para cada respuesta del
+ * servidor, y para cada rol (estudiante, docente con doble factor, administración).
+ */
+object LoginErrors {
+ const val NO_SERVER =
+  "Esta versión de la app no tiene configurado el servidor de Rupi. Pide ayuda a tu profe."
+ const val CONNECTION = "No pudimos conectar con tu aula. Espera un momento y vuelve a intentar."
+ const val CREDENTIALS = "Revisa tu usuario o contraseña con ayuda de tu profe."
+ const val LOCKED = "Tu cuenta está bloqueada. Pide a tu profe que solicite el desbloqueo."
+ const val ADMIN = "Esta cuenta es de administración. Ingresa desde la consola web en /admin."
+ const val TEACHER = "Esta app es para estudiantes. Las cuentas docentes ingresan desde la web de Rupi."
+ const val INVALID_SERVER = "La dirección del servidor de Rupi configurada en la app no es válida."
+
+ fun message(error: Throwable): String = when (error) {
+  is NotStudentAccount -> if (error.role.equals("DOCENTE", ignoreCase = true)) TEACHER else ADMIN
+  is RupiHttpException -> fromStatus(error.status, error.retryAfterSeconds)
+  is java.io.IOException -> CONNECTION
+  is IllegalArgumentException -> INVALID_SERVER
+  else -> CONNECTION
+ }
+
+ fun fromStatus(status: Int, retryAfterSeconds: Long?): String {
+  val wait = retryAfterSeconds?.takeIf { it > 0 }?.let { minutes(it) }
+  return when (status) {
+   429 -> if (wait != null) "Muchos intentos seguidos. Espera $wait con tu profe y vuelve a probar."
+   else "Muchos intentos seguidos. Espera unos minutitos con tu profe para volver a probar."
+   423 -> if (wait != null) "Por seguridad, tu cuenta se bloqueó un ratito. Vuelve a probar en $wait o pide ayuda a tu profe."
+   else LOCKED
+   400, 401 -> CREDENTIALS
+   403 -> ADMIN
+   // 428: el servidor pide el doble factor (2FA), que solo tienen las cuentas docentes.
+   428 -> TEACHER
+   else -> CONNECTION
+  }
+ }
+
+ private fun minutes(seconds: Long): String {
+  val value = ((seconds + 59) / 60).coerceAtLeast(1)
+  return if (value == 1L) "1 minuto" else "$value minutos"
  }
 }

@@ -52,6 +52,8 @@ interface RupiRemoteDataSource {
  suspend fun unlockAccessory(code: String)
  suspend fun equipAccessory(code: String, equip: Boolean)
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
+ suspend fun getTutorConsent(): TutorConsent
+ suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent
  suspend fun getDailyGoalDashboard(): DailyGoalDashboard
  suspend fun updateDailyGoalTarget(target: Int)
  suspend fun getDailyChallenge(): DailyChallenge
@@ -199,8 +201,26 @@ class DefaultRupiRemoteDataSource(
    history.forEach { (role, content) -> turns.put(JSONObject().put("role", role).put("content", content)) }
    val body = JSONObject().put("message", message).put("history", turns)
    if (routeId != null) body.put("routeId", routeId)
-   val json = JSONObject(sessionHolder.require().request("/api/v1/student/tutor/chat", "POST", body))
+   val json = try {
+    JSONObject(sessionHolder.require().request("/api/v1/student/tutor/chat", "POST", body))
+   } catch (e: RupiHttpException) {
+    // 403 = falta el permiso del apoderado (el servidor no envía el texto: include-message: never).
+    if (e.status == 403) throw IllegalStateException(TutorConsent.BLOCKED_MESSAGE)
+    throw e
+   }
    json.optString("reply").ifBlank { throw IllegalStateException("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
+  }
+
+ override suspend fun getTutorConsent(): TutorConsent = withContext(ioDispatcher) {
+  RupiJsonMapper.parseTutorConsent(JSONObject(sessionHolder.require().request("/api/v1/student/tutor/consent")))
+ }
+
+ override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent =
+  withContext(ioDispatcher) {
+   val body = JSONObject().put("granted", granted).put("tutorName", tutorName).put("relation", relation)
+   RupiJsonMapper.parseTutorConsent(
+    JSONObject(sessionHolder.require().request("/api/v1/student/tutor/consent", "PUT", body))
+   )
   }
 
  override suspend fun getProfileSummary(): ProfileSummary = withContext(ioDispatcher) {

@@ -124,6 +124,14 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  override suspend fun getBadges(): List<StudentBadge> = emptyList()
  override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
   "¡Claro! Vamos paso a paso."
+ var tutorConsent = TutorConsent(granted = false, state = "PENDIENTE")
+ var consentUpdates = mutableListOf<Triple<Boolean, String, String>>()
+ override suspend fun getTutorConsent(): TutorConsent = tutorConsent
+ override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent {
+  consentUpdates.add(Triple(granted, tutorName, relation))
+  tutorConsent = TutorConsent(granted, if (granted) "OTORGADO" else "REVOCADO", tutorName, relation)
+  return tutorConsent
+ }
  override suspend fun getProfileSummary(): ProfileSummary =
   ProfileSummary("Mateo Quispe", "I.E. 38001", "3.° de primaria", 10, 125, 135, 7, 0, 0, 530)
  override suspend fun getDailyGoalDashboard(): DailyGoalDashboard = DailyGoalDashboard(

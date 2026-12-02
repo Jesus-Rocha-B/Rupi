@@ -23,6 +23,7 @@ import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.RouteNode
+import pe.rupi.mobile.data.remote.RupiServerConfig
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.RouteDetailUiState
 import pe.rupi.mobile.ui.state.TopicsUiState
@@ -57,11 +58,8 @@ fun mountLoginScreen(
 ) {
 	scaffold.mountLoginPage()
 
-	val defaultServer = if (BuildConfig.DEBUG) {
-		if (isEmulator()) "http://10.0.2.2:8081" else "http://127.0.0.1:8081"
-	} else {
-		"https://api.rupi.pe"
-	}
+	// Servidor configurado al compilar (rupiServerUrl); vacío si falta y la app lo avisa al ingresar.
+	val defaultServer = RupiServerConfig.resolve(BuildConfig.RUPI_SERVER_URL, BuildConfig.DEBUG, isEmulator()).orEmpty()
 
 	fun renderAuthForm(isRegister: Boolean) {
 		scaffold.rebuildBody(preserveScroll = false) {
@@ -283,7 +281,8 @@ fun mountTopicsScreen(
 	onQuestsSelected: () -> Unit = {},
 	routesProvider: () -> List<LearningRouteSummary> = { emptyList() },
 	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
-		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") }
+		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") },
+	tutorConsentActions: TutorConsentActions? = null
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -356,7 +355,9 @@ fun mountTopicsScreen(
 		// TAB 1: TUTOR IA (CHAT AUTÉNTICO CON RUPI - ESTILO SLATE / DUOLINGO)
 		// -----------------------------------------------------------------
 		scaffold.into(tutorSection) {
-			buildTutorTab(scaffold, routesProvider, onAskTutor)
+			buildTutorTab(scaffold, routesProvider, onAskTutor) { onResult ->
+				tutorConsentActions?.load?.invoke(onResult) { /* el chat sigue disponible si la lectura falla, como en la web */ }
+			}
 		}
 		addView(tutorSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -468,6 +469,12 @@ fun mountTopicsScreen(
 			val noticesHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(noticesHost, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 			onNoticesReady(noticesHost)
+			// Permiso del apoderado para la Tutoría IA, igual que la tarjeta de Mi Perfil en la web.
+			if (tutorConsentActions != null) {
+				val consentHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+				addView(consentHost, LinearLayout.LayoutParams(-1, -2))
+				renderTutorConsentCard(scaffold, consentHost, tutorConsentActions)
+			}
 
 			renderProfileActions(scaffold, onOpenNotifications, onOpenSavedSummaries, onOpenCompleted, onLogout)
 		}

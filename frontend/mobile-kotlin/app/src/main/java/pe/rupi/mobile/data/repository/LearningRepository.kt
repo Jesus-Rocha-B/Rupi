@@ -6,6 +6,7 @@ import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.NodeCompletionResult
 import pe.rupi.mobile.data.model.QuestionFeedback
 import pe.rupi.mobile.data.model.RouteDetail
+import pe.rupi.mobile.data.model.TutorConsent
 import pe.rupi.mobile.data.remote.RupiRemoteDataSource
 
 /**
@@ -19,6 +20,8 @@ interface LearningRepository {
  suspend fun answerLessonQuestion(activityId: String, questionId: String, selectedOptionId: String): QuestionFeedback
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
  suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String
+ suspend fun getTutorConsent(): TutorConsent
+ suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent
 }
 
 class DefaultLearningRepository(
@@ -51,4 +54,16 @@ class DefaultLearningRepository(
 
  override suspend fun askTutor(routeId: String?, message: String, history: List<Pair<String, String>>): String =
   remote.askTutor(routeId, message.trim(), history)
+
+ override suspend fun getTutorConsent(): TutorConsent = remote.getTutorConsent()
+
+ /** Mismas reglas que la web y el servidor: para otorgar hace falta el nombre completo del apoderado. */
+ override suspend fun updateTutorConsent(granted: Boolean, tutorName: String, relation: String): TutorConsent {
+  val name = tutorName.trim()
+  require(!granted || name.length >= TutorConsent.MIN_TUTOR_NAME) {
+   "Ingresa el nombre completo del apoderado para registrar el consentimiento."
+  }
+  val safeRelation = relation.trim().ifEmpty { TutorConsent.RELATIONS.first() }
+  return remote.updateTutorConsent(granted, name, safeRelation)
+ }
 }
