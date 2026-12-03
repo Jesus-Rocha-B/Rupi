@@ -877,7 +877,10 @@ class MainActivity : ComponentActivity() {
          scaffold = scaffold,
          state = state,
          onBack = { navigationVm.navigateUp() },
-         onOpenSaved = { saved -> navigationVm.navigateTo(NavDestination.SavedSummaryDetail(saved)) }
+         onOpenSaved = { saved -> navigationVm.navigateTo(NavDestination.SavedSummaryDetail(saved)) },
+         guides = offlineGuides(),
+         onOpenGuide = { guide -> pe.rupi.mobile.ui.screens.OfflineGuideActivity.open(this@MainActivity, guide.id) },
+         onDeleteGuide = ::confirmDeleteGuide
         )
        }
       }
@@ -1243,7 +1246,7 @@ class MainActivity : ComponentActivity() {
    }
 
    NavDestination.SavedSummaries -> {
-    scaffold.mountPage("Resúmenes descargados")
+    scaffold.mountPage("Mis descargas")
     studyResourcesVm.loadSavedSummaries()
     val state = studyResourcesVm.savedSummariesState.value
     lastRenderedSavedSummaries = state.result
@@ -1251,7 +1254,10 @@ class MainActivity : ComponentActivity() {
      scaffold = scaffold,
      state = state,
      onBack = { navigationVm.navigateUp() },
-     onOpenSaved = { saved -> navigationVm.navigateTo(NavDestination.SavedSummaryDetail(saved)) }
+     onOpenSaved = { saved -> navigationVm.navigateTo(NavDestination.SavedSummaryDetail(saved)) },
+     guides = offlineGuides(),
+     onOpenGuide = { guide -> pe.rupi.mobile.ui.screens.OfflineGuideActivity.open(this, guide.id) },
+     onDeleteGuide = ::confirmDeleteGuide
     )
    }
 
@@ -1368,11 +1374,74 @@ class MainActivity : ComponentActivity() {
    resources = routeToolsVm.studyResources.value.takeIf { it.key == id } ?: pe.rupi.mobile.ui.viewmodel.LoadState(),
    onScope = { byNode -> downloadsByNode = byNode; showDownloads(route) },
    onDownload = { item ->
-    routeToolsVm.download(id, route.title, item) { name, bytes -> PackageSaver.save(applicationContext, name, bytes) }
+    routeToolsVm.download(id, route.title, item) { name, bytes -> saveDownloadedPackage(id, route.title, item, name, bytes) }
    },
    onOpenLink = { url -> openExternalLink(url) },
-   onRetryResources = { routeToolsVm.loadStudyResources(id, force = true) }
+   onRetryResources = { routeToolsVm.loadStudyResources(id, force = true) },
+   onOpenGuide = { item ->
+    val guideId = pe.rupi.mobile.data.local.OfflinePackages.idFor(id, item.key, item.isNode)
+    pe.rupi.mobile.ui.screens.OfflineGuideActivity.open(this, guideId)
+   },
+   hasGuide = { item -> offlineGuideIds().contains(pe.rupi.mobile.data.local.OfflinePackages.idFor(id, item.key, item.isNode)) }
   )
+ }
+
+ /**
+  * Guarda el paquete de la Mochila dentro de Rupi (para leerlo en «Mis descargas» sin internet) y también el
+  * ZIP en Descargas, para pasarlo a una computadora o imprimirlo. Basta con que una de las dos copias quede.
+  */
+ private suspend fun saveDownloadedPackage(
+  routeId: String,
+  routeTitle: String,
+  item: pe.rupi.mobile.data.model.DownloadItem,
+  fileName: String,
+  bytes: ByteArray
+ ): String {
+  val packages = (application as RupiApplication).container.offlinePackages
+  val inApp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+   runCatching { packages.save(routeId, item.key, item.isNode, item.title, routeTitle, bytes) }.isSuccess
+  }
+  val publicCopy = try {
+   PackageSaver.save(applicationContext, fileName, bytes)
+  } catch (e: java.io.IOException) {
+   if (!inApp) throw e
+   null
+  } catch (e: IllegalStateException) {
+   if (!inApp) throw java.io.IOException(e.message, e)
+   null
+  }
+  return when {
+   inApp && publicCopy != null -> "Mis descargas y en $publicCopy"
+   inApp -> "Mis descargas"
+   else -> publicCopy ?: "Descargas"
+  }
+ }
+
+ private fun offlineGuides(): List<pe.rupi.mobile.data.local.OfflinePackage> =
+  (application as RupiApplication).container.offlinePackages.list()
+
+ private fun offlineGuideIds(): Set<String> = offlineGuides().map { it.id }.toSet()
+
+ private fun confirmDeleteGuide(guide: pe.rupi.mobile.data.local.OfflinePackage) {
+  android.app.AlertDialog.Builder(this)
+   .setTitle("¿Borrar esta guía?")
+   .setMessage("«${guide.title}» se quitará de este dispositivo. Puedes volver a descargarla desde la Mochila cuando tengas internet.")
+   .setNegativeButton("Cancelar", null)
+   .setPositiveButton("Borrar") { _, _ ->
+    (application as RupiApplication).container.offlinePackages.delete(guide.id)
+    if (navigationVm.current is NavDestination.SavedSummaries) {
+     renderSavedSummariesBody(
+      scaffold = scaffold,
+      state = studyResourcesVm.savedSummariesState.value,
+      onBack = { navigationVm.navigateUp() },
+      onOpenSaved = { saved -> navigationVm.navigateTo(NavDestination.SavedSummaryDetail(saved)) },
+      guides = offlineGuides(),
+      onOpenGuide = { item -> pe.rupi.mobile.ui.screens.OfflineGuideActivity.open(this, item.id) },
+      onDeleteGuide = ::confirmDeleteGuide
+     )
+    }
+   }
+   .show()
  }
 
  private fun openCalendar(route: pe.rupi.mobile.data.model.LearningRouteSummary) {

@@ -25,7 +25,10 @@ fun renderDownloadsBody(
  onScope: (byNode: Boolean) -> Unit,
  onDownload: (DownloadItem) -> Unit,
  onOpenLink: (String) -> Unit,
- onRetryResources: () -> Unit
+ onRetryResources: () -> Unit,
+ /** Abre en Rupi la guía ya descargada; null si este paquete no quedó guardado en la app. */
+ onOpenGuide: (DownloadItem) -> Unit = {},
+ hasGuide: (DownloadItem) -> Boolean = { false }
 ) {
  scaffold.rebuildBody(preserveScroll = true) {
   offlinePanel {
@@ -42,7 +45,7 @@ fun renderDownloadsBody(
    scopeSwitcher(byNode, onScope)
    val items = if (byNode) UnitDownloads.nodes(detail) else UnitDownloads.units(detail)
    items.forEach { item ->
-    downloadCard(item, statuses[(if (item.isNode) "node:" else "unit:") + item.key], onDownload)
+    downloadCard(item, statuses[(if (item.isNode) "node:" else "unit:") + item.key], onDownload, hasGuide(item), onOpenGuide)
    }
    officialResources(resources, onOpenLink, onRetryResources)
    rupiTip(
@@ -88,7 +91,13 @@ private fun ScreenScaffold.scopeSwitcher(byNode: Boolean, onScope: (byNode: Bool
 }
 
 /** Tarjeta blanca de paquete (.unit-download-card) con su botón amarillo de descarga. */
-private fun ScreenScaffold.downloadCard(item: DownloadItem, status: DownloadStatus?, onDownload: (DownloadItem) -> Unit) {
+private fun ScreenScaffold.downloadCard(
+ item: DownloadItem,
+ status: DownloadStatus?,
+ onDownload: (DownloadItem) -> Unit,
+ saved: Boolean,
+ onOpenGuide: (DownloadItem) -> Unit
+) {
  val context = currentContainer().context
  val card = LinearLayout(context).apply {
   orientation = LinearLayout.VERTICAL
@@ -126,7 +135,7 @@ private fun ScreenScaffold.downloadCard(item: DownloadItem, status: DownloadStat
  val done = status is DownloadStatus.Done
  val label = when {
   busy -> "Preparando..."
-  done -> "Descargar otra vez"
+  done || saved -> "Descargar otra vez"
   !item.isNode -> "Descargar cuaderno (ZIP)"
   else -> "Descargar"
  }
@@ -144,6 +153,22 @@ private fun ScreenScaffold.downloadCard(item: DownloadItem, status: DownloadStat
   contentDescription = "Descargar ${item.title}"
   setOnClickListener { if (!isBusy) onDownload(item) }
  }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+ // Lo descargado se lee aquí mismo, sin buscar el ZIP ni salir de Rupi.
+ if (saved && !busy) {
+  card.addView(Button(context).apply {
+   text = iconLabel(R.drawable.ic_book, Color.WHITE, "Ver ahora", 18)
+   isAllCaps = false
+   minHeight = dp(52)
+   stateListAnimator = null
+   typeface = RupiUi.fontExtraBold(context)
+   textSize = 15.5f
+   setTextColor(RupiUi.tactileText(RupiUi.Kind.LEAF))
+   background = RupiUi.tactile(context, RupiUi.Kind.LEAF)
+   setPadding(dp(16), dp(10), dp(16), dp(14))
+   contentDescription = "Ver ahora ${item.title}"
+   setOnClickListener { if (!isBusy) onOpenGuide(item) }
+  }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+ }
  addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 }
 

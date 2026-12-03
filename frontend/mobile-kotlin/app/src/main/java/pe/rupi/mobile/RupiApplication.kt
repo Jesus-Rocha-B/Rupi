@@ -28,6 +28,8 @@ class AppContainer(application: Application) {
  private val remoteDataSource = DefaultRupiRemoteDataSource(sessionHolder, Dispatchers.IO)
  /** Eventos de Rupi: el avance vive en el servidor y se ve igual en la web. */
  val eventsRemote = pe.rupi.mobile.data.remote.RupiEventsRemote(sessionHolder)
+ /** Guías de la Mochila guardadas dentro de la app para leerlas sin internet. */
+ val offlinePackages = pe.rupi.mobile.data.local.OfflinePackages(application.filesDir)
 
  val authRepository: AuthRepository = DefaultAuthRepository(
   remote = remoteDataSource,

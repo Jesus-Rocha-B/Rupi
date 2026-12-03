@@ -214,17 +214,25 @@ fun renderSavedSummariesBody(
  scaffold: ScreenScaffold,
  state: SavedSummariesUiState,
  onBack: () -> Unit,
- onOpenSaved: (SavedVisualSummary) -> Unit
+ onOpenSaved: (SavedVisualSummary) -> Unit,
+ guides: List<pe.rupi.mobile.data.local.OfflinePackage> = emptyList(),
+ onOpenGuide: (pe.rupi.mobile.data.local.OfflinePackage) -> Unit = {},
+ onDeleteGuide: (pe.rupi.mobile.data.local.OfflinePackage) -> Unit = {}
 ) {
  scaffold.rebuildBody(preserveScroll = false) {
   offlinePanel {
    offlinePanelHeader(
     R.drawable.ic_download,
     "ESTUDIA SIN INTERNET",
-    "Resúmenes guardados",
-    "Copias guardadas en este dispositivo. Pueden estar desactualizadas; vuelve al tema con conexión para comprobar su vigencia."
+    "Mis descargas",
+    "Guías de la Mochila y resúmenes guardados en este dispositivo. Pueden estar desactualizados; con conexión, vuelve a descargarlos para tener lo último."
    )
    val items = state.result.items
+   if (guides.isNotEmpty()) {
+    downloadsGroupTitle("Guías de la Mochila")
+    guides.forEach { guide -> offlineGuideCard(guide, onOpenGuide, onDeleteGuide) }
+   }
+   if (items.isNotEmpty() && guides.isNotEmpty()) downloadsGroupTitle("Resúmenes visuales")
    items.forEach { saved -> savedSummaryCard(saved, onOpenSaved) }
    if (state.result.unreadableCount > 0) {
     val count = state.result.unreadableCount
@@ -234,14 +242,67 @@ fun renderSavedSummariesBody(
      14f, OfflineLook.ERROR, RupiUi.fontExtraBold(currentContainer().context)
     ).apply { setPadding(dp(4), dp(14), 0, 0) })
    }
-   if (items.isEmpty() && state.result.unreadableCount == 0) {
+   if (items.isEmpty() && guides.isEmpty() && state.result.unreadableCount == 0) {
     rupiTip(
-     "Todavía no guardaste resúmenes",
-     "Cuando abras el resumen visual de una lección, toca «Guardar para consultar sin conexión» y aparecerá aquí para estudiarlo sin internet."
+     "Todavía no tienes descargas",
+     "En tu ruta, toca «Descargar para estudiar sin internet» y descarga una unidad, o guarda el resumen visual de una lección. Todo aparecerá aquí para estudiarlo sin internet."
     )
    }
   }
  }
+}
+
+private fun ScreenScaffold.downloadsGroupTitle(title: String) {
+ val context = currentContainer().context
+ addView(OfflineLook.label(context, title.uppercase(java.util.Locale.forLanguageTag("es-PE")), 13f, RupiUi.LEAF, RupiUi.fontExtraBold(context)).apply {
+  letterSpacing = .06f
+  setPadding(dp(4), dp(18), 0, 0)
+  if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+ })
+}
+
+/** Guía de la Mochila guardada: se abre en el visor de Rupi y se puede borrar para liberar espacio. */
+private fun ScreenScaffold.offlineGuideCard(
+ guide: pe.rupi.mobile.data.local.OfflinePackage,
+ onOpenGuide: (pe.rupi.mobile.data.local.OfflinePackage) -> Unit,
+ onDeleteGuide: (pe.rupi.mobile.data.local.OfflinePackage) -> Unit
+) {
+ val context = currentContainer().context
+ val row = LinearLayout(context).apply {
+  orientation = LinearLayout.HORIZONTAL
+  gravity = Gravity.CENTER_VERTICAL
+  background = OfflineLook.pressable(context, Color.WHITE, RupiUi.FOREST, RupiUi.FOREST, 18, 4)
+  setPadding(dp(14), dp(14), dp(8), dp(18))
+  minimumHeight = dp(72)
+  isClickable = true
+  isFocusable = true
+  contentDescription = "Abrir guía: ${guide.title}"
+  setOnClickListener { if (!isBusy) onOpenGuide(guide) }
+ }
+ row.addView(OfflineLook.iconBox(context, R.drawable.ic_folder_down, RupiUi.LEAF, OfflineLook.ICON_BG, RupiUi.LEAF), LinearLayout.LayoutParams(dp(46), dp(46)))
+ val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+ copy.addView(OfflineLook.label(context, guide.title, 16f, RupiUi.FOREST, RupiUi.fontExtraBold(context)))
+ if (guide.routeTitle.isNotBlank()) {
+  copy.addView(OfflineLook.label(context, guide.routeTitle, 13f, RupiUi.LEAF, RupiUi.fontBold(context)))
+ }
+ val day = java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale.forLanguageTag("es-PE")).format(java.util.Date(guide.savedAtMillis))
+ copy.addView(OfflineLook.label(
+  context,
+  "${guide.documents.joinToString(" · ") { it.label }}\nDescargada el $day · ${pe.rupi.mobile.data.local.OfflinePackages.sizeText(guide.sizeBytes)}",
+  13f, RupiUi.MUTED, RupiUi.fontBody(context)
+ ).apply { setPadding(0, dp(2), 0, 0) })
+ row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12); marginEnd = dp(6) })
+ row.addView(android.widget.Button(context).apply {
+  text = iconText(context, R.drawable.ic_trash, OfflineLook.ERROR, "", 20)
+  contentDescription = "Borrar guía: ${guide.title}"
+  stateListAnimator = null
+  background = OfflineLook.pressable(context, Color.WHITE, OfflineLook.ERROR, OfflineLook.ERROR, 12, 3)
+  setPadding(0, 0, 0, dp(3))
+  minWidth = 0
+  minimumWidth = 0
+  setOnClickListener { if (!isBusy) onDeleteGuide(guide) }
+ }, LinearLayout.LayoutParams(dp(48), dp(48)))
+ addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 }
 
 /** Resumen guardado como tarjeta táctil blanca (.unit-download-card): ícono, tema, ruta y grado. */

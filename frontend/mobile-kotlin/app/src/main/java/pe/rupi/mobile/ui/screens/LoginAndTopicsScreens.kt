@@ -221,7 +221,7 @@ fun mountLoginScreen(
 			}
 
 			// Botón de resúmenes sin conexión
-			button("Estudiar sin conexión\nResúmenes descargados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) {
+			button("Estudiar sin conexión\nMis descargas", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) {
 				onOpenSavedSummaries()
 			}
 			// El formulario conserva sus márgenes de lectura junto a la ilustración panorámica.
