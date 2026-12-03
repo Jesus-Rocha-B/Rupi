@@ -41,6 +41,26 @@ class AuthViewModel(
   * Inicia sesión solo en el servidor configurado. Antes, si fallaba, la app reenviaba usuario y clave
   * por HTTP a varias IPs fijas de la red; ahora nunca sale de la dirección elegida y muestra el error real.
   */
+ fun register(server: String, name: String, email: String, alias: String, pass: String, confirmation: String, onCreated: (String) -> Unit) {
+  if (_uiState.value.isLoading) return
+  if (server.isBlank()) {
+   _uiState.value = LoginUiState(notice = errorNotice(LoginErrors.NO_SERVER))
+   return
+  }
+  _uiState.value = _uiState.value.copy(isLoading = true, notice = loadingNotice())
+  viewModelScope.launch {
+   try {
+    val username = authRepository.register(server, name, email, alias, pass, confirmation)
+    _uiState.value = _uiState.value.copy(isLoading = false, notice = NoticeMessage("¡Cuenta creada! Escribe tu contraseña para ingresar.", NoticeTone.OK))
+    onCreated(username)
+   } catch (e: CancellationException) {
+    throw e
+   } catch (e: Exception) {
+    _uiState.value = _uiState.value.copy(isLoading = false, notice = errorNotice(pe.rupi.mobile.data.remote.NetworkErrors.friendlyMessage(e)))
+   }
+  }
+ }
+
  fun login(serverUrl: String, username: String, password: String, onSuccess: () -> Unit) {
   if (_uiState.value.isLoading) return
   val target = serverUrl.trim().trimEnd('/')

@@ -855,6 +855,7 @@ class MainActivity : ComponentActivity() {
   when (destination) {
    NavDestination.Login -> {
     mountLoginScreen(
+     onRegister = authVm::register,
      scaffold = scaffold,
      onLogin = { serverText, username, secret ->
       authVm.login(serverText, username, secret) { afterLogin(serverText, username) }

@@ -249,6 +249,13 @@ class RupiApi(
   }
  }
 
+ fun register(name: String, email: String, alias: String, password: String, confirmation: String): String {
+  val body = JSONObject().put("nombres", name).put("correo", email).put("alias", alias)
+   .put("clave", password).put("confirmacion", confirmation)
+  val bytes = requestBytes("/api/v1/auth/register", "POST", body, MAX_JSON_RESPONSE_BYTES, sessionRequest = false)
+  return JSONObject(bytes.toString(Charsets.UTF_8)).getString("usuario")
+ }
+
  fun login(username: String, password: String) {
   val user = JSONObject(
    requestBytes(

@@ -54,6 +54,7 @@ internal fun refreshStudentGreetings() {
 fun mountLoginScreen(
 	scaffold: ScreenScaffold,
 	onLogin: (serverUrl: String, username: String, password: String) -> Unit,
+	onRegister: (String, String, String, String, String, String, (String) -> Unit) -> Unit,
 	onOpenSavedSummaries: () -> Unit,
 	onDemoSlotReady: (slot: LinearLayout, serverUrl: String) -> Unit = { _, _ -> }
 ) {
@@ -62,7 +63,7 @@ fun mountLoginScreen(
 	// Servidor configurado al compilar (rupiServerUrl); vacío si falta y la app lo avisa al ingresar.
 	val defaultServer = RupiServerConfig.resolve(BuildConfig.RUPI_SERVER_URL, BuildConfig.DEBUG, isEmulator()).orEmpty()
 
-	fun renderAuthForm(isRegister: Boolean) {
+	fun renderAuthForm(isRegister: Boolean, loginAlias: String = "") {
 		scaffold.rebuildBody(preserveScroll = false) {
 			val context = scaffold.currentContainer().context
 			val dp = { n: Int -> scaffold.dp(n) }
@@ -89,51 +90,35 @@ fun mountLoginScreen(
 			welcome.cancelOnDetach(entrance)
 			entrance.start()
 			card {
-				addView(label(context, if (isRegister) "Crea tu cuenta escolar" else "Inicia sesión", 25f, RupiUi.FOREST, title = true).apply {
+				addView(label(context, if (isRegister) "Crea tu cuenta" else "Inicia sesión", 25f, RupiUi.FOREST, title = true).apply {
 					gravity = Gravity.CENTER
 					setPadding(0, 0, 0, dp(6))
 				})
 				if (isRegister) {
-					// REGISTRO ESCOLAR (Fiel a la imagen 3 de Duolingo)
-					val nameInput = input(label = "", hintText = "Nombre completo", iconRes = R.drawable.ic_user)
-					val emailInput = input(label = "", hintText = "Correo electrónico escolar", iconRes = R.drawable.ic_mail)
-					val regPasswordInput = input(label = "", password = true, hintText = "Contraseña", iconRes = R.drawable.ic_lock)
-
-					val termsBox = LinearLayout(context).apply {
-						orientation = LinearLayout.HORIZONTAL
-						gravity = Gravity.CENTER_VERTICAL
-						setPadding(0, dp(6), 0, dp(10))
-					}
-					termsBox.addView(ImageView(context).apply {
-						setImageResource(R.drawable.ic_check)
-						val d = drawable.mutate()
-						d.setTint(RupiUi.LEAF)
-						setImageDrawable(d)
-					}, LinearLayout.LayoutParams(dp(18), dp(18)))
-					termsBox.addView(TextView(context).apply {
-						text = " Acepto las normas de convivencia y estudio escolar"
-						typeface = RupiUi.fontBody(context)
-						textSize = 12.5f
-						setTextColor(RupiUi.FOREST)
-						setSingleLine(true)
-						setPadding(dp(4), 0, 0, 0)
-					})
-					addView(termsBox)
-
-					// Botón limpio sin iconos en el texto
-					button("CREAR CUENTA", kind = RupiUi.Kind.LOGIN_ORANGE) {
-						val email = emailInput.text.toString().trim()
-						val pass = regPasswordInput.text.toString()
-						if (email.isBlank() || pass.isBlank()) {
-							scaffold.showLocalNotice("Escribe tu correo y contraseña escolar para registrarte.")
-						} else {
-							onLogin(defaultServer, email, pass)
-						}
-					}
+                    val nameInput = input(label = "", hintText = "Nombres", iconRes = R.drawable.ic_user)
+                    val emailInput = input(label = "", hintText = "Correo electrónico", iconRes = R.drawable.ic_mail)
+                    val aliasInput = input(label = "", hintText = "Alias", iconRes = R.drawable.ic_user)
+                    val passwordInput = input(label = "", password = true, hintText = "Contraseña", iconRes = R.drawable.ic_lock)
+                    val repeatInput = input(label = "", password = true, hintText = "Repite tu contraseña", iconRes = R.drawable.ic_lock)
+                    button("Crear cuenta", kind = RupiUi.Kind.LOGIN_ORANGE) {
+                        val name = nameInput.text.toString().trim()
+                        val email = emailInput.text.toString().trim()
+                        val alias = aliasInput.text.toString().trim()
+                        val password = passwordInput.text.toString()
+                        val confirmation = repeatInput.text.toString()
+                        when {
+                            name.isEmpty() || email.isEmpty() || alias.isEmpty() || password.isEmpty() ->
+                                scaffold.showLocalNotice("Completa los cinco campos para crear tu cuenta.")
+                            password != confirmation -> scaffold.showLocalNotice("Las contraseñas deben coincidir.")
+                            else -> onRegister(defaultServer, name, email, alias, password, confirmation) { username ->
+                                renderAuthForm(false, username)
+                            }
+                        }
+                    }
 				} else {
 					// LOGIN / INICIO DE SESIÓN (Fiel a la imagen 2 de Duolingo)
 					// Los campos llevan icono a la izquierda; el botón no lleva icono.
-					val userInput = input(label = "", hintText = "Correo o usuario", iconRes = R.drawable.ic_user)
+					val userInput = input(label = "", hintText = "Correo o usuario", iconRes = R.drawable.ic_user).apply { setText(loginAlias) }
 					val passwordInput = input(label = "", password = true, hintText = "Contraseña", iconRes = R.drawable.ic_lock)
 					listOf(userInput, passwordInput).forEach { field ->
 						field.background = android.graphics.drawable.StateListDrawable().apply {
@@ -185,12 +170,8 @@ fun mountLoginScreen(
 
 					// Botón de Ingreso limpio (sin iconos en el botón)
 					button("Ingresar", kind = RupiUi.Kind.TANGERINE) {
-						val username = userInput.text.toString().trim().ifBlank {
-							if (BuildConfig.DEBUG) "estudiante.demo" else ""
-						}
-						val secret = passwordInput.text.toString().ifBlank {
-							if (BuildConfig.DEBUG) "123456" else ""
-						}
+						val username = userInput.text.toString().trim()
+						val secret = passwordInput.text.toString()
 						if (username.isBlank() || secret.isBlank()) {
 							scaffold.showLocalNotice("Escribe tu correo o usuario y tu contraseña para ingresar.")
 						} else {
@@ -226,7 +207,7 @@ fun mountLoginScreen(
 					setTextColor(RupiUi.tactileText(RupiUi.Kind.STICKER))
 					setPadding(dp(10), dp(6), dp(10), dp(10))
 					contentDescription = if (isRegister) "Volver al inicio de sesión" else "Abrir registro escolar"
-					setOnClickListener { renderAuthForm(isRegister = !isRegister) }
+					setOnClickListener { if (!scaffold.isBusy) renderAuthForm(isRegister = !isRegister) }
 				}
 				toggleRow.addView(toggleButton, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
 				addView(toggleRow, LinearLayout.LayoutParams(-1, -2))

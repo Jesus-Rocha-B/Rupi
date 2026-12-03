@@ -22,6 +22,7 @@ sealed interface SessionState {
 interface AuthRepository {
  val sessionState: StateFlow<SessionState>
  fun restoreInitialSession(): Boolean
+ suspend fun register(serverUrl: String, name: String, email: String, alias: String, password: String, confirmation: String): String
  suspend fun login(serverUrl: String, username: String, password: String)
  suspend fun isDemoAvailable(serverUrl: String): Boolean
  suspend fun loginDemo(serverUrl: String)
@@ -60,6 +61,9 @@ class DefaultAuthRepository(
   }
   return authenticated
  }
+
+ override suspend fun register(serverUrl: String, name: String, email: String, alias: String, password: String, confirmation: String): String =
+  withContext(Dispatchers.IO) { RupiApi(serverUrl).register(name, email, alias, password, confirmation) }
 
  override suspend fun login(serverUrl: String, username: String, password: String) {
   val client = remote.login(serverUrl, username, password)
