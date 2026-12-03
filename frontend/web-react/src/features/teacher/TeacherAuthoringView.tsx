@@ -254,6 +254,12 @@ function toDatetimeLocal(iso: string | null | undefined): string {
 
 
 
+/** «Jueves 3 de diciembre», en hora de Perú. */
+function todayLabel(): string {
+  const text = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Lima' }).format(new Date())
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentView, onOpenReports, editRef = '', onEditRefChange }: Props) {
 
   const [routes, setRoutes] = useState<TeacherRouteSummary[]>([])
@@ -1631,68 +1637,35 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
     <div className="teacher-authoring-view">
 
-      {/* 1. Barra de cabecera del docente con perfil e institución */}
-
+      {/* 1. Cabecera del docente: saludo y fecha a la izquierda; su perfil y la salida a la derecha */}
       <header className="teacher-header">
-
         <div className="teacher-header-left">
-
-          <div className="teacher-brand-badge">
-
-            <GraduationCap size={24} className="teacher-icon" aria-hidden="true" />
-
-            <h1 className="teacher-brand-title">Panel de Docente</h1>
-
+          <img className="teacher-header-logo" src="/rupi-logo.jpg" alt="" />
+          <div className="teacher-brand-copy">
+            <p className="teacher-brand-kicker">
+              <GraduationCap size={15} aria-hidden="true" />
+              <span>Panel docente</span>
+            </p>
+            <h1 className="teacher-brand-title">¡Hola, Docente Rupi!</h1>
+            <p className="teacher-brand-meta">
+              <Calendar size={14} aria-hidden="true" />
+              <span>{todayLabel()}</span>
+            </p>
           </div>
-
         </div>
-
-
-
         <div className="teacher-header-right">
-
-          <div className="profile-student-card teacher-profile-card">
-
-            <StudentAvatar
-
-              name={teacherName}
-
-              role="DOCENTE"
-
-              size="sm"
-
-              showBadge
-
-            />
-
-            <span className="profile-text-col">
-
-              <b className="profile-student-name">{teacherName}</b>
-
+          <div className="teacher-profile-chip">
+            <StudentAvatar name={teacherName} role="DOCENTE" size="sm" showBadge />
+            <span className="teacher-profile-copy">
+              <b className="teacher-profile-name">{teacherName}</b>
+              <span className="teacher-profile-role">Docente</span>
             </span>
-
           </div>
-
-          <button
-
-            type="button"
-
-            className="profile-logout-btn teacher-logout-btn"
-
-            onClick={onLogout}
-
-            title="Cerrar sesión"
-
-          >
-
-            <LogOut size={16} aria-hidden="true" />
-
-            <span>Salir</span>
-
+          <button type="button" className="teacher-logout-btn" onClick={onLogout}>
+            <LogOut size={17} aria-hidden="true" />
+            <span>Cerrar sesión</span>
           </button>
-
         </div>
-
       </header>
 
 

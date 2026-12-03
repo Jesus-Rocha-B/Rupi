@@ -12,70 +12,6 @@
   flex-direction: column;
 }
 
-.teacher-header {
-  flex-wrap: wrap;
-  gap: 16px;
-  background: #173e30;
-  color: #ffffff;
-  padding: 16px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 4px solid #31724b;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
-}
-
-.teacher-header-lead {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.teacher-brand-badge {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.teacher-icon {
-  color: #ffd26a;
-  background: rgba(255, 255, 255, 0.1);
-  padding: 8px;
-  border-radius: 12px;
-  box-sizing: content-box;
-}
-
-.teacher-info-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.teacher-role-tag {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #ffd26a;
-}
-
-.teacher-title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  margin: 0;
-  color: #ffffff;
-}
-
-.teacher-school {
-  font-size: 0.82rem;
-  color: #cbd5e1;
-}
-
-.teacher-header-actions {
-  flex-wrap: wrap;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .teacher-action-btn {
   display: flex;
   align-items: center;
@@ -2263,95 +2199,6 @@
    Estilos agregados: Header docente con perfil, codigos, borrado y calendario
    ============================================================================= */
 
-.teacher-header-left {
-  display: flex;
-  align-items: center;
-}
-
-.teacher-role-emblem {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 8px 16px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 210, 106, 0.3);
-}
-
-.teacher-role-emblem .teacher-icon {
-  color: #ffd26a;
-  background: transparent;
-  padding: 0;
-  border-radius: 0;
-}
-
-.teacher-role-emblem .teacher-role-tag {
-  font-size: 0.85rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: #ffd26a;
-  text-transform: uppercase;
-}
-
-.teacher-header-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.teacher-profile-widget {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  padding: 6px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.teacher-profile-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.teacher-profile-info .teacher-name {
-  font-size: 0.95rem;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.teacher-profile-info .teacher-school {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #cbd5e1;
-}
-
-.teacher-logout-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 8px 16px;
-  background: #dc2626;
-  color: #ffffff;
-  border: 2px solid #991b1b;
-  border-radius: 10px;
-  font-size: 0.85rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #7f1d1d;
-  transition: all 0.12s ease;
-}
-
-.teacher-logout-btn:hover {
-  background: #ef4444;
-}
-
-.teacher-logout-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #7f1d1d;
-}
-
 /* Código de clase en tarjetas de roadmap */
 .card-code-strip {
   display: flex;
@@ -2895,37 +2742,6 @@
 /* =============================================================================
    Sección Principal del Roadmap: Calendario compacto a la izquierda y acciones a la derecha
    ============================================================================= */
-
-.teacher-brand-title {
-  font-size: 1.35rem;
-  font-weight: 900;
-  color: #ffffff;
-  margin: 0;
-  letter-spacing: -0.01em;
-}
-
-.teacher-profile-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 210, 106, 0.25);
-  border-radius: 12px;
-  padding: 6px 14px;
-  cursor: default;
-}
-
-.teacher-profile-card .profile-student-name {
-  color: #ffffff;
-  font-size: 0.95rem;
-  font-weight: 900;
-}
-
-.teacher-profile-card .profile-school-name {
-  color: #cbd5e1;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
 
 .roadmap-editor-layout {
   display: grid;
@@ -3828,4 +3644,189 @@
   color: #0369a1;
   border-color: #7dd3fc;
   font-weight: 800;
+}
+
+/* =============================================================================
+   Cabecera del docente: saludo y fecha; perfil y salida con volumen
+   ============================================================================= */
+
+.teacher-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 14px 28px;
+  background: #173e30;
+  color: #ffffff;
+  border-bottom: 4px solid #31724b;
+  box-shadow: 0 4px 0 rgba(23, 62, 48, 0.18);
+  /* Greca andina en el borde inferior, como en la web del estudiante */
+  background-image: linear-gradient(90deg, #ffd26a 0 12px, transparent 12px 24px);
+  background-size: 24px 4px;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+}
+
+.teacher-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.teacher-header-logo {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  border: 3px solid #ffd26a;
+  box-shadow: 0 3px 0 #0e2a20;
+  object-fit: cover;
+  background: #ffffff;
+}
+
+.teacher-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.teacher-brand-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffd26a;
+}
+
+.teacher-brand-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+
+.teacher-brand-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #d9ece0;
+}
+
+.teacher-brand-meta svg {
+  color: #9fd4b0;
+  flex: none;
+}
+
+.teacher-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.teacher-profile-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 5px 16px 5px 6px;
+  background: #fffdf9;
+  border: 2px solid #ffd26a;
+  border-radius: 999px;
+  box-shadow: 0 3px 0 #c98e2b;
+}
+
+.teacher-profile-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.teacher-profile-name {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #173e30;
+  max-width: 220px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.teacher-profile-role {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #31724b;
+}
+
+.teacher-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 18px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 900;
+  white-space: nowrap;
+  color: #ffffff;
+  background: #c53030;
+  border: 2px solid #0e2a20;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 #0e2a20;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease;
+}
+
+.teacher-logout-btn:hover {
+  background: #b02a2a;
+}
+
+.teacher-logout-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0e2a20;
+}
+
+.teacher-logout-btn:focus-visible {
+  outline: 3px solid #ffd26a;
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .teacher-header {
+    padding: 12px 16px;
+  }
+
+  .teacher-header-logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .teacher-brand-title {
+    font-size: 1.2rem;
+  }
+
+  .teacher-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .teacher-profile-name {
+    max-width: 130px;
+  }
+
+  .teacher-logout-btn {
+    padding: 8px 14px;
+  }
 }
