@@ -376,7 +376,7 @@ fun mountTopicsScreen(
 				}
 				addView(panel, LinearLayout.LayoutParams(-1, -2))
 			}
-			missionPanel(R.drawable.mission_welcome, "Misiones de hoy. Completa retos y gana puntos para tu aventura.")
+			questsHeader(onOpenReviewLibrary)
 			val liveHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(liveHost, LinearLayout.LayoutParams(-1, -2))
 			onQuestsReady(liveHost)
@@ -391,11 +391,6 @@ fun mountTopicsScreen(
             onEventCardReady(eventCard)
             addView(eventCard)
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
-			if (onOpenReviewLibrary != null) {
-				button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) {
-					onOpenReviewLibrary()
-				}
-			}
 		}
 		addView(questsSection, LinearLayout.LayoutParams(-1, -2))
 

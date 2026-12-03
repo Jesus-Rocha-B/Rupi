@@ -10,6 +10,43 @@ import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.DailyGoalUiState
 
+internal fun ScreenScaffold.questsHeader(onReview: (() -> Unit)?) {
+ val context = currentContainer().context
+ for ((title, size) in listOf("rupi." to 22f, "Misiones" to 34f)) {
+  addView(label(context, title, size, RupiUi.FOREST, title = true).apply {
+   gravity = Gravity.CENTER
+  }, LinearLayout.LayoutParams(-1, -2))
+ }
+ val row = LinearLayout(context)
+ fun tab(title: String, icon: Int, kind: RupiUi.Kind, action: (() -> Unit)?) {
+  val item = label(context, title, 16f, kind.text, title = true).apply {
+   gravity = Gravity.CENTER
+   minHeight = dp(48)
+   setPadding(dp(8), dp(4), dp(8), dp(6))
+   background = RupiUi.tactile(context, kind, radiusDp = 16)
+   val symbol = context.getDrawable(icon)?.mutate()?.apply {
+    setTint(kind.text)
+    setBounds(0, 0, dp(20), dp(20))
+   }
+   setCompoundDrawablesRelative(symbol, null, null, null)
+   compoundDrawablePadding = dp(3)
+   isSelected = action == null
+   if (action != null) {
+    isFocusable = true
+    setOnClickListener { action() }
+   }
+  }
+  row.addView(item, LinearLayout.LayoutParams(0, -2, if (action == null) 1.2f else 1f).apply {
+   if (row.childCount > 0) marginStart = dp(5)
+  })
+ }
+ tab("Misiones de hoy", R.drawable.ic_star, RupiUi.Kind.LEAF, null)
+ if (onReview != null) tab("Mi repaso", R.drawable.ic_book, RupiUi.Kind.STICKER, onReview)
+ addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+  setMargins(dp(8), dp(6), dp(8), dp(8))
+ })
+}
+
 /**
  * Progreso real del día en la pestaña Misiones: puntos ganados hoy y avance de la meta diaria,
  * con los mismos datos que la pantalla "Mi meta de hoy" (antes eran imágenes con números fijos).
@@ -54,7 +91,6 @@ fun renderQuestsLive(
    head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(12) })
    head.addView(label(context, "${score.todayExperience} XP", 28f, RupiUi.FOREST, title = true))
    addView(head)
-   if (score.message.isNotBlank()) muted(score.message)
   }
 
   // Meta diaria.
@@ -65,7 +101,7 @@ fun renderQuestsLive(
     DailyGoalRing(context, goal.completedLessons, goal.targetLessons, goal.isGoalMet).apply {
      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     },
-    LinearLayout.LayoutParams(dp(96), dp(96))
+    LinearLayout.LayoutParams(dp(76), dp(76))
    )
    val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
    copy.addView(label(context, "Mi meta de hoy", 18f, RupiUi.FOREST, title = true))
