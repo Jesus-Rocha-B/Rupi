@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { assignmentsRequest, assignmentState, type Assignment, type AssignmentBoard, type StudentAssignmentBoard } from '../../services/assignmentsApi'
+import { DEFAULT_GRADING_RULES } from '../../services/gradingRulesApi'
+import { assignmentsRequest, assignmentState, type Assignment, type AssignmentBoard, type Candidate, type StudentAssignmentBoard } from '../../services/assignmentsApi'
 import './AssignedTasks.css'
 
 function useAssignments<T>(role: 'teacher' | 'student', path: string) {
@@ -40,6 +41,7 @@ export function TeacherAssignments({ room, route, student }: { room: string; rou
   const lastPayload = useRef('')
   const inFlight = useRef(false)
   const lifetime = useRef<AbortController | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   useEffect(() => { lifetime.current = new AbortController(); return () => lifetime.current?.abort() }, [])
   if (error) return <section className="assigned-tasks" role="alert"><p>{error}</p><button onClick={reload}>Reintentar refuerzos</button></section>
   if (!data) return <p role="status">Consultando necesidades y tareas de refuerzo…</p>
@@ -65,42 +67,92 @@ export function TeacherAssignments({ room, route, student }: { room: string; rou
     } catch (e) { if (!lifetime.current?.signal.aborted) setSaveError((e as Error).message) }
     finally { inFlight.current = false; if (!lifetime.current?.signal.aborted) setSaving(false) }
   }
-  return <section className="assigned-tasks" aria-labelledby="teacher-assigned-title">
-    <h2 id="teacher-assigned-title">Refuerzos para cada estudiante</h2>
-    <p>Al menos dos respuestas y menos del 70 % de aciertos en la parada. Confirma la dificultad y elige qué ejercicios practicarán.</p>
-    {!data.available && <p role="status">Las asignaciones todavía no están habilitadas. El administrador debe revisar y aplicar la migración HU-20.</p>}
-    {message && <p role="status">{message}</p>}{saveError && <p role="alert">{saveError}</p>}
-    {!needs.length && <p>No hay dificultades detectadas con evidencia suficiente en esta selección. Las actividades sin respuestas no se califican con cero.</p>}
-    <details><summary>Evidencia disponible ({candidates.length} registros)</summary>
-      <ul>{candidates.map(c => <li key={c.studentId + c.nodeId}>{c.studentName} · {c.unitTitle} · {c.nodeTitle}: {c.answered ? c.correct + '/' + c.answered + ' aciertos' : 'Sin respuestas'} · {({
-        SIN_INSCRIPCION: 'Sin inscripción activa', SIN_RESPUESTAS: 'Sin respuestas', EVIDENCIA_INSUFICIENTE: 'Falta evidencia', REQUIERE_ATENCION: 'Requiere atención', EN_AVANCE: 'En avance',
-      } as Record<string, string>)[c.status]}</li>)}</ul>
-    </details>
-    {needs.length > 0 && <form onSubmit={event => void submit(event)}>
+  // «Preparar tarea» en una fila: deja el formulario con esa parada y ese estudiante y lleva la vista hasta él.
+  function prepare(candidate: Candidate) {
+    setNode(candidate.nodeId); setResource(''); setSelected([candidate.studentId])
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const others = candidates.filter(c => c.status !== 'REQUIERE_ATENCION')
+  const rules = data.rules ?? DEFAULT_GRADING_RULES
+  return <section className="assigned-tasks soft-section" aria-labelledby="teacher-assigned-title">
+    <header className="soft-section-head">
+      <div><h2 id="teacher-assigned-title">Refuerzos para cada estudiante</h2>
+        <p>Se sugiere refuerzo con al menos {rules.alertMinimum} {rules.alertMinimum === 1 ? 'respuesta' : 'respuestas'} y menos del {rules.alertPercent} % de aciertos en la parada. Puedes cambiarlo en «Calificaciones promedio».</p></div>
+      <button type="button" className="soft-chip" disabled={saving} onClick={reload}>Actualizar</button>
+    </header>
+    {!data.available && <p role="status" className="soft-alert">Las asignaciones todavía no están habilitadas. El administrador debe revisar y aplicar la migración HU-20.</p>}
+    {message && <p role="status" className="soft-ok">{message}</p>}{saveError && <p role="alert" className="soft-alert">{saveError}</p>}
+
+    <h3 className="soft-title">Necesitan refuerzo <span className="soft-count">{needs.length}</span></h3>
+    {needs.length ? <div className="soft-table-wrap" role="region" aria-label="Estudiantes que necesitan refuerzo" tabIndex={0}>
+      <table className="soft-table"><thead><tr><th scope="col">Estudiante</th><th scope="col">Aciertos</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+        <tbody>{needs.map(c => <tr key={c.studentId + c.nodeId}>
+          <th scope="row"><span className="soft-row-title">{c.studentName}</span><span className="soft-cell-sub">{c.unitTitle} · {c.nodeTitle}</span></th>
+          <td>{c.correct} de {c.answered}</td>
+          <td><StatusPill status={c.status} /></td>
+          <td><button type="button" className="soft-chip" disabled={!data.available} onClick={() => prepare(c)}>Preparar tarea</button></td>
+        </tr>)}</tbody></table></div>
+      : <p className="soft-empty">No hay dificultades detectadas con evidencia suficiente. Las actividades sin respuestas no se califican con cero.</p>}
+    {others.length > 0 && <details className="soft-more"><summary>Ver el resto de la evidencia ({others.length})</summary>
+      <div className="soft-table-wrap" role="region" aria-label="Resto de la evidencia" tabIndex={0}>
+        <table className="soft-table"><thead><tr><th scope="col">Estudiante</th><th scope="col">Aciertos</th><th scope="col">Estado</th></tr></thead>
+          <tbody>{others.map(c => <tr key={c.studentId + c.nodeId}>
+            <th scope="row"><span className="soft-row-title">{c.studentName}</span><span className="soft-cell-sub">{c.unitTitle} · {c.nodeTitle}</span></th>
+            <td>{c.answered ? `${c.correct} de ${c.answered}` : 'Sin respuestas'}</td><td><StatusPill status={c.status} /></td>
+          </tr>)}</tbody></table></div>
+    </details>}
+
+    {needs.length > 0 && <form ref={formRef} className="soft-form" onSubmit={event => void submit(event)}>
       <fieldset disabled={saving || !data.available}><legend>Preparar una tarea</legend>
-        <label>Parada que necesita refuerzo<select required value={node} onChange={e => { setNode(e.target.value); setResource(''); setSelected([]) }}>
-          <option value="">Elige una parada</option>{nodes.map(n => <option key={n.nodeId} value={n.nodeId}>{n.unitTitle} · {n.nodeTitle}</option>)}
-        </select></label>
-        {current && !options.length && <p>No hay materiales MINEDU adecuados en el catálogo para este grado y área.</p>}
-        <label>Material MINEDU<select required value={resource} onChange={e => setResource(e.target.value)}><option value="">Elige un material</option>
-          {options.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
-        <fieldset><legend>Estudiantes que recibirán esta tarea</legend>{rows.map(c => <label className="assigned-check" key={c.studentId}>
+        <div className="soft-form-grid">
+          <label>Parada que necesita refuerzo<select required value={node} onChange={e => { setNode(e.target.value); setResource(''); setSelected([]) }}>
+            <option value="">Elige una parada</option>{nodes.map(n => <option key={n.nodeId} value={n.nodeId}>{n.unitTitle} · {n.nodeTitle}</option>)}
+          </select></label>
+          <label>Material MINEDU<select required value={resource} onChange={e => setResource(e.target.value)}><option value="">Elige un material</option>
+            {options.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
+        </div>
+        {current && !options.length && <p className="soft-alert">No hay materiales MINEDU adecuados en el catálogo para este grado y área.</p>}
+        {rows.length > 0 && <fieldset className="soft-students"><legend>Estudiantes que recibirán esta tarea</legend>{rows.map(c => <label className="assigned-check" key={c.studentId}>
           <input type="checkbox" checked={selected.includes(c.studentId)} onChange={e => setSelected(old => e.target.checked ? [...old, c.studentId] : old.filter(id => id !== c.studentId))} />
-          {c.studentName} · {c.correct}/{c.answered} aciertos</label>)}</fieldset>
+          <span>{c.studentName}</span><span className="soft-muted">{c.correct}/{c.answered}</span></label>)}</fieldset>}
         <label>Título de la tarea<input required maxLength={180} value={title} onChange={e => setTitle(e.target.value)} /></label>
-        <label>Instrucciones para el alumno (indica páginas o ejercicios del material)<textarea required maxLength={2000} value={instructions} onChange={e => setInstructions(e.target.value)} /></label>
-        <label>Motivo del refuerzo<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
-        <p className="assigned-note">Para otra necesidad, prepara otra tarea con distintos ejercicios o una parada diferente. No se cambiarán las calificaciones anteriores.</p>
-        <button disabled={!selected.length || !resource || saving} type="submit">{saving ? 'Asignando…' : 'Confirmar asignación'}</button>
+        <div className="soft-form-grid">
+          <label>Instrucciones para el alumno (páginas o ejercicios del material)<textarea required maxLength={2000} value={instructions} onChange={e => setInstructions(e.target.value)} /></label>
+          <label>Motivo del refuerzo<textarea required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+        </div>
+        <div className="soft-form-foot"><p className="assigned-note">No cambia las calificaciones anteriores.</p>
+          <button className="soft-primary" disabled={!selected.length || !resource || saving} type="submit">{saving ? 'Asignando…' : 'Confirmar asignación'}</button></div>
       </fieldset>
     </form>}
-    <h3>Seguimiento de tareas ({tasks.length})</h3><button type="button" disabled={saving} onClick={reload}>Actualizar seguimiento</button>
-    {!tasks.length && <p>No hay tareas asignadas en esta selección.</p>}
-    {tasks.map(task => <article key={task.id}><strong>{task.studentName}</strong><AssignmentInfo task={task} />
-      <p>Motivo: {task.reason}</p><p>Evidencia al asignar: {task.correct}/{task.answered} aciertos.</p>
-      <p className="assigned-note">Práctica con material externo: sin nota automática. La reflexión del alumno orienta la revisión del docente; no demuestra por sí sola dominio.</p>
-    </article>)}
+
+    <h3 className="soft-title">Seguimiento de tareas <span className="soft-count">{tasks.length}</span></h3>
+    {tasks.length ? <div className="soft-table-wrap" role="region" aria-label="Seguimiento de tareas" tabIndex={0}>
+      <table className="soft-table"><thead><tr><th scope="col">Tarea</th><th scope="col">Estudiante</th><th scope="col">Material</th><th scope="col">Estado</th></tr></thead>
+        <tbody>{tasks.map(task => <tr key={task.id}>
+          <th scope="row"><span className="soft-row-title">{task.title}</span><span className="soft-cell-sub">{task.nodeTitle} · {new Date(task.assignedAt).toLocaleDateString('es-PE', { timeZone: 'America/Lima', day: 'numeric', month: 'short' })}</span>
+            <details className="soft-row-more"><summary>Ver detalle</summary>
+              <p className="assigned-instructions">{task.instructions}</p><p><strong>Motivo:</strong> {task.reason}</p>
+              <p><strong>Al asignar:</strong> {task.correct}/{task.answered} aciertos.</p>
+              {task.reflection && <p><strong>Lo que practicó:</strong> {task.reflection}</p>}
+              <p className="assigned-note">Práctica con material externo: sin nota automática. La reflexión orienta tu revisión; no demuestra por sí sola dominio.</p>
+            </details></th>
+          <td>{task.studentName}</td>
+          <td><a className="soft-link" href={task.url} target="_blank" rel="noopener noreferrer">{task.resourceTitle} ↗</a></td>
+          <td><TaskPill task={task} /></td>
+        </tr>)}</tbody></table></div>
+      : <p className="soft-empty">Todavía no hay tareas asignadas en esta ruta.</p>}
   </section>
+}
+const STATUS_LABELS: Record<string, string> = {
+  SIN_INSCRIPCION: 'Sin inscripción', SIN_RESPUESTAS: 'Sin respuestas', EVIDENCIA_INSUFICIENTE: 'Falta evidencia', REQUIERE_ATENCION: 'Requiere atención', EN_AVANCE: 'En avance',
+}
+function StatusPill({ status }: { status: string }) {
+  const tone = status === 'REQUIERE_ATENCION' ? 'warn' : status === 'EN_AVANCE' ? 'ok' : 'idle'
+  return <span className={`soft-pill is-${tone}`}>{STATUS_LABELS[status] ?? status}</span>
+}
+function TaskPill({ task }: { task: Assignment }) {
+  const tone = task.completedAt ? 'ok' : task.startedAt ? 'info' : 'pending'
+  return <span className={`soft-pill is-${tone}`}>{task.completedAt ? '✓ Completada' : task.startedAt ? 'En curso' : 'Pendiente'}</span>
 }
 function StudentTask({ task, reload }: { task: Assignment; reload: () => void }) {
   const [reflection, setReflection] = useState('')

@@ -1,3 +1,4 @@
+import type { GradingRules } from './gradingRulesApi'
 import { httpRequest } from './http'
 export interface Assignment {
   id: string; studentId: string; studentName: string; room: string; route: string; node: string
@@ -8,7 +9,7 @@ export interface Candidate {
   studentId: string; studentName: string; nodeId: string; nodeTitle: string; unitTitle: string; status: string
   answered: number; correct: number; resources: { id: string; title: string; url: string }[]
 }
-export interface AssignmentBoard { available: boolean; candidates: Candidate[]; assignments: Assignment[] }
+export interface AssignmentBoard { available: boolean; candidates: Candidate[]; assignments: Assignment[]; rules?: GradingRules }
 export interface StudentAssignmentBoard { available: boolean; assignments: Assignment[] }
 export async function assignmentsRequest<T>(role: 'teacher' | 'student', suffix = '', method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await httpRequest('/api/v1/' + role + '/reinforcement-assignments' + suffix, {

@@ -97,7 +97,8 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
     <div className="companion-extras">
       {!teacher && <StreakBadge completedNodes={route.progress.completedNodes} />}
       {!teacher && <DailyGoalRing compact />}
-      <div className="companion-actions-row">
+      {/* El docente en la vista de estudiante solo ve el roadmap: sin armario ni tabla del aula. */}
+      {!teacher && <div className="companion-actions-row">
         <button
           type="button"
           className="rupi-wardrobe-trigger-btn"
@@ -118,7 +119,7 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
           <Trophy size={15} aria-hidden="true" />
           <span>Tabla del Aula</span>
         </button>
-      </div>
+      </div>}
     </div>
   )
 

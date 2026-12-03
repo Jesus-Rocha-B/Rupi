@@ -3,6 +3,7 @@ package pe.rupi.api.reinforcement;
 import java.util.*;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
+import pe.rupi.api.report.GradingRules;
 
 @Repository
 public class ReinforcementRepository {
@@ -14,6 +15,18 @@ public class ReinforcementRepository {
     static MapSqlParameterSource params(UUID student, UUID route, UUID node) {
         return new MapSqlParameterSource("student", student.toString())
                 .addValue("route", route.toString()).addValue("node", node.toString());
+    }
+    /** Reglas del aula activa del estudiante (la más reciente si estuviera en varias); null = valores de Rupi. */
+    public GradingRules rules(UUID student) {
+        try {
+            return jdbc.query("""
+                SELECT r.umbral_ad, r.umbral_a, r.umbral_b, r.intento, r.alerta_porcentaje, r.alerta_minimo, r.peso
+                FROM evaluacion_regla_calificacion r
+                JOIN escuela_membresia_aula m ON m.aula_id = r.aula_id AND m.usuario_id = :student AND m.rol = 'ESTUDIANTE' AND m.estado = 'ACTIVO'
+                ORDER BY r.actualizado_en DESC LIMIT 1
+                """, new MapSqlParameterSource("student", student.toString()), (rs, n) -> new GradingRules(rs.getBigDecimal(1), rs.getBigDecimal(2),
+                    rs.getBigDecimal(3), rs.getString(4), rs.getInt(5), rs.getInt(6), rs.getString(7), true, null)).stream().findFirst().orElse(null);
+        } catch (org.springframework.jdbc.BadSqlGrammarException ex) { return null; }
     }
     public Optional<Context> context(UUID student, UUID route, UUID node) {
         return jdbc.query("""

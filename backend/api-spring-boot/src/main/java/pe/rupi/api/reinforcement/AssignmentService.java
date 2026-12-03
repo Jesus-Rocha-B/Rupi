@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import pe.rupi.api.report.ResultsReportRepository;
 import pe.rupi.api.report.ResultsReportService;
+import pe.rupi.api.report.GradingRules;
 import pe.rupi.api.studypackage.PrimaryStudyCatalog;
 import static pe.rupi.api.reinforcement.AssignmentRepository.*;
 
@@ -23,7 +24,7 @@ public class AssignmentService {
     public record Resource(String id,String title,String url) {}
     public record Candidate(String studentId,String studentName,String nodeId,String nodeTitle,String unitTitle,
         String status,int answered,int correct,List<Resource> resources) {}
-    public record Board(boolean available,List<Candidate> candidates,List<Assignment> assignments) {}
+    public record Board(boolean available,List<Candidate> candidates,List<Assignment> assignments,GradingRules rules) {}
     public record StudentBoard(boolean available,List<Assignment> assignments) {}
     public record Request(UUID requestId,UUID nodeId,UUID resourceId,List<UUID> students,String title,String instructions,String reason) {}
     public record Assigned(int created,int existing) {}
@@ -36,6 +37,7 @@ public class AssignmentService {
         authorize(teacher,room,route);
         var data=reports.data(room,route);
         var nodes=repo.nodes(route);
+        var rules=GradingRules.or(reports.gradingRules(room));
         List<Candidate> candidates=new ArrayList<>();
         for(var s:data.students()) for(var n:data.nodes()) {
             var node=nodes.stream().filter(x->x.id().equals(n.id())).findFirst();
@@ -43,15 +45,15 @@ public class AssignmentService {
             var evidence=data.answers().stream().filter(a->a.student().equals(s.id())&&a.activity().equals(n.activity()))
                 .map(a->new ReinforcementRepository.Evidence(a.question(),a.correct(),null)).toList();
             boolean enrolled=s.enrollment()!=null && Set.of("ACTIVO","COMPLETADO").contains(s.enrollmentState());
-            String status=!enrolled?"SIN_INSCRIPCION":evidence.isEmpty()?"SIN_RESPUESTAS":evidence.size()<2?"EVIDENCIA_INSUFICIENTE":
-                ReinforcementService.needsPractice(evidence)?"REQUIERE_ATENCION":"EN_AVANCE";
+            String status=!enrolled?"SIN_INSCRIPCION":evidence.isEmpty()?"SIN_RESPUESTAS":evidence.size()<rules.alertMinimum()?"EVIDENCIA_INSUFICIENTE":
+                ReinforcementService.needsPractice(evidence,rules)?"REQUIERE_ATENCION":"EN_AVANCE";
             var resources=PrimaryStudyCatalog.forGradeAndArea(node.get().grade(),node.get().area()).stream()
                 .map(e->new Resource(ReinforcementService.resourceId(e),e.title(),e.sourceUrl())).toList();
             candidates.add(new Candidate(s.id(),s.name(),n.id(),node.get().title(),n.unitTitle(),status,
                 enrolled?evidence.size():0,enrolled?(int)evidence.stream().filter(ReinforcementRepository.Evidence::correct).count():0,resources));
         }
         boolean available=repo.available();
-        return new Board(available,List.copyOf(candidates),available?repo.teacher(room,route):List.of());
+        return new Board(available,List.copyOf(candidates),available?repo.teacher(room,route):List.of(),rules);
     }
     static String required(String text,int max,String field) {
         if(text==null||text.isBlank()||text.strip().length()>max) throw failure(HttpStatus.BAD_REQUEST,"Revisa "+field+".");

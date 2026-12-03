@@ -5816,3 +5816,13 @@ body, button, input, select, textarea {
   flex: none;
   color: #b45309;
 }
+
+/* Vista de estudiante del docente: la tarjeta solo identifica a la cuenta, no abre el perfil. */
+.profile-student-card.is-static,
+.profile-student-card.is-static:hover,
+.profile-student-card.is-static:active {
+  cursor: default;
+  transform: none;
+  border-color: #d8e2dc;
+  box-shadow: 0 2px 0 #d8e2dc;
+}

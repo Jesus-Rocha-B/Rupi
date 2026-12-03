@@ -11,6 +11,10 @@
  *   /eventos/:codigo                    → un evento de Rupi (p. ej. /eventos/reto-de-los-incas); /eventos los lista
  *   /login                              → inicio de sesión (sin sesión, cualquier otra ruta termina aquí)
  *   /panel-docente                      → panel de autoría del docente
+ *   /panel-docente/:roadmap/reportes[/:pestaña] → reportes del roadmap elegido en el panel (calificaciones, refuerzo o tutor; sin pestaña: resultados)
+ *   /panel-docente/reportes[/:pestaña]  → enlaces antiguos sin roadmap: se pide elegirlo desde el panel
+ *   /panel-docente/:ruta/ver-estudiante → vista de estudiante del docente (ruta = slug o versionRouteId)
+ *   /panel-docente/:ruta/ver-estudiante/parada/:nodeId → una parada en esa vista
  *   /:slugDelRoadmap/edit               → edición de un roadmap del docente (slug, o routeId si el slug está reservado)
  *
  * Los nombres de primer nivel de la app (mi-camino, perfil, repaso, …) quedan reservados: /perfil/edit sigue siendo
@@ -22,7 +26,7 @@
 
 export type AppPathView =
   | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'eventos' | 'login' | 'register'
-  | 'panel-docente' | 'editar-roadmap'
+  | 'panel-docente' | 'editar-roadmap' | 'reportes-docente' | 'vista-docente'
 
 export interface ParsedAppPath {
   view: AppPathView
@@ -36,6 +40,18 @@ export interface ParsedAppPath {
   slug?: string
   /** Solo en eventos: el código del evento ('' en /eventos, la lista). */
   event?: string
+  /** Solo en los reportes del docente: la pestaña tal como va en la URL ('' = resultados). */
+  tab?: string
+}
+
+/** Pestañas de los reportes del docente y su segmento en /panel-docente/reportes/<segmento>. */
+export const TEACHER_REPORT_TABS = { results: '', grades: 'calificaciones', support: 'refuerzo', tutor: 'tutor' } as const
+export type TeacherReportTab = keyof typeof TEACHER_REPORT_TABS
+
+/** Segmento de la URL → pestaña; uno desconocido abre resultados. */
+export function teacherReportTabFromSegment(segment: string | null | undefined): TeacherReportTab {
+  const found = (Object.keys(TEACHER_REPORT_TABS) as TeacherReportTab[]).find(tab => TEACHER_REPORT_TABS[tab] === (segment ?? ''))
+  return found ?? 'results'
 }
 
 const MAX_ALIAS_LENGTH = 30
@@ -119,6 +135,9 @@ const STANDALONE_VIEWS: Record<string, AppPathView> = {
 
 const CAMINO_ROOT = 'mi-camino'
 const EDIT_SEGMENT = 'edit'
+const TEACHER_ROOT = 'panel-docente'
+const REPORTS_SEGMENT = 'reportes'
+const PREVIEW_SEGMENT = 'ver-estudiante'
 
 /** Primer nivel de la URL que usa la app: un roadmap con ese slug se edita por su routeId. */
 const RESERVED_ROOTS = new Set([CAMINO_ROOT, 'admin', 'practica', ...Object.keys(STANDALONE_VIEWS)])
@@ -181,6 +200,27 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return null
   }
 
+  if (first === TEACHER_ROOT && rest.length > 0) {
+    // Vista de estudiante del docente: /panel-docente/<ruta>/ver-estudiante[/parada/<nodeId>]
+    if (rest[1] === PREVIEW_SEGMENT && rest[0]) {
+      if (rest.length === 2) return { view: 'vista-docente', routeId: rest[0], nodeId: '' }
+      if (rest.length === 4 && rest[2] === 'parada' && rest[3]) return { view: 'vista-docente', routeId: rest[0], nodeId: rest[3] }
+      return null
+    }
+    // Reportes de un roadmap: /panel-docente/<roadmap>/reportes[/<pestaña>]
+    if (rest[1] === REPORTS_SEGMENT && rest[0] && rest.length <= 3) {
+      const tab = rest[2] ?? ''
+      if (tab && !Object.values(TEACHER_REPORT_TABS).includes(tab as never)) return null
+      return { view: 'reportes-docente', routeId: rest[0], nodeId: '', tab }
+    }
+    if (rest[0] === REPORTS_SEGMENT && rest.length <= 2) {
+      const tab = rest[1] ?? ''
+      if (tab && !Object.values(TEACHER_REPORT_TABS).includes(tab as never)) return null
+      return { view: 'reportes-docente', routeId: '', nodeId: '', tab }
+    }
+    return null
+  }
+
   if (rest.length === 0 && STANDALONE_VIEWS[first]) {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
@@ -206,6 +246,17 @@ export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): stri
   if (view === 'eventos') return routeId ? `/eventos/${encodeURIComponent(routeId)}` : '/eventos'
   // Edición del docente: el segundo argumento es el slug (o routeId) del roadmap; sin él, el panel.
   if (view === 'editar-roadmap') return routeId ? `/${encodeURIComponent(routeId)}/${EDIT_SEGMENT}` : '/panel-docente'
+  // Reportes del docente: el segundo argumento es el roadmap (slug o id) y el tercero, el segmento de la pestaña ('' = resultados).
+  if (view === 'reportes-docente') {
+    const base = routeId ? `/${TEACHER_ROOT}/${encodeURIComponent(routeId)}/${REPORTS_SEGMENT}` : `/${TEACHER_ROOT}/${REPORTS_SEGMENT}`
+    return nodeId ? `${base}/${encodeURIComponent(nodeId)}` : base
+  }
+  // Vista de estudiante del docente: ruta (slug o versionRouteId) y, si hay, la parada abierta.
+  if (view === 'vista-docente') {
+    if (!routeId) return `/${TEACHER_ROOT}`
+    const base = `/${TEACHER_ROOT}/${encodeURIComponent(routeId)}/${PREVIEW_SEGMENT}`
+    return nodeId ? `${base}/parada/${encodeURIComponent(nodeId)}` : base
+  }
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`
   if (view === 'leccion') {
     if (!routeId) return `/${CAMINO_ROOT}`

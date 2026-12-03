@@ -27,6 +27,33 @@ public class ResultsReportRepository {
     private MapSqlParameterSource params(String room,String route) {
         return new MapSqlParameterSource("room",room).addValue("route",route).addValue("student",null);
     }
+    /** Reglas del aula; sin fila (o sin la migración V57) se usan los valores de Rupi. */
+    public GradingRules gradingRules(String room) {
+        try {
+            return jdbc.query("""
+                SELECT umbral_ad,umbral_a,umbral_b,intento,alerta_porcentaje,alerta_minimo,peso,
+                  DATE_FORMAT(actualizado_en,'%Y-%m-%dT%H:%i:%s.%fZ') updated
+                FROM evaluacion_regla_calificacion WHERE aula_id=:room
+                """,new MapSqlParameterSource("room",room),(rs,n)->new GradingRules(rs.getBigDecimal("umbral_ad"),rs.getBigDecimal("umbral_a"),
+                    rs.getBigDecimal("umbral_b"),rs.getString("intento"),rs.getInt("alerta_porcentaje"),rs.getInt("alerta_minimo"),
+                    rs.getString("peso"),true,rs.getString("updated"))).stream().findFirst().orElse(GradingRules.DEFAULT);
+        } catch(org.springframework.jdbc.BadSqlGrammarException ex) {return GradingRules.DEFAULT;}
+    }
+    public void saveGradingRules(String room,String teacher,GradingRules rules) {
+        jdbc.update("""
+            INSERT INTO evaluacion_regla_calificacion
+              (aula_id,umbral_ad,umbral_a,umbral_b,intento,alerta_porcentaje,alerta_minimo,peso,actualizado_por,actualizado_en)
+            VALUES (:room,:ad,:a,:b,:attempt,:percent,:minimum,:weight,:teacher,UTC_TIMESTAMP(6)) AS nueva
+            ON DUPLICATE KEY UPDATE umbral_ad=nueva.umbral_ad,umbral_a=nueva.umbral_a,umbral_b=nueva.umbral_b,intento=nueva.intento,
+              alerta_porcentaje=nueva.alerta_porcentaje,alerta_minimo=nueva.alerta_minimo,peso=nueva.peso,
+              actualizado_por=nueva.actualizado_por,actualizado_en=nueva.actualizado_en
+            """,new MapSqlParameterSource("room",room).addValue("teacher",teacher).addValue("ad",rules.ad()).addValue("a",rules.a())
+            .addValue("b",rules.b()).addValue("attempt",rules.attempt()).addValue("percent",rules.alertPercent())
+            .addValue("minimum",rules.alertMinimum()).addValue("weight",rules.weight()));
+    }
+    public void resetGradingRules(String room) {
+        jdbc.update("DELETE FROM evaluacion_regla_calificacion WHERE aula_id=:room",new MapSqlParameterSource("room",room));
+    }
     public List<Classroom> classrooms(String teacher) {
         return jdbc.query("""
             SELECT a.id,a.nombre,g.numero_grado FROM escuela_aula a JOIN curriculo_grado g ON g.id=a.grado_id

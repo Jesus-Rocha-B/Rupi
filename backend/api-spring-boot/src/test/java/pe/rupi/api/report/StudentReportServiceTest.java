@@ -74,7 +74,7 @@ class StudentReportServiceTest {
     }
     @Test void gradeCsvUsesDisplayedGradesAndEscapesFormulaNames() {
         var report=new GradesService.Report(new Classroom("r","Aula",2),new Route("v","Ruta",1,"PUBLICADO"),"date",List.of(new GradesService.Unit("u","Unidad")),
-            List.of(new GradesService.Row("s","=SUM(1)",List.of(new GradesService.Cell("u",new GradeCalculator.Average(new BigDecimal("14.0"),14,"A"),2,List.of())))),0);
+            List.of(new GradesService.Row("s","=SUM(1)",List.of(new GradesService.Cell("u",new GradeCalculator.Average(new BigDecimal("14.0"),14,"A"),2,List.of())))),0,GradingRules.DEFAULT);
         var csv=GradesService.csv(report);assertTrue(csv.startsWith("\ufeffAula,"));assertTrue(csv.contains("'=SUM(1)"));assertTrue(csv.contains("\"14.0\",\"A\""));assertTrue(csv.endsWith("\r\n"));
     }
 }

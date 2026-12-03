@@ -69,7 +69,7 @@ class ResultsReportServiceTest {
     }
     @Test void csvContainsSameRowsAndKeepsEmptyAccuracyEmpty() {
         var units=ResultsReportService.summarize(data(List.of(student),List.of(node),List.of()));
-        var report=new ResultsReportService.Report(new Classroom("room","2 A",2),new Route("route","Matemática",1,"PUBLICADO"),"2026-10-14T10:00:00Z",1,units);
+        var report=new ResultsReportService.Report(new Classroom("room","2 A",2),new Route("route","Matemática",1,"PUBLICADO"),"2026-10-14T10:00:00Z",1,units,GradingRules.DEFAULT);
         var csv=ResultsReportService.csv(report);assertTrue(csv.startsWith("\ufeffAula,"));assertTrue(csv.contains("Lucía"));
         assertTrue(csv.contains("\"\",\"SIN_RESPUESTAS\""));assertTrue(csv.contains("MAT-CANT"));assertTrue(csv.endsWith("\r\n"));
     }

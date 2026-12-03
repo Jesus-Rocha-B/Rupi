@@ -1,5 +1,6 @@
 import { httpRequest } from './http'
 import { ApiError } from './learningRoutesApi'
+import type { GradingRules } from './gradingRulesApi'
 export interface ReportClassroom { id: string; name: string; grade: number }
 export interface ReportRoute { id: string; title: string; version: number; state: string }
 export interface StudentResult {
@@ -9,7 +10,7 @@ export interface StudentResult {
   status: 'SIN_INSCRIPCION' | 'SIN_RESPUESTAS' | 'EVIDENCIA_INSUFICIENTE' | 'REQUIERE_ATENCION' | 'EN_AVANCE'
 }
 export interface ResultsReport {
-  classroom: ReportClassroom; route: ReportRoute; generatedAt: string; studentCount: number
+  classroom: ReportClassroom; route: ReportRoute; generatedAt: string; studentCount: number; rules?: GradingRules
   units: { id: string; title: string; attentionCount: number
     competencies: { code: string; name: string }[]; students: StudentResult[] }[]
 }

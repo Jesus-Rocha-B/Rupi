@@ -16,7 +16,7 @@ public class ResultsReportService {
     public record Row(String studentId,String studentName,String enrollmentState,int completedNodes,int totalNodes,
                       int answered,int totalQuestions,int correct,Double accuracy,String status) {}
     public record Unit(String id,String title,List<Competency> competencies,int attentionCount,List<Row> students) {}
-    public record Report(Classroom classroom,Route route,String generatedAt,int studentCount,List<Unit> units) {}
+    public record Report(Classroom classroom,Route route,String generatedAt,int studentCount,List<Unit> units,GradingRules rules) {}
     public List<Classroom> classrooms(String teacher) {return repo.classrooms(teacher);}
     private Classroom classroom(String teacher,String room) {
         return repo.classrooms(teacher).stream().filter(c->c.id().equals(room)).findFirst()
@@ -42,9 +42,11 @@ public class ResultsReportService {
         var selected=selection.route();
         if(student!=null) authorizeStudent(room,student);
         var data=repo.data(room,route,student);
-        return new Report(classroom,selected,Instant.now().toString(),data.students().size(),summarize(data));
+        var rules=GradingRules.or(repo.gradingRules(room));
+        return new Report(classroom,selected,Instant.now().toString(),data.students().size(),summarize(data,rules),rules);
     }
-    static List<Unit> summarize(Data data) {
+    static List<Unit> summarize(Data data) {return summarize(data,GradingRules.DEFAULT);}
+    static List<Unit> summarize(Data data,GradingRules rules) {
         Map<String,List<Node>> groups=new LinkedHashMap<>();
         for(var node:data.nodes()) groups.computeIfAbsent(node.unit()==null?"SIN_UNIDAD":node.unit(),k->new ArrayList<>()).add(node);
         var units=new ArrayList<Unit>();
@@ -61,8 +63,8 @@ public class ResultsReportService {
                 int answered=evidence.size(),correct=(int)evidence.values().stream().filter(Answer::correct).count();
                 int completed=student.enrollment()==null?0:(int)data.completed().stream()
                     .filter(p->p.student().equals(student.id()) && nodeIds.contains(p.node())).map(Progress::node).distinct().count();
-                String status=student.enrollment()==null?"SIN_INSCRIPCION":answered==0?"SIN_RESPUESTAS":answered<2?
-                    "EVIDENCIA_INSUFICIENTE":correct*100L<answered*70L?"REQUIERE_ATENCION":"EN_AVANCE";
+                String status=student.enrollment()==null?"SIN_INSCRIPCION":answered==0?"SIN_RESPUESTAS":answered<rules.alertMinimum()?
+                    "EVIDENCIA_INSUFICIENTE":rules.needsAttention(answered,correct)?"REQUIERE_ATENCION":"EN_AVANCE";
                 rows.add(new Row(student.id(),student.name(),student.enrollmentState(),completed,nodeIds.size(),answered,totalQuestions,
                     correct,answered==0?null:Math.round(correct*1000.0/answered)/10.0,status));
             }

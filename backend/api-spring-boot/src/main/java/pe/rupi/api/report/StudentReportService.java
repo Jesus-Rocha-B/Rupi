@@ -30,8 +30,9 @@ public class StudentReportService {
         var member=access.authorizeStudent(room,student);
         var data=reports.data(room,route,student);
         var attempts=grades.attempts(room,route,student);
-        var results=ResultsReportService.summarize(data);
-        var gradeReport=GradesService.summarize(scope.classroom(),scope.route(),data,attempts);
+        var rules=GradingRules.or(reports.gradingRules(room));
+        var results=ResultsReportService.summarize(data,rules);
+        var gradeReport=GradesService.summarize(scope.classroom(),scope.route(),data,attempts,rules);
         var gradeCells=gradeReport.students().stream().flatMap(s->s.cells().stream()).toList();
         var units=results.stream().map(u->new Unit(u.id(),u.title(),u.students().getFirst().status(),
             gradeCells.stream().filter(c->c.unitId().equals(u.id())).map(GradesService.Cell::average).filter(Objects::nonNull).findFirst().orElse(null))).toList();
@@ -48,18 +49,17 @@ public class StudentReportService {
             return new Resource(link.id(),link.title(),entry.map(PrimaryStudyCatalog.Entry::title).orElse("Recurso fuera del catálogo actual"),
                 entry.map(PrimaryStudyCatalog.Entry::sourceUrl).orElse(null),link.linkedAt(),link.completedAt());
         }).toList();
-        // El último intento válido de cada actividad (los intentos vienen del más reciente al más antiguo).
-        Map<String,GradesRepository.Attempt> latest=new HashMap<>();
-        for(var attempt:attempts) if(attempt.eligible()) latest.putIfAbsent(attempt.activity(),attempt);
+        // El intento que cuenta según las reglas del aula.
+        Map<String,GradesRepository.Attempt> latest=GradesService.pick(attempts,rules).getOrDefault(student,Map.of());
         boolean enrolled=data.students().getFirst().enrollment()!=null;
         var roadmap=links.roadmap(route,student).stream().map(stop->{
             var attempt=enrolled?latest.get(stop.activity()):null;
-            var grade=attempt==null?null:GradeCalculator.average(List.of(new GradeCalculator.Score(attempt.earned(),attempt.possible())));
+            var grade=attempt==null?null:GradeCalculator.average(List.of(new GradeCalculator.Score(attempt.earned(),attempt.possible())),rules);
             return new Stop(stop.id(),stop.sequence(),stop.title(),stop.unitId(),stop.unitTitle(),stop.optional(),stop.state(),stop.completedAt(),
                 grade,attempt==null?null:attempt.date());
         }).toList();
         // Promedio de todo el avance: una nota por actividad calificada, aunque se repita en varias paradas.
-        var overall=enrolled?GradeCalculator.average(latest.values().stream().map(a->new GradeCalculator.Score(a.earned(),a.possible())).toList()):null;
+        var overall=enrolled?GradeCalculator.average(latest.values().stream().map(a->new GradeCalculator.Score(a.earned(),a.possible())).toList(),rules):null;
         return new Overview(member,scope.classroom(),scope.route(),data.students().getFirst().enrollmentState(),
             (int)data.completed().stream().map(Progress::node).distinct().count(),data.nodes().size(),evidence.size(),
             (int)data.questions().stream().map(Question::id).distinct().count(),(int)evidence.values().stream().filter(Answer::correct).count(),

@@ -10,8 +10,7 @@ import {
   isReservedRootSegment,
   sanitizeReturnPath,
   slugifyAlias,
-  teacherEditRef,
-} from '../src/routing/appPaths.ts'
+  teacherEditRef, TEACHER_REPORT_TABS, teacherReportTabFromSegment } from '../src/routing/appPaths.ts'
 
 test('la raíz es /inicio y /mi-camino muestra Mi Camino sin ruta', () => {
   assert.deepEqual(parseAppPath('/'), { view: 'inicio', routeId: '', nodeId: '' })
@@ -208,4 +207,32 @@ test('/eventos y /eventos/:codigo abren los eventos de Rupi', () => {
   assert.equal(parseAppPath('/eventos/reto-de-los-incas/extra'), null)
   assert.equal(buildAppPath('eventos', 'reto-de-los-incas'), '/eventos/reto-de-los-incas')
   assert.equal(buildAppPath('eventos'), '/eventos')
+})
+
+test('reportes y vista de estudiante del docente tienen su propia URL', () => {
+  assert.deepEqual(parseAppPath('/panel-docente/reportes'), { view: 'reportes-docente', routeId: '', nodeId: '', tab: '' })
+  assert.deepEqual(parseAppPath('/panel-docente/reportes/calificaciones'), { view: 'reportes-docente', routeId: '', nodeId: '', tab: 'calificaciones' })
+  assert.equal(parseAppPath('/panel-docente/reportes/otra-cosa'), null)
+  assert.equal(parseAppPath('/panel-docente/reportes/tutor/extra'), null)
+  assert.equal(buildAppPath('reportes-docente'), '/panel-docente/reportes')
+  assert.equal(buildAppPath('reportes-docente', '', 'refuerzo'), '/panel-docente/reportes/refuerzo')
+  // Con el roadmap elegido en el panel, la URL lo lleva: al recargar se reabre el reporte de ese roadmap.
+  assert.equal(buildAppPath('reportes-docente', 'mi-roadmap', 'calificaciones'), '/panel-docente/mi-roadmap/reportes/calificaciones')
+  assert.equal(buildAppPath('reportes-docente', 'mi-roadmap'), '/panel-docente/mi-roadmap/reportes')
+  assert.deepEqual(parseAppPath('/panel-docente/mi-roadmap/reportes/tutor'), { view: 'reportes-docente', routeId: 'mi-roadmap', nodeId: '', tab: 'tutor' })
+  assert.deepEqual(parseAppPath('/panel-docente/reportes/reportes'), { view: 'reportes-docente', routeId: 'reportes', nodeId: '', tab: '' })
+  assert.equal(parseAppPath('/panel-docente/mi-roadmap/reportes/otra'), null)
+  for (const tab of ['results', 'grades', 'support', 'tutor'] as const) {
+    assert.equal(teacherReportTabFromSegment(parseAppPath(buildAppPath('reportes-docente', 'mi-roadmap', TEACHER_REPORT_TABS[tab]))?.tab), tab)
+  }
+  assert.equal(teacherReportTabFromSegment('desconocida'), 'results')
+
+  assert.deepEqual(parseAppPath('/panel-docente/oracion-y-credo/ver-estudiante'), { view: 'vista-docente', routeId: 'oracion-y-credo', nodeId: '' })
+  assert.deepEqual(parseAppPath('/panel-docente/oracion-y-credo/ver-estudiante/parada/n-1'), { view: 'vista-docente', routeId: 'oracion-y-credo', nodeId: 'n-1' })
+  assert.equal(buildAppPath('vista-docente', 'oracion-y-credo'), '/panel-docente/oracion-y-credo/ver-estudiante')
+  assert.equal(buildAppPath('vista-docente', 'oracion-y-credo', 'n-1'), '/panel-docente/oracion-y-credo/ver-estudiante/parada/n-1')
+  // Un roadmap llamado «reportes» se sigue viendo como alumno: ver-estudiante manda sobre la pestaña.
+  assert.equal(parseAppPath('/panel-docente/reportes/ver-estudiante')?.view, 'vista-docente')
+  assert.equal(parseAppPath('/panel-docente/x/ver-estudiante/parada'), null)
+  assert.equal(parseAppPath('/panel-docente/x'), null)
 })

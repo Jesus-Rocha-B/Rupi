@@ -69,7 +69,7 @@ import { ClassroomLeaderboardModal } from './components/ClassroomLeaderboardModa
 import { speakText } from './utils/speech'
 import { sessionEndMessage } from './utils/sessionEnd'
 import './App.css'
-import { buildAppPath, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, type AppPathView } from './routing/appPaths'
+import { buildAppPath, isReservedRootSegment, normalizeChallengeDate, parseAppPath, sanitizeReturnPath, slugifyAlias, TEACHER_REPORT_TABS, teacherReportTabFromSegment, type AppPathView, type TeacherReportTab } from './routing/appPaths'
 import { NotFoundPanel } from './components/NotFoundPanel'
 import { createLatestGate, decideCaminoRef, isAbortError } from './routing/caminoRef'
 import { useDelayedVisibility } from './hooks/useDelayedVisibility'
@@ -86,14 +86,29 @@ const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.path
 // /login no es una pantalla del aula: con sesión se entra a /inicio; una lección se abre desde su mapa.
 function toAppView(view: AppPathView): AppView {
   // Las vistas del docente (/panel-docente, /<slug>/edit) no son pantallas del aula; un estudiante cae en /inicio.
-  if (view === 'login' || view === 'register' || view === 'panel-docente' || view === 'editar-roadmap') return 'inicio'
-  if (view === 'leccion') return 'camino'
+  if (view === 'login' || view === 'register' || view === 'panel-docente' || view === 'editar-roadmap' || view === 'reportes-docente') return 'inicio'
+  // La vista de estudiante del docente muestra su roadmap (y la parada, si la URL la trae) dentro de Mi Camino.
+  if (view === 'leccion' || view === 'vista-docente') return 'camino'
   return view
 }
 const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH ? toAppView(INITIAL_PATH.view) : 'camino'
 const LOGIN_PATH = buildAppPath('login')
 const REGISTER_PATH = buildAppPath('register')
-const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
+const INITIAL_PENDING_NODE = (INITIAL_PATH?.view === 'leccion' || INITIAL_PATH?.view === 'vista-docente') && INITIAL_PATH.nodeId
+  ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId }
+  : null
+type TeacherViewMode = 'authoring' | 'student_preview' | 'reports'
+// Al recargar /panel-docente/reportes o /panel-docente/<ruta>/ver-estudiante, el docente vuelve a esa misma pantalla.
+const INITIAL_TEACHER_MODE: TeacherViewMode = INITIAL_PATH?.view === 'reportes-docente' ? 'reports'
+  : INITIAL_PATH?.view === 'vista-docente' ? 'student_preview' : 'authoring'
+const INITIAL_REPORT_TAB: TeacherReportTab = INITIAL_PATH?.view === 'reportes-docente' ? teacherReportTabFromSegment(INITIAL_PATH.tab) : 'results'
+// Roadmap cuyos reportes se ven (slug o id), tal como va en /panel-docente/<roadmap>/reportes.
+const INITIAL_REPORT_REF = INITIAL_PATH?.view === 'reportes-docente' ? INITIAL_PATH.routeId : ''
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Edición a la que vuelve «Volver a Panel de Autoría» tras recargar la vista de estudiante: el slug de la ruta. */
+function editRefFromPreview(ref: string): string {
+  return ref && !UUID_PATTERN.test(ref) && !isReservedRootSegment(ref) ? ref : ''
+}
 
 
 const guideMessages = [
@@ -205,7 +220,9 @@ function App() {
   // Eventos: código del evento abierto (/eventos/<codigo>); '' es la lista de eventos.
   const [eventoCodigo, setEventoCodigo] = useState(INITIAL_PATH?.view === 'eventos' ? INITIAL_PATH.event ?? '' : '')
   // Panel docente: roadmap que se edita según la URL (/<slug>/edit); '' es /panel-docente.
-  const [teacherEdit, setTeacherEdit] = useState(INITIAL_PATH?.view === 'editar-roadmap' ? INITIAL_PATH.routeId : '')
+  const [teacherEdit, setTeacherEdit] = useState(INITIAL_PATH?.view === 'editar-roadmap' ? INITIAL_PATH.routeId
+    : INITIAL_PATH?.view === 'vista-docente' || INITIAL_PATH?.view === 'reportes-docente' ? editRefFromPreview(INITIAL_PATH.routeId) : '')
+  const [reportsTab, setReportsTab] = useState<TeacherReportTab>(INITIAL_REPORT_TAB)
   // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
   const retoPathDate = retoLoadedDate && (!retoUrlDate || normalizeChallengeDate(retoUrlDate) === retoLoadedDate)
     ? retoLoadedDate
@@ -255,8 +272,8 @@ function App() {
   const [slowLoading, setSlowLoading] = useState(false)
   const [currentView, setCurrentView] = useState<AppView>(INITIAL_VIEW)
   const [dailyGoalRefreshKey, setDailyGoalRefreshKey] = useState(0)
-  const [teacherViewMode, setTeacherViewMode] = useState<'authoring' | 'student_preview' | 'reports'>('authoring')
-  const [reportsTarget, setReportsTarget] = useState<{ routeId?: string; grade?: number }>({})
+  const [teacherViewMode, setTeacherViewMode] = useState<TeacherViewMode>(INITIAL_TEACHER_MODE)
+  const [reportsTarget, setReportsTarget] = useState<{ ref: string; routeId?: string; grade?: number }>({ ref: INITIAL_REPORT_REF })
 
   const [errorType, setErrorType] = useState<Failure>(null)
   const [guideIndex, setGuideIndex] = useState(0)
@@ -622,6 +639,19 @@ function App() {
   // mientras se comprueba el token la URL no se toca.
   const showLogin = !loading && (!student || errorType === 'UNAUTHORIZED')
   const showLoginRef = useRef(showLogin)
+  // Vista de estudiante del docente: solo el roadmap que está editando (Mi Camino y sus lecciones), sin el resto
+  // del aula (explorar, perfil, retos, eventos ni repasos).
+  const teacherPreview = student?.role === 'DOCENTE' && teacherViewMode === 'student_preview'
+  const teacherPreviewRef = useRef(teacherPreview)
+  // Formas de nombrar en la URL el roadmap de la vista previa (UUID y slug): en ella no se puede cambiar de ruta.
+  const previewRouteKeysRef = useRef<string[]>([])
+  useEffect(() => {
+    teacherPreviewRef.current = teacherPreview
+    previewRouteKeysRef.current = teacherPreview
+      ? [routeId, selectedRoute?.versionRouteId ?? '', selectedRoute?.slug ?? ''].filter(Boolean)
+      : []
+  }, [teacherPreview, routeId, selectedRoute])
+  const previewBlocked = teacherPreview && currentView !== 'camino' && currentView !== 'leccion'
   // Al cerrar sesión no se recuerda la pantalla anterior: el siguiente ingreso va a /inicio.
   const skipReturnSave = useRef(false)
 
@@ -653,21 +683,28 @@ function App() {
     // se verifica la sesión, ni la URL de un estudiante a la de un docente.
     if (!student) return
 
-    // Docente en su panel o en los reportes: /panel-docente, o /<slug>/edit mientras edita un roadmap.
-    // (En la vista previa de estudiante usa las URLs del aula, como cualquier alumno.)
+    // Docente en su panel o en los reportes: /panel-docente, /<slug>/edit mientras edita un roadmap y
+    // /panel-docente/reportes[/pestaña]. La vista de estudiante se sincroniza más abajo, con sus propias URLs.
     if (student.role === 'DOCENTE' && teacherViewMode !== 'student_preview') {
-      const target = teacherViewMode === 'authoring' && teacherEdit
-        ? buildAppPath('editar-roadmap', teacherEdit)
-        : buildAppPath('panel-docente')
+      const reportSegment = TEACHER_REPORT_TABS[reportsTab]
+      const target = teacherViewMode === 'reports'
+        ? buildAppPath('reportes-docente', reportsTarget.ref, reportSegment)
+        : teacherEdit
+          ? buildAppPath('editar-roadmap', teacherEdit)
+          : buildAppPath('panel-docente')
       const next = `${target}${window.location.hash}`
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-      const key = `docente|${teacherViewMode === 'authoring' ? teacherEdit : 'reportes'}`
+      const key = teacherViewMode === 'reports' ? `docente|reportes:${reportsTarget.ref}:${reportSegment}` : `docente|${teacherEdit}`
       if (next !== current) {
-        // Abrir o cerrar un roadmap agrega una entrada (atrás vuelve al panel); llegar al panel desde /inicio u
-        // otra pantalla, o pasar del id al slug del mismo roadmap abierto, solo reemplaza.
+        // Cambiar de pantalla del docente (panel, edición, reportes o volver desde la vista de estudiante) agrega una
+        // entrada: atrás regresa a la anterior. Solo reemplazan: llegar desde /inicio u otra pantalla del aula,
+        // cambiar de pestaña en los reportes y pasar del id al slug del mismo roadmap abierto.
         const previous = lastSyncedKey.current
-        const openingOrClosing = previous.startsWith('docente|') && (previous === 'docente|') !== (key === 'docente|')
-        if (key !== previous && openingOrClosing) {
+        const isEdit = (k: string) => k.startsWith('docente|') && k !== 'docente|' && !k.startsWith('docente|reportes:')
+        const fromTeacherScreen = previous.startsWith('docente|') || previous.startsWith('preview|')
+        const tabChange = previous.startsWith('docente|reportes:') && key.startsWith('docente|reportes:')
+        const sameRoadmap = isEdit(previous) && isEdit(key)
+        if (key !== previous && fromTeacherScreen && !tabChange && !sameRoadmap) {
           window.history.pushState(null, '', next)
         } else {
           window.history.replaceState(null, '', next)
@@ -677,6 +714,8 @@ function App() {
       return
     }
 
+    // Vista de estudiante del docente en una pantalla que no le corresponde: vuelve al roadmap antes de tocar la URL.
+    if (previewBlocked) return
     if (pendingNode) return
     if (currentView === 'leccion' && !(selectedNode && selectedRoute)) return
 
@@ -692,7 +731,12 @@ function App() {
     if (camino.stable) lastStableCaminoRef.current = camino.ref
     const routeRef = camino.ref
 
-    const target = currentView === 'leccion' && selectedNode && selectedRoute
+    const target = teacherPreview
+      // Vista de estudiante del docente: /panel-docente/<ruta>/ver-estudiante[/parada/<id>], nunca las URLs del aula.
+      ? currentView === 'leccion' && selectedNode && selectedRoute
+        ? buildAppPath('vista-docente', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
+        : buildAppPath('vista-docente', routeRef)
+      : currentView === 'leccion' && selectedNode && selectedRoute
       ? buildAppPath('leccion', selectedRoute.slug || selectedRoute.versionRouteId, selectedNode.id)
       : currentView === 'perfil'
         // Un alias ajeno se queda en la URL mientras se muestra el error; sin alias se usa el propio.
@@ -714,7 +758,7 @@ function App() {
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
 
     // Abrir o cerrar un repaso cuenta como cambio de pantalla: atrás vuelve a la lista de temas.
-    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : currentView === 'eventos' ? eventoCodigo : ''}`
+    const key = `${teacherPreview ? 'preview|' : ''}${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : currentView === 'eventos' ? eventoCodigo : ''}`
     if (next !== current) {
       if (key !== lastSyncedKey.current) {
         window.history.pushState(null, '', next)
@@ -723,7 +767,19 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, eventoCodigo, errorType, student, teacherViewMode, teacherEdit])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, eventoCodigo, errorType, student, teacherViewMode, teacherEdit, previewBlocked, reportsTab, reportsTarget.ref, teacherPreview])
+
+  useEffect(() => {
+    if (previewBlocked) setCurrentView('camino')
+  }, [previewBlocked])
+
+  // Vista de estudiante del docente abierta desde su URL (recarga): el grado y la materia salen del roadmap cargado.
+  useEffect(() => {
+    if (!teacherPreview || !selectedRoute || (selectedGrade !== null && selectedCourse !== null)) return
+    const code = (selectedRoute.area?.code ?? '').toUpperCase()
+    setSelectedGrade(selectedRoute.grade.number)
+    setSelectedCourse(code.includes('COM') ? 'COMUNICACION' : code.includes('CYT') ? 'CYT' : code.includes('MAT') ? 'MATEMATICA' : code)
+  }, [teacherPreview, selectedRoute, selectedGrade, selectedCourse])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -744,6 +800,39 @@ function App() {
         setPendingNode(null)
         setSelectedNode(null)
         setCurrentView('inicio')
+        return
+      }
+      // Vista de estudiante del docente: atrás/adelante solo se mueve dentro del roadmap que abrió desde su panel
+      // (sus lecciones) o vuelve al panel. Cualquier otra URL del aula (otra ruta, explorar, perfil…) se queda en
+      // ese roadmap y la URL se corrige sin agregar entradas al historial.
+      const isTeacherPath = parsed.view === 'panel-docente' || parsed.view === 'editar-roadmap'
+        || parsed.view === 'reportes-docente' || parsed.view === 'vista-docente'
+      if (teacherPreviewRef.current && !isTeacherPath) {
+        const keys = previewRouteKeysRef.current
+        setPendingNode(null)
+        setSelectedNode(null)
+        window.history.replaceState(null, '', buildAppPath('vista-docente', keys[keys.length - 1] ?? ''))
+        lastSyncedKey.current = 'preview|camino|'
+        setCurrentView('camino')
+        return
+      }
+      // Atrás/adelante entre pantallas del docente: reportes (con su pestaña) o la vista de estudiante de un roadmap.
+      if (parsed.view === 'reportes-docente') {
+        setPendingNode(null)
+        setSelectedNode(null)
+        setReportsTab(teacherReportTabFromSegment(parsed.tab))
+        setReportsTarget(old => old.ref === parsed.routeId ? old : { ref: parsed.routeId })
+        if (parsed.routeId) setTeacherEdit(editRefFromPreview(parsed.routeId))
+        setTeacherViewMode('reports')
+        setCurrentView('inicio')
+        return
+      }
+      if (parsed.view === 'vista-docente') {
+        if (!previewRouteKeysRef.current.includes(parsed.routeId)) setRouteId(parsed.routeId)
+        setSelectedNode(null)
+        setPendingNode(parsed.nodeId ? { routeId: parsed.routeId, nodeId: parsed.nodeId } : null)
+        setTeacherViewMode('student_preview')
+        setCurrentView('camino')
         return
       }
       if (parsed.view === 'leccion') {
@@ -811,7 +900,19 @@ function App() {
     if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
     if (parsed?.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
     if (parsed?.view === 'eventos') setEventoCodigo(parsed.event ?? '')
-    setTeacherEdit(parsed?.view === 'editar-roadmap' ? parsed.routeId : '')
+    setTeacherEdit(parsed?.view === 'editar-roadmap' ? parsed.routeId
+      : parsed?.view === 'vista-docente' || parsed?.view === 'reportes-docente' ? editRefFromPreview(parsed.routeId) : '')
+    // Un docente que inició sesión desde la URL de sus reportes o de su vista de estudiante vuelve a ella.
+    if (parsed?.view === 'reportes-docente') {
+      setReportsTab(teacherReportTabFromSegment(parsed.tab))
+      setReportsTarget({ ref: parsed.routeId })
+      setTeacherViewMode('reports')
+    }
+    if (parsed?.view === 'vista-docente') {
+      setRouteId(parsed.routeId)
+      if (parsed.nodeId) setPendingNode({ routeId: parsed.routeId, nodeId: parsed.nodeId })
+      setTeacherViewMode('student_preview')
+    }
     setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
   }
 
@@ -882,6 +983,7 @@ function App() {
       setSelectedGrade(null)
       setSelectedCourse(null)
       setTeacherViewMode('authoring')
+      setReportsTab('results')
 
       setErrorType('UNAUTHORIZED')
       setReloadKey(value => value + 1)
@@ -970,10 +1072,14 @@ function App() {
   if (student.role === 'DOCENTE' && teacherViewMode === 'reports') {
     return (
       <TeacherReportsView
+        roadmapRef={reportsTarget.ref}
         initialRouteId={reportsTarget.routeId}
         initialGrade={reportsTarget.grade}
+        teacherName={student.name}
+        tab={reportsTab}
+        onTabChange={setReportsTab}
         onBack={() => {
-          setReportsTarget({})
+          setReportsTarget({ ref: '' })
           setTeacherViewMode('authoring')
         }}
         onLogout={handleLogout}
@@ -988,7 +1094,9 @@ function App() {
         editRef={teacherEdit}
         onEditRefChange={setTeacherEdit}
         onOpenReports={(versionRouteId, gradeNum) => {
-          setReportsTarget({ routeId: versionRouteId, grade: gradeNum })
+          // Los reportes son del roadmap abierto en el panel: su slug (o id) queda en la URL.
+          setReportsTarget({ ref: teacherEdit || versionRouteId || '', routeId: versionRouteId, grade: gradeNum })
+          setReportsTab('results')
           setTeacherViewMode('reports')
         }}
         teacherName={student.name}
@@ -1020,7 +1128,8 @@ function App() {
   }
 
   // 2. Pantalla de selección de grado y materias de Primaria: aislada y enfocada
-  if (selectedGrade === null || selectedCourse === null) {
+  // (no en la vista de estudiante del docente: al recargar su URL el grado sale del propio roadmap).
+  if ((selectedGrade === null || selectedCourse === null) && !teacherPreview) {
     return (
       <>
         <GradeSelectView
@@ -1104,7 +1213,9 @@ function App() {
             rupi<span className="brand-dot">.</span>
           </span>
         </a>
-        <div className="school-label">MI ESPACIO</div>
+        {!teacherPreview && <div className="school-label">MI ESPACIO</div>}
+        {/* En la vista de estudiante del docente no hay pestañas: solo se ve el roadmap que está editando. */}
+        {!teacherPreview && (
         <nav className="main-nav" aria-label="Navegación principal">
           <button
             type="button"
@@ -1135,8 +1246,18 @@ function App() {
             <span>Tabla de Aula</span>
           </button>
         </nav>
+        )}
         <div className="sidebar-bottom">
           <div className="profile-top-group">
+            {teacherPreview ? (
+              <div className="profile-student-card is-static">
+                <StudentAvatar name={student.name} role={student.role} size="sm" showBadge />
+                <span className="profile-text-col">
+                  <b className="profile-student-name">{student.name}</b>
+                  <small className="profile-school-name">Docente</small>
+                </span>
+              </div>
+            ) : (
             <button
               type="button"
               className={`profile-student-card ${currentView === 'perfil' ? 'active-profile' : ''}`}
@@ -1157,6 +1278,7 @@ function App() {
                 </small>
               </span>
             </button>
+            )}
             <button
               className="profile-logout-btn"
               type="button"
@@ -1350,13 +1472,13 @@ function App() {
                     {selectedRoute ? selectedRoute.title : 'Mi ruta de aprendizaje'}
                   </h1>
                 </div>
-                {isCommunityRoadmap && routeSwitchActions}
+                {isCommunityRoadmap && !teacherPreview && routeSwitchActions}
               </div>
             </section>
             )}
 
             {/* Barra interactiva única para todas las rutas (RUPI y Comunidad): materias + Reto diario + Repasar y jugar + Cambiar roadmap */}
-            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && !isCommunityRoadmap && (
+            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && !isCommunityRoadmap && !teacherPreview && (
               <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
                 {!isCommunityRoadmap && (selectedGrade === 2 ? (() => {
                   const activeGrade2 = GRADE2_COURSES.find((c) => c.code === selectedCourse) ?? GRADE2_COURSES[0]
@@ -1497,7 +1619,11 @@ function App() {
                 id="route-not-found-title"
                 title="No encontramos esta ruta"
                 message="Revisa que el enlace esté bien escrito. Puede que la ruta ya no esté disponible o que no estés inscrito."
-                primary={{
+                primary={teacherPreview ? {
+                  label: 'Volver a Panel de Autoría',
+                  icon: <ArrowLeft size={16} aria-hidden="true" />,
+                  onClick: () => setTeacherViewMode('authoring'),
+                } : {
                   label: 'Volver a mis rutas',
                   icon: <ArrowLeft size={16} aria-hidden="true" />,
                   onClick: () => {
@@ -1505,7 +1631,7 @@ function App() {
                     setRouteId('')
                   },
                 }}
-                secondary={{
+                secondary={teacherPreview ? undefined : {
                   label: 'Explorar roadmaps',
                   icon: <Compass size={16} aria-hidden="true" />,
                   onClick: () => setCurrentView('explorar'),
@@ -1576,7 +1702,19 @@ function App() {
             )}
 
             {/* CASO B: Sin roadmap directo para la materia y grado (también sin inscripciones: ofrece explorar o usar un código) */}
-            {!isRoadmapAvailable && errorType !== 'NETWORK' && errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && (
+            {/* Vista de estudiante del docente con un roadmap todavía sin paradas. */}
+            {!isRoadmapAvailable && errorType !== 'NETWORK' && errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && teacherPreview && (
+              <section className="status-panel" role="status">
+                <h2>Este roadmap aún no tiene paradas</h2>
+                <p>Agrega paradas desde el Panel de Autoría para que tus estudiantes las vean aquí.</p>
+                <button type="button" className="status-action-btn" onClick={() => setTeacherViewMode('authoring')}>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                  <span>Volver a Panel de Autoría</span>
+                </button>
+              </section>
+            )}
+
+            {!isRoadmapAvailable && errorType !== 'NETWORK' && errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && !teacherPreview && (
               <section className="course-locked-panel" role="region" aria-labelledby="locked-course-title">
                 <div className="course-locked-card">
                   <div className="course-locked-mascot" aria-hidden="true">
