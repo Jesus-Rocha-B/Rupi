@@ -23,7 +23,9 @@ public class RupiAccessoriesService {
             String tipo,
             int costoExperiencia,
             boolean desbloqueado,
-            boolean equipado
+            boolean equipado,
+            /** Solo se gana en un evento (como Rupi Inca): no se regala ni se desbloquea con XP. */
+            boolean soloEvento
     ) {}
 
     public record StudentWardrobe(
@@ -55,7 +57,7 @@ public class RupiAccessoriesService {
         autoGrantFreeAccessories(studentId);
 
         String sql = """
-                SELECT a.id, a.codigo, a.nombre, a.descripcion, a.tipo, a.costo_experiencia,
+                SELECT a.id, a.codigo, a.nombre, a.descripcion, a.tipo, a.costo_experiencia, a.solo_evento,
                        CASE WHEN inv.usuario_id IS NOT NULL THEN 1 ELSE 0 END AS desbloqueado,
                        COALESCE(inv.equipado, 0) AS equipado
                 FROM gamificacion_accesorio a
@@ -73,7 +75,7 @@ public class RupiAccessoriesService {
     public AccessoryItem unlockAccessory(String studentId, String codigo) {
         var params = new MapSqlParameterSource("codigo", codigo);
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, codigo, nombre, descripcion, tipo, costo_experiencia
+                SELECT id, codigo, nombre, descripcion, tipo, costo_experiencia, solo_evento
                 FROM gamificacion_accesorio
                 WHERE codigo = :codigo AND activo = 1
                 """, params);
@@ -85,6 +87,7 @@ public class RupiAccessoriesService {
         var acc = rows.getFirst();
         String accId = (String) acc.get("id");
         int cost = ((Number) acc.get("costo_experiencia")).intValue();
+        boolean eventOnly = isTrue(acc.get("solo_evento"));
 
         // Verificar si ya está desbloqueado
         var checkParams = new MapSqlParameterSource("userId", studentId).addValue("accId", accId);
@@ -104,8 +107,13 @@ public class RupiAccessoriesService {
                     (String) acc.get("tipo"),
                     cost,
                     true,
-                    equipped
+                    equipped,
+                    eventOnly
             );
+        }
+
+        if (eventOnly) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este accesorio se gana en un evento de Rupi.");
         }
 
         // Verificar saldo de XP
@@ -129,6 +137,7 @@ public class RupiAccessoriesService {
                 (String) acc.get("tipo"),
                 cost,
                 true,
+                false,
                 false
         );
     }
@@ -203,7 +212,7 @@ public class RupiAccessoriesService {
 
     private List<AccessoryItem> getEquippedList(String studentId) {
         String sql = """
-                SELECT a.id, a.codigo, a.nombre, a.descripcion, a.tipo, a.costo_experiencia,
+                SELECT a.id, a.codigo, a.nombre, a.descripcion, a.tipo, a.costo_experiencia, a.solo_evento,
                        1 AS desbloqueado, 1 AS equipado
                 FROM gamificacion_inventario_usuario inv
                 JOIN gamificacion_accesorio a ON a.id = inv.accesorio_id
@@ -228,7 +237,7 @@ public class RupiAccessoriesService {
                 INSERT IGNORE INTO gamificacion_inventario_usuario (usuario_id, accesorio_id, equipado)
                 SELECT :userId, a.id, 0
                 FROM gamificacion_accesorio a
-                WHERE a.costo_experiencia = 0 AND a.activo = 1
+                WHERE a.costo_experiencia = 0 AND a.activo = 1 AND a.solo_evento = 0
                 """, params);
     }
 
@@ -241,7 +250,14 @@ public class RupiAccessoriesService {
                 rs.getString("tipo"),
                 rs.getInt("costo_experiencia"),
                 rs.getInt("desbloqueado") == 1,
-                rs.getInt("equipado") == 1
+                rs.getInt("equipado") == 1,
+                rs.getBoolean("solo_evento")
         );
+    }
+
+    private static boolean isTrue(Object value) {
+        if (value instanceof Boolean b) return b;
+        if (value instanceof Number n) return n.intValue() != 0;
+        return false;
     }
 }

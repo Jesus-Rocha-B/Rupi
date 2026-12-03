@@ -32,7 +32,9 @@ public class ClassroomLeaderboardService {
     public record EquippedSummary(
             String sombrero,
             String vestimenta,
-            String fondo
+            String fondo,
+            /** Skin completa ganada en un evento (por ejemplo RUPI_INCA); null si lleva el Rupi clásico. */
+            String skin
     ) {}
 
     public record LeaderboardEntry(
@@ -203,7 +205,7 @@ public class ClassroomLeaderboardService {
                                 calculateStudentXp(studentId),
                                 streakService.current(studentId).days(),
                                 streakService.current(studentId).activeToday(),
-                                new EquippedSummary(null, null, null)
+                                new EquippedSummary(null, null, null, null)
                         )),
                         myPrivacy,
                         activeBoardId,
@@ -256,7 +258,8 @@ public class ClassroomLeaderboardService {
             EquippedSummary equipped = new EquippedSummary(
                     userAccessories.get("SOMBRERO"),
                     userAccessories.get("VESTIMENTA"),
-                    userAccessories.get("FONDO")
+                    userAccessories.get("FONDO"),
+                    userAccessories.get("SKIN")
             );
 
             preEntries.add(new PreEntry(
