@@ -26,6 +26,24 @@ class TeacherRouteServiceTest {
     }
 
     @Test
+    void savesOnlyKnownBackgroundsOnAnOwnedRoute() {
+        when(repository.findRouteBackground("profesor-1", "r-1")).thenReturn(Optional.of("ayacucho"));
+        assertEquals("titicaca", service.updateRouteBackground("profesor-1", "r-1", " TITICACA "));
+        verify(repository).updateRouteBackground("profesor-1", "r-1", "titicaca");
+    }
+
+    @Test
+    void rejectsUnknownBackgroundAndOtherTeachersRoutes() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+            () -> service.updateRouteBackground("profesor-1", "r-1", "inventado")).getStatusCode());
+        verifyNoInteractions(repository);
+        when(repository.findRouteBackground("profesor-1", "r-1")).thenReturn(Optional.empty());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+            () -> service.updateRouteBackground("profesor-1", "r-1", "titicaca")).getStatusCode());
+        verify(repository, never()).updateRouteBackground(any(), any(), any());
+    }
+
+    @Test
     @DisplayName("Crea un roadmap exitosamente con título, grado y área válidos")
     void createRouteSuccess() {
         var req = new TeacherDtos.CreateRouteRequest("Lecturas de Huanta", "Ruta de comprensión lectora", 3, "COM");

@@ -16,6 +16,9 @@ public class TeacherRouteService {
     private static final int MAX_TITLE = 180;
     private static final Set<String> ACTIVITY_TYPES = Set.of("LECCION", "RETO", "CUESTIONARIO", "TARJETAS_MEMORIA", "INFOGRAFIA");
     private static final Set<String> RESOURCE_TYPES = Set.of("DOCUMENTO", "ENLACE", "PRESENTACION", "IMAGEN");
+    private static final Set<String> MAP_BACKGROUNDS = Set.of(
+            "ayacucho", "machu-picchu", "titicaca", "pacaya-samiria", "huacachina", "colca",
+            "nazca", "huascaran", "mancora", "vinicunca", "chanchan", "kuelap");
     private static final Pattern MATERIAL_DOWNLOAD = Pattern.compile("^/api/v1/materials/[A-Za-z0-9-]{1,64}/download$");
 
     private final TeacherRouteRepository repository;
@@ -52,6 +55,42 @@ public class TeacherRouteService {
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
+    }
+
+    public TeacherDtos.TeacherRouteDetail updateRouteMeta(String teacherId, String routeId, TeacherDtos.CreateRouteRequest req) {
+        if (req == null || req.title() == null || req.title().trim().length() < 3) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El título del roadmap es obligatorio y debe tener al menos 3 caracteres.");
+        }
+        if (req.title().trim().length() > 180) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El título del roadmap no puede superar los 180 caracteres.");
+        }
+        if (req.gradeNumber() == null || req.gradeNumber() < 0 || req.gradeNumber() > 6) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El grado escolar debe ser entre Libre / Multigrado y 6.° de primaria.");
+        }
+        if (req.areaCode() == null || req.areaCode().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe seleccionar un área curricular del CNEB.");
+        }
+        try {
+            repository.updateRouteMeta(teacherId, routeId, req);
+            return getRouteDetail(teacherId, routeId);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    public String getRouteBackground(String teacherId, String routeId) {
+        return repository.findRouteBackground(teacherId, routeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Roadmap no encontrado."));
+    }
+
+    public String updateRouteBackground(String teacherId, String routeId, String backgroundId) {
+        String clean = backgroundId == null ? "" : backgroundId.trim().toLowerCase(Locale.ROOT);
+        if (!MAP_BACKGROUNDS.contains(clean)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un paisaje válido.");
+        }
+        getRouteBackground(teacherId, routeId);
+        repository.updateRouteBackground(teacherId, routeId, clean);
+        return clean;
     }
 
     public String addNode(String teacherId, String routeId, TeacherDtos.CreateNodeRequest req) {

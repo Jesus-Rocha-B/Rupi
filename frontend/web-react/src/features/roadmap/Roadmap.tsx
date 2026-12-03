@@ -59,7 +59,7 @@ import {
 
 } from 'lucide-react'
 
-import { useMapBackground } from '../../utils/mapBackgrounds'
+import { getMapBackgroundById } from '../../utils/mapBackgrounds'
 
 
 
@@ -330,7 +330,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
   const [rupiMood, setRupiMood] = useState<'idle' | 'jumping' | 'cheering' | 'thinking'>('cheering')
 
 
-  const [mapBg] = useMapBackground(route.versionRouteId)
+  const mapBg = getMapBackgroundById(route.backgroundId)
   const [equippedAccessories] = useEquippedAccessories()
 
   // Separación vertical fija de 145px entre paradas a lo largo del sendero
@@ -551,7 +551,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
 
             )}
 
-            <span className="unit-progress-pill">
+            {route.category !== 'COMUNIDAD' && <span className="unit-progress-pill">
 
               <Award size={12} aria-hidden="true" />
 
@@ -565,7 +565,7 @@ export function Roadmap({ route, guideMessage, onGuideClick, onSelectNode }: Pro
 
               </span>
 
-            </span>
+            </span>}
 
           </div>
 

@@ -101,7 +101,7 @@ const guideMessages = [
   'Consulta los estados de tus actividades: disponible, en curso, completada o bloqueada.',
   '¡Tú marcas el ritmo! Cada paso cuenta.',
 ]
-type Failure = 'NETWORK' | 'UNAUTHORIZED' | 'EMPTY' | 'NOT_FOUND' | null
+type Failure = 'NETWORK' | 'UNAUTHORIZED' | 'EMPTY' | 'NOT_FOUND' | 'CODE_REQUIRED' | null
 
 function getCourseLabel(courseCode: string | null) {
   if (courseCode === 'COMUNICACION') return 'Comunicación'
@@ -502,6 +502,7 @@ function App() {
               completedNodes: detail.progress.completedNodes,
               totalNodes: detail.progress.totalNodes,
               lastVisitedAt: new Date().toISOString(),
+              category: detail.category ?? undefined,
             }
           ])
         }
@@ -518,7 +519,7 @@ function App() {
         // Tampoco limpia la ruta ni cambia el error: eso lo decide la carga vigente.
         if (stale() || isAbortError(error)) return
         const status = error instanceof ApiError ? error.status : 0
-        setErrorType(status === 401 ? 'UNAUTHORIZED' : status === 404 ? 'NOT_FOUND' : 'NETWORK')
+        setErrorType(status === 401 ? 'UNAUTHORIZED' : status === 404 ? 'NOT_FOUND' : status === 403 ? 'CODE_REQUIRED' : 'NETWORK')
         if (status === 401) {
           setSessionNotice(sessionEndMessage(error))
           setStudent(null)
@@ -773,6 +774,8 @@ function App() {
 
   // Roadmap disponible si la ruta seleccionada tiene paradas cargadas para interactuar
   const isRoadmapAvailable = Boolean(selectedRoute && selectedRoute.nodes && selectedRoute.nodes.length > 0)
+  const isCommunityRoadmap = selectedRoute?.category === 'COMUNIDAD'
+    || routes.some(r => r.versionRouteId === selectedRoute?.versionRouteId && r.category === 'COMUNIDAD')
 
   // Toda pantalla de carga debe ir acompañada de una carga nueva. Si solo se activaba `loading` y la ruta,
   // el grado y el curso no cambiaban (p. ej., volver a elegir la misma ruta), el efecto no se repetía y la app
@@ -1276,7 +1279,7 @@ function App() {
             {/* Mientras llega la ruta nueva, un encabezado esqueleto reserva el mismo alto. */}
             {routeBusy && <RouteHeadingSkeleton visible={routeSkeletonVisible} />}
             {/* Ruta inexistente: sin encabezado ni barra de materias, para no aparentar una ruta cargada. */}
-            {errorType !== 'NOT_FOUND' && !routeBusy && (
+            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && !routeBusy && (
             <section className="course-heading route-enter" aria-labelledby="course-title">
               <div className="course-heading-layout">
                 <div className="course-heading-main">
@@ -1310,9 +1313,9 @@ function App() {
             )}
 
             {/* Barra interactiva única para todas las rutas (RUPI y Comunidad): materias + Reto diario + Repasar y jugar + Cambiar roadmap */}
-            {errorType !== 'NOT_FOUND' && (
+            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && (
               <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
-                {selectedGrade === 2 ? (() => {
+                {!isCommunityRoadmap && (selectedGrade === 2 ? (() => {
                   const activeGrade2 = GRADE2_COURSES.find((c) => c.code === selectedCourse) ?? GRADE2_COURSES[0]
                   return (
                     <div className={`grade2-course-dropdown ${grade2MenuOpen ? 'is-open' : ''}`} ref={grade2MenuRef}>
@@ -1402,7 +1405,7 @@ function App() {
                       <span>Ciencia y Tecnología</span>
                     </button>
                   </>
-                )}
+                ))}
 
                 {/* Mismos botones que el encabezado de las rutas de comunidad (course-switch-tab review-nav + change-grade-btn). */}
                 <div className="course-heading-meta route-switch-actions">
@@ -1506,6 +1509,24 @@ function App() {
               />
             )}
 
+            {errorType === 'CODE_REQUIRED' && (
+              <NotFoundPanel
+                id="route-code-required-title"
+                title="Necesitas el código de tu profesor"
+                message="Esta ruta de la comunidad se abre cuando te unes con el código de clase. Pídeselo a tu docente e ingrésalo aquí."
+                primary={{
+                  label: 'Ingresar código',
+                  icon: <KeyRound size={16} aria-hidden="true" />,
+                  onClick: () => setJoinModalOpen(true),
+                }}
+                secondary={{
+                  label: 'Volver a mis roadmaps',
+                  icon: <Compass size={16} aria-hidden="true" />,
+                  onClick: () => setCurrentView('explorar'),
+                }}
+              />
+            )}
+
             {/* CASO A: Roadmap Habilitado para la materia y grado */}
             {isRoadmapAvailable && (
               <>
@@ -1551,7 +1572,7 @@ function App() {
             )}
 
             {/* CASO B: Sin roadmap directo para la materia y grado (también sin inscripciones: ofrece explorar o usar un código) */}
-            {!isRoadmapAvailable && errorType !== 'NETWORK' && errorType !== 'NOT_FOUND' && (
+            {!isRoadmapAvailable && errorType !== 'NETWORK' && errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && (
               <section className="course-locked-panel" role="region" aria-labelledby="locked-course-title">
                 <div className="course-locked-card">
                   <div className="course-locked-mascot" aria-hidden="true">

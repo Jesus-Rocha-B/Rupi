@@ -88,8 +88,26 @@ public final class LearningRouteDtos {
             List<RouteNode> nodes,
             CulturalContext culturalContext,
             Curriculum curriculum,
-            String slug
+            String slug,
+            String backgroundId,
+            String category
     ) {
+        public RouteDetailResponse(
+                UUID versionRouteId, String code, String title, Grade grade, Area area,
+                Enrollment enrollment, Progress progress, List<RouteNode> nodes,
+                CulturalContext culturalContext, Curriculum curriculum, String slug, String backgroundId
+        ) {
+            this(versionRouteId, code, title, grade, area, enrollment, progress, nodes,
+                    culturalContext, curriculum, slug, backgroundId, null);
+        }
+        public RouteDetailResponse(
+                UUID versionRouteId, String code, String title, Grade grade, Area area,
+                Enrollment enrollment, Progress progress, List<RouteNode> nodes,
+                CulturalContext culturalContext, Curriculum curriculum, String slug
+        ) {
+            this(versionRouteId, code, title, grade, area, enrollment, progress, nodes,
+                    culturalContext, curriculum, slug, null, null);
+        }
         public RouteDetailResponse(
                 UUID versionRouteId,
                 String code,

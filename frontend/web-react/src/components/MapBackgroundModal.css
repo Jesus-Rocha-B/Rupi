@@ -154,7 +154,7 @@
   color: #4a5d52;
   border: 1.5px solid #d9d0be;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
   white-space: nowrap;
 }
 
@@ -162,6 +162,11 @@
   background: #f3ece0;
   color: #173e30;
   border-color: #31724b;
+  transform: translateY(-1px);
+}
+
+.bg-filter-pill:active {
+  transform: translateY(1px);
 }
 
 .bg-filter-pill.active {
@@ -206,32 +211,58 @@
   text-align: left;
   background: #ffffff;
   border: 2px solid #ddd5c4;
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background-color 0.18s ease;
   box-shadow: 0 3px 0 #cdc2ad;
   position: relative;
   min-width: 0;
   min-height: 286px;
+  animation: bg-card-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bg-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .bg-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-4px);
   border-color: #31724b;
-  box-shadow: 0 6px 0 #cdc2ad;
+  box-shadow: 0 8px 18px rgba(23, 62, 48, 0.12), 0 4px 0 #31724b;
 }
 
 .bg-card:active {
-  transform: translateY(2px);
+  transform: translateY(1px);
   box-shadow: 0 1px 0 #cdc2ad;
+}
+
+.bg-card:disabled,
+.bg-card:disabled:hover {
+  cursor: wait;
+  transform: none;
+  box-shadow: 0 3px 0 #cdc2ad;
 }
 
 .bg-card.is-selected {
   border-color: #31724b;
-  box-shadow: 0 0 0 2px #31724b, 0 4px 0 #1b442f;
+  box-shadow: 0 0 0 2px #31724b, 0 5px 0 #1b442f;
   background: #fbfdfb;
+  animation: bg-card-select 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bg-card-select {
+  0% { transform: scale(0.985); }
+  55% { transform: scale(1.012); }
+  100% { transform: scale(1); }
 }
 
 .bg-card:focus-visible,
@@ -387,6 +418,56 @@
   line-height: 1.35;
 }
 
+.bg-footer-error {
+  display: block;
+  margin-bottom: 4px;
+  color: #a12919;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.bg-modal-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bg-modal-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 11px 18px;
+  border: 2px solid #31724b;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: #1e4b2f;
+  font: 800 14px var(--display-font, 'Nunito', system-ui, sans-serif);
+  box-shadow: 0 4px 0 #b7c7aa;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease;
+  white-space: nowrap;
+}
+
+.bg-modal-preview-btn:hover {
+  background: #eaf5eb;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #b7c7aa;
+}
+
+.bg-modal-preview-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+  transform: none;
+}
+
+.bg-modal-done-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+  transform: none;
+}
+
 .bg-modal-done-btn {
   display: inline-flex;
   align-items: center;
@@ -458,6 +539,12 @@
   .bg-modal-done-btn {
     justify-content: center;
   }
+  .bg-modal-footer-actions {
+    flex-wrap: wrap;
+  }
+  .bg-modal-footer-actions > button {
+    flex: 1 1 auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -468,4 +555,5 @@
   .bg-filter-pill,
   .bg-modal-close-btn,
   .bg-modal-done-btn { transition: none; }
+  .bg-modal-preview-btn { transition: none; }
 }

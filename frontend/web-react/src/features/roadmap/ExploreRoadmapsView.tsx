@@ -159,16 +159,23 @@ export function ExploreRoadmapsView({
       // Rutas oficiales creadas por RUPI (1.° a 6.° de primaria)
       return results.filter((r) => r.category !== 'COMUNIDAD')
     } else {
-      // En Comunidad: todos los roadmaps comunitarios creados por docentes y comunidad educativa
-      return results.filter((r) => r.category === 'COMUNIDAD' || (r.authorName && !r.authorName.includes('RUPI')))
+      // Las rutas docentes solo se muestran tras unirse con el código de clase.
+      return results.filter((r) =>
+        (r.category === 'COMUNIDAD' || (r.authorName && !r.authorName.includes('RUPI')))
+        && (r.isEnrolled || enrolledMap.has(r.versionRouteId)))
     }
-  }, [results, activeTab])
+  }, [results, activeTab, enrolledMap])
 
   // Manejar click en una tarjeta de ruta (si no está inscrita, inscribir primero y luego abrir)
   async function handleActionClick(route: RouteSearchResult) {
     const isEnrolled = route.isEnrolled || enrolledMap.has(route.versionRouteId)
     if (isEnrolled) {
       onSelectRoute(route.versionRouteId, route.gradeNumber, route.areaCode)
+      return
+    }
+
+    if (route.category === 'COMUNIDAD') {
+      setInlineError('Para entrar a este roadmap, ingresa el código que te dio tu profesor.')
       return
     }
 
@@ -418,7 +425,7 @@ export function ExploreRoadmapsView({
               <div className="teacher-code-titles">
                 <h2 className="teacher-code-title">¿Tienes un código de tu profesor?</h2>
                 <p className="teacher-code-desc">
-                  Ingresa el código que te dio tu maestro o maestra para desbloquear y entrar a su roadmap escolar (ejemplos: <strong>PROFCARLOS</strong>, <strong>DOCENTE2026</strong> o <strong>WARI2026</strong>).
+                  Ingresa el código que te dio tu maestro o maestra para entrar a su roadmap escolar.
                 </p>
               </div>
             </div>
@@ -496,9 +503,9 @@ export function ExploreRoadmapsView({
             <RupiCharacter mood={activeTab === 'COMUNIDAD' ? 'cheering' : 'thinking'} role="default" className="explore-empty-rupi" />
             {activeTab === 'COMUNIDAD' ? (
               <>
-                <h3>¡Explora las rutas de tu comunidad escolar!</h3>
+                <h3>Únete con el código de tu profesor</h3>
                 <p>
-                  No encontramos roadmaps publicados con los filtros actuales. Prueba seleccionando "Todos los grados" o ingresa el código de tu profesor en la casilla superior para acceder a su aula.
+                  Aquí aparecerán los roadmaps a los que ya te uniste. Escribe el código de clase arriba para agregar uno.
                 </p>
                 <div className="empty-actions">
                   {filterGrade !== null && (

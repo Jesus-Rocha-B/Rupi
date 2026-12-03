@@ -19,8 +19,10 @@ interface MapBackgroundModalProps {
   isOpen: boolean
   onClose: () => void
   currentBgId: string
-  onSelectBg: (bgId: string) => void
+  onSelectBg: (bgId: string) => Promise<void>
+  onPreviewRoute?: () => void
   routeTitle?: string
+  routeCode?: string | null
 }
 
 type FilterZone = 'todos' | 'sierra' | 'costa' | 'selva'
@@ -30,26 +32,36 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
   onClose,
   currentBgId,
   onSelectBg,
+  onPreviewRoute,
   routeTitle,
+  routeCode,
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<FilterZone>('todos')
   const [selectedBgId, setSelectedBgId] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const previewBgId = selectedBgId ?? currentBgId
 
   const handleClose = () => {
+    if (saving) return
     setSelectedBgId(null)
+    setSaveError('')
     onClose()
   }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
-        onClose()
+        if (!saving) {
+          setSelectedBgId(null)
+          setSaveError('')
+          onClose()
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, saving])
 
   if (!isOpen) return null
 
@@ -58,9 +70,18 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
     return bg.zone === selectedFilter
   })
 
-  const handleSelect = (bg: MapBackgroundTheme) => {
+  const handleSelect = async (bg: MapBackgroundTheme) => {
     setSelectedBgId(bg.id)
-    onSelectBg(bg.id)
+    setSaveError('')
+    setSaving(true)
+    try {
+      await onSelectBg(bg.id)
+    } catch {
+      setSelectedBgId(null)
+      setSaveError('No se pudo guardar el paisaje. Inténtalo de nuevo.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -86,7 +107,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
               </h2>
               <p className="bg-modal-subtitle">
                 {routeTitle
-                  ? <>Elige un paisaje para <strong>{routeTitle}</strong>. Verás el cambio al seleccionarlo.</>
+                  ? <>Elige un paisaje para <strong>{routeTitle}</strong>. Se aplica solo a este roadmap.</>
                   : 'Elige un paisaje para acompañar tu mapa de aprendizaje.'}
               </p>
             </div>
@@ -152,6 +173,7 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
                 type="button"
                 className={`bg-card ${isSelected ? 'is-selected' : ''}`}
                 onClick={() => handleSelect(bg)}
+                disabled={saving}
                 aria-pressed={isSelected}
               >
                 <div
@@ -191,18 +213,28 @@ export const MapBackgroundModal: React.FC<MapBackgroundModalProps> = ({
         {/* Pie del modal con confirmación y cierre */}
         <footer className="bg-modal-footer">
           <div className="bg-modal-footer-info">
+            {saveError && <span role="alert" className="bg-footer-error">{saveError}</span>}
             <span className="bg-footer-tip">
-              El paisaje seleccionado se aplica al momento. Puedes cambiarlo cuando quieras.
+              {saving ? 'Guardando el paisaje para tus estudiantes…' : <>Paisaje de esta ruta{routeCode ? ` (${routeCode})` : ''}. Abre su vista estudiantil para comprobarlo.</>}
             </span>
           </div>
-          <button
-            type="button"
-            className="bg-modal-done-btn"
-            onClick={onClose}
-          >
-            <Check size={18} aria-hidden="true" />
-            <span>Listo</span>
-          </button>
+          <div className="bg-modal-footer-actions">
+            {onPreviewRoute && (
+              <button type="button" className="bg-modal-preview-btn" onClick={onPreviewRoute} disabled={saving}>
+                <Compass size={18} aria-hidden="true" />
+                <span>Ver este roadmap</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="bg-modal-done-btn"
+              onClick={handleClose}
+              disabled={saving}
+            >
+              <Check size={18} aria-hidden="true" />
+              <span>Listo</span>
+            </button>
+          </div>
         </footer>
       </div>
     </div>

@@ -187,11 +187,31 @@ export const fetchTeacherRoutes = (signal?: AbortSignal) =>
 export const fetchTeacherRouteDetail = (routeId: string, signal?: AbortSignal) =>
   teacherRequest<TeacherRouteDetail>(`teacher/learning-routes/${encodeURIComponent(routeId)}`, { signal })
 
+export const fetchTeacherRouteBackground = (routeId: string, signal?: AbortSignal) =>
+  teacherRequest<{ backgroundId: string }>(`teacher/learning-routes/${encodeURIComponent(routeId)}/background`, { signal })
+
+export const updateTeacherRouteBackground = (routeId: string, backgroundId: string) =>
+  teacherRequest<{ backgroundId: string }>(`teacher/learning-routes/${encodeURIComponent(routeId)}/background`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backgroundId }),
+  })
+
 export const createTeacherRoute = (payload: CreateRoutePayload) =>
   teacherRequest<{ routeId: string; versionRouteId: string; title: string; state: string; message: string }>(
     'teacher/learning-routes',
     {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  )
+
+export const updateTeacherRoute = (routeId: string, payload: CreateRoutePayload) =>
+  teacherRequest<TeacherRouteDetail>(
+    `teacher/learning-routes/${encodeURIComponent(routeId)}`,
+    {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }

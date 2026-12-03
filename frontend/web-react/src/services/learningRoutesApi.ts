@@ -96,6 +96,8 @@ export interface Curriculum {
 
 export interface RouteDetail {
   versionRouteId: string
+  backgroundId?: string | null
+  category?: 'OFICIAL' | 'COMUNIDAD' | null
   /** Slug legible para la URL (rupi-matematica-2 o alias-k7x2q). El UUID sigue sirviendo. */
   slug?: string | null
   code?: string

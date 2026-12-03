@@ -57,6 +57,43 @@ public class TeacherRouteController {
         return service.getRouteDetail(teacherId, routeId);
     }
 
+    @PutMapping("/{routeId}")
+    public TeacherDtos.TeacherRouteDetail updateRouteMeta(
+            @PathVariable("routeId") String routeId,
+            @RequestBody TeacherDtos.CreateRouteRequest body,
+            HttpServletRequest request,
+            Principal principal
+    ) {
+        var teacher = requireTeacher(request);
+        String teacherId = principal != null ? principal.getName() : teacher.id();
+        return service.updateRouteMeta(teacherId, routeId, body);
+    }
+
+    @GetMapping("/{routeId}/background")
+    public Map<String, String> getBackground(
+            @PathVariable("routeId") String routeId,
+            HttpServletRequest request,
+            Principal principal
+    ) {
+        var teacher = requireTeacher(request);
+        String teacherId = principal != null ? principal.getName() : teacher.id();
+        return Map.of("backgroundId", service.getRouteBackground(teacherId, routeId));
+    }
+
+    @PutMapping("/{routeId}/background")
+    public Map<String, String> updateBackground(
+            @PathVariable("routeId") String routeId,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            Principal principal
+    ) {
+        var teacher = requireTeacher(request);
+        String teacherId = principal != null ? principal.getName() : teacher.id();
+        String bg = body != null ? body.get("backgroundId") : null;
+        String cleanBg = service.updateRouteBackground(teacherId, routeId, bg);
+        return Map.of("backgroundId", cleanBg);
+    }
+
     @PostMapping("/{routeId}/nodes")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, String> addNode(

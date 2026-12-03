@@ -105,7 +105,7 @@ public class TeacherRouteRepository {
                        (SELECT COALESCE(m.url_externa, m.clave_almacenamiento, '')
                         FROM aprendizaje_bloque_contenido b
                         LEFT JOIN recurso_archivo_multimedia m ON m.id = b.archivo_multimedia_id
-                        WHERE b.version_actividad_id = va.id AND (b.tipo = 'VIDEO' OR b.archivo_multimedia_id IS NOT NULL)
+                        WHERE b.version_actividad_id = va.id AND b.tipo = 'VIDEO'
                         ORDER BY b.numero_secuencia ASC LIMIT 1) AS video_url
                 FROM aprendizaje_nodo_ruta n
                 JOIN aprendizaje_version_actividad va ON va.id = n.version_actividad_id
@@ -197,6 +197,48 @@ public class TeacherRouteRepository {
                 "BORRADOR",
                 "Roadmap pedagógico creado exitosamente con código: " + routeCode
         );
+    }
+
+    public void updateRouteMeta(String teacherId, String routeId, TeacherDtos.CreateRouteRequest req) {
+        Integer owned = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM aprendizaje_ruta WHERE id = ? AND propietario_id = ? AND archivado_en IS NULL",
+                Integer.class, routeId, teacherId);
+        if (owned == null || owned == 0) {
+            throw new IllegalArgumentException("El roadmap solicitado no existe o no pertenece a su autoría.");
+        }
+        String catalogId = getActiveCatalogId();
+        String gradeId = getGradeIdByNumber(req.gradeNumber());
+        String areaId = getAreaIdByCode(req.areaCode(), catalogId);
+        jdbc.update("""
+                UPDATE aprendizaje_ruta
+                SET titulo = ?, descripcion = ?, actualizado_en = UTC_TIMESTAMP(6)
+                WHERE id = ? AND propietario_id = ?
+                """, req.title().trim(), req.description() != null ? req.description().trim() : null, routeId, teacherId);
+        jdbc.update("""
+                UPDATE aprendizaje_version_ruta
+                SET grado_id = ?, area_id = ?
+                WHERE ruta_id = ?
+                """, gradeId, areaId, routeId);
+    }
+
+    public void updateRouteBackground(String teacherId, String routeId, String backgroundId) {
+        jdbc.update("""
+                UPDATE aprendizaje_version_ruta vr
+                JOIN aprendizaje_ruta r ON r.id = vr.ruta_id
+                SET vr.fondo_paisaje = ?
+                WHERE r.id = ? AND r.propietario_id = ? AND r.archivado_en IS NULL
+                """, backgroundId, routeId, teacherId);
+    }
+
+    public java.util.Optional<String> findRouteBackground(String teacherId, String routeId) {
+        var list = jdbc.queryForList("""
+                SELECT COALESCE(NULLIF(vr.fondo_paisaje, ''), 'ayacucho')
+                FROM aprendizaje_version_ruta vr
+                JOIN aprendizaje_ruta r ON r.id = vr.ruta_id
+                WHERE r.id = ? AND r.propietario_id = ? AND r.archivado_en IS NULL
+                ORDER BY vr.creado_en DESC LIMIT 1
+                """, String.class, routeId, teacherId);
+        return list.stream().findFirst();
     }
 
     /**
@@ -561,7 +603,7 @@ public class TeacherRouteRepository {
                        (SELECT COALESCE(m.url_externa, m.clave_almacenamiento, '')
                         FROM aprendizaje_bloque_contenido b
                         LEFT JOIN recurso_archivo_multimedia m ON m.id = b.archivo_multimedia_id
-                        WHERE b.version_actividad_id = va.id AND (b.tipo = 'VIDEO' OR b.archivo_multimedia_id IS NOT NULL)
+                        WHERE b.version_actividad_id = va.id AND b.tipo = 'VIDEO'
                         ORDER BY b.numero_secuencia ASC LIMIT 1) AS video_url
                 FROM aprendizaje_nodo_ruta n
                 JOIN aprendizaje_version_ruta vr ON vr.id = n.version_ruta_id

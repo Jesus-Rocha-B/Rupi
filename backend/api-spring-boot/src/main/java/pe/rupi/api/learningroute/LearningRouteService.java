@@ -48,7 +48,7 @@ public class LearningRouteService {
                 resume == null ? null : resume.id());
         var curriculum = RouteCurriculum.build(repository.findCurriculumData(versionRouteId), nodes);
         return new RouteDetailResponse(route.versionRouteId(), route.code(), route.title(), route.grade(), route.area(),
-                enrollment, progress, nodes, culturalContext, curriculum, route.slug());
+                enrollment, progress, nodes, culturalContext, curriculum, route.slug(), route.backgroundId(), route.category());
     }
 
     /** Acepta el slug legible (rupi-matematica-2) o el UUID anterior de la versión de ruta. */
@@ -66,6 +66,10 @@ public class LearningRouteService {
     public RouteDetailResponse enroll(UUID studentId, UUID versionRouteId) {
         if (!repository.isPublishedRoute(versionRouteId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La ruta solicitada no existe o no está publicada.");
+        }
+        if (!repository.isStudentEnrolled(studentId, versionRouteId)
+                && !repository.canEnrollWithoutCode(studentId, versionRouteId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Para unirte a este roadmap necesitas el código de tu profesor.");
         }
         repository.enrollStudentInRoute(studentId, versionRouteId);
         return getForStudent(studentId, versionRouteId);

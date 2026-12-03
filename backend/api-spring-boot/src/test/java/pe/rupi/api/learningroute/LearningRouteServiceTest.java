@@ -39,6 +39,35 @@ class LearningRouteServiceTest {
         when(repository.findNodes(enrollment, route)).thenReturn(List.of());
         assertEquals(new Progress(0, 0), service.getForStudent(student, route).progress());
     }
+    @Test void enrolledStudentReceivesTheSavedRouteBackground() {
+        when(repository.findRouteForStudent(student, route)).thenReturn(Optional.of(
+            new LearningRouteRepository.RouteHeader(route, route, "R1", "Ruta", new Grade(2, "Segundo"),
+                new Area("MAT", "Matemática"), new Enrollment(enrollment, "ACTIVO", null), null, "titicaca")));
+        when(repository.findNodes(enrollment, route)).thenReturn(List.of());
+        assertEquals("titicaca", service.getForStudent(student, route).backgroundId());
+    }
+    @Test void communityRouteRequiresCodeForNewEnrollment() {
+        when(repository.isPublishedRoute(route)).thenReturn(true);
+        assertEquals(403, assertThrows(ResponseStatusException.class,
+                () -> service.enroll(student, route)).getStatusCode().value());
+        verify(repository, never()).enrollStudentInRoute(any(), any());
+    }
+    @Test void existingEnrollmentCanOpenCommunityRouteWithoutCodeAgain() {
+        when(repository.isPublishedRoute(route)).thenReturn(true);
+        when(repository.isStudentEnrolled(student, route)).thenReturn(true);
+        enrolled();
+        when(repository.findNodes(enrollment, route)).thenReturn(List.of());
+        assertNotNull(service.enroll(student, route));
+        verify(repository).enrollStudentInRoute(student, route);
+    }
+    @Test void officialOrOwnedRouteCanBeEnrolledWithoutCode() {
+        when(repository.isPublishedRoute(route)).thenReturn(true);
+        when(repository.canEnrollWithoutCode(student, route)).thenReturn(true);
+        enrolled();
+        when(repository.findNodes(enrollment, route)).thenReturn(List.of());
+        assertNotNull(service.enroll(student, route));
+        verify(repository).canEnrollWithoutCode(student, route);
+    }
     @Test void culturalContextIsIncludedWhenAvailable() {
         enrolled();
         when(repository.findNodes(enrollment, route)).thenReturn(List.of(node("COMPLETADO")));

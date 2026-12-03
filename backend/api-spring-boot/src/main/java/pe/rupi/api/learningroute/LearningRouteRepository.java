@@ -120,8 +120,12 @@ public class LearningRouteRepository {
                        g.numero_grado, g.nombre AS grade_name,
                        a.codigo AS area_code, a.nombre AS area_name,
                        i.id AS enrollment_id, i.estado AS enrollment_state,
-                       i.ultimo_nodo_visitado_id AS last_node_id
+                       i.ultimo_nodo_visitado_id AS last_node_id,
+                       COALESCE(NULLIF(vr.fondo_paisaje, ''), 'ayacucho') AS background_id,
+                       CASE WHEN r.codigo LIKE 'RO-DOC-%' OR author.nombre_usuario LIKE 'profesor%'
+                            THEN 'COMUNIDAD' ELSE 'OFICIAL' END AS category
                 """ + ENROLLMENT_FROM + """
+                LEFT JOIN identidad_cuenta_usuario author ON author.id = r.propietario_id
                 WHERE i.estudiante_id = :studentId
                   AND i.estado IN ('ACTIVO', 'COMPLETADO')
                   AND vr.estado = 'PUBLICADO'
@@ -144,7 +148,9 @@ public class LearningRouteRepository {
                     new Area(rs.getString("area_code"), rs.getString("area_name")),
                     new Enrollment(uuid(rs, "enrollment_id"), rs.getString("enrollment_state"),
                             nullableUuid(rs, "last_node_id")),
-                    rs.getString("route_slug")
+                    rs.getString("route_slug"),
+                    rs.getString("background_id"),
+                    rs.getString("category")
             ));
         });
     }
@@ -171,7 +177,22 @@ public class LearningRouteRepository {
         String sql = """
                 SELECT n.id AS node_id, n.numero_secuencia, va.titulo AS activity_title,
                        act.tipo AS activity_type, va.minutos_estimados,
-                       CASE WHEN va.estado <> 'PUBLICADO' OR act.archivado_en IS NOT NULL THEN 'BLOQUEADO' ELSE COALESCE(p.estado, CASE WHEN n.numero_secuencia = 1 THEN 'DISPONIBLE' ELSE 'BLOQUEADO' END) END AS progress_state,
+                       CASE
+                         WHEN va.estado <> 'PUBLICADO' OR act.archivado_en IS NOT NULL THEN 'BLOQUEADO'
+                         WHEN EXISTS (SELECT 1 FROM escuela_planificacion_ruta cal_any WHERE cal_any.version_ruta_id = n.version_ruta_id) THEN
+                           CASE
+                             WHEN COALESCE(p.estado, '') = 'COMPLETADO' THEN 'COMPLETADO'
+                             WHEN EXISTS (
+                               SELECT 1 FROM escuela_planificacion_ruta cal
+                               WHERE cal.version_ruta_id = n.version_ruta_id
+                                 AND cal.referencia_id = n.id
+                                 AND cal.inicia_en <= UTC_TIMESTAMP(6)
+                                 AND cal.termina_en >= UTC_TIMESTAMP(6)
+                             ) THEN COALESCE(NULLIF(p.estado, 'BLOQUEADO'), 'DISPONIBLE')
+                             ELSE 'BLOQUEADO'
+                           END
+                         ELSE COALESCE(p.estado, CASE WHEN n.numero_secuencia = 1 THEN 'DISPONIBLE' ELSE 'BLOQUEADO' END)
+                       END AS progress_state,
                        n.es_opcional, n.mapa_x, n.mapa_y
                 FROM aprendizaje_nodo_ruta n
                 JOIN aprendizaje_version_actividad va ON va.id = n.version_actividad_id
@@ -416,6 +437,10 @@ public class LearningRouteRepository {
                 LEFT JOIN aprendizaje_nodo_ruta n ON n.version_ruta_id = vr.id
                 WHERE vr.estado = 'PUBLICADO'
                   AND r.archivado_en IS NULL
+                  AND (
+                    (COALESCE(r.codigo, '') NOT LIKE 'RO-DOC-%' AND (prof_u.nombre_usuario IS NULL OR prof_u.nombre_usuario NOT LIKE 'profesor%'))
+                    OR i.id IS NOT NULL
+                  )
                 """);
 
         var params = new MapSqlParameterSource()
@@ -581,6 +606,24 @@ public class LearningRouteRepository {
                 WHERE vr.id = :versionRouteId AND vr.estado = 'PUBLICADO' AND r.archivado_en IS NULL
                 """;
         Integer count = jdbc.queryForObject(sql, new MapSqlParameterSource("versionRouteId", versionRouteId.toString()), Integer.class);
+        return count != null && count > 0;
+    }
+
+    public boolean canEnrollWithoutCode(UUID accountId, UUID versionRouteId) {
+        String sql = """
+                SELECT COUNT(*)
+                FROM aprendizaje_version_ruta vr
+                JOIN aprendizaje_ruta r ON r.id = vr.ruta_id
+                LEFT JOIN identidad_cuenta_usuario author ON author.id = r.propietario_id
+                WHERE vr.id = :versionRouteId
+                  AND (
+                    r.propietario_id = :accountId
+                    OR (COALESCE(r.codigo, '') NOT LIKE 'RO-DOC-%' AND (author.nombre_usuario IS NULL OR author.nombre_usuario NOT LIKE 'profesor%'))
+                  )
+                """;
+        Integer count = jdbc.queryForObject(sql, new MapSqlParameterSource()
+                .addValue("accountId", accountId.toString())
+                .addValue("versionRouteId", versionRouteId.toString()), Integer.class);
         return count != null && count > 0;
     }
 
@@ -753,8 +796,22 @@ public class LearningRouteRepository {
             Grade grade,
             Area area,
             Enrollment enrollment,
-            String slug
+            String slug,
+            String backgroundId,
+            String category
     ) {
+        public RouteHeader(
+                UUID versionRouteId, UUID routeId, String code, String title, Grade grade,
+                Area area, Enrollment enrollment, String slug, String backgroundId
+        ) {
+            this(versionRouteId, routeId, code, title, grade, area, enrollment, slug, backgroundId, null);
+        }
+        public RouteHeader(
+                UUID versionRouteId, UUID routeId, String code, String title, Grade grade,
+                Area area, Enrollment enrollment, String slug
+        ) {
+            this(versionRouteId, routeId, code, title, grade, area, enrollment, slug, null, null);
+        }
         public RouteHeader(
                 UUID versionRouteId,
                 UUID routeId,
@@ -783,7 +840,7 @@ public class LearningRouteRepository {
         }
 
         public RouteDetailResponse toResponse(Progress progress, List<RouteNode> nodes, CulturalContext culturalContext, Curriculum curriculum) {
-            return new RouteDetailResponse(versionRouteId, code, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum, slug);
+            return new RouteDetailResponse(versionRouteId, code, title, grade, area, enrollment, progress, nodes, culturalContext, curriculum, slug, backgroundId, category);
         }
     }
 }

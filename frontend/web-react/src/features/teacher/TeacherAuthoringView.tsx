@@ -10,23 +10,16 @@ import {
 
   BookOpen,
 
-  Send,
+  X,
 
   Sparkles,
 
   ArrowLeft,
-  ArrowRight,
   ExternalLink,
 
   GraduationCap,
 
   FileText,
-
-  MapPin,
-
-  Clock,
-
-  CheckCircle,
 
   Eye,
 
@@ -72,9 +65,17 @@ import {
 
   Palette,
 
+  Pencil,
+
+  EyeOff,
+
+  Layers,
+
 } from 'lucide-react'
 
-import { useMapBackground } from '../../utils/mapBackgrounds'
+import { quizRequest } from '../../services/quizzesApi'
+
+import { getMapBackgroundById } from '../../utils/mapBackgrounds'
 
 import { MapBackgroundModal } from '../../components/MapBackgroundModal'
 
@@ -84,7 +85,13 @@ import {
 
   fetchTeacherRouteDetail,
 
+  fetchTeacherRouteBackground,
+
+  updateTeacherRouteBackground,
+
   createTeacherRoute,
+
+  updateTeacherRoute,
 
   createTeacherNode,
 
@@ -134,6 +141,7 @@ import { CurriculumUpdateNotice } from './CurriculumUpdateNotice'
 import { NotFoundPanel } from '../../components/NotFoundPanel'
 
 import { teacherEditRef } from '../../routing/appPaths'
+import { routeIllustration } from '../../utils/routeIllustration'
 
 import './TeacherAuthoring.css'
 
@@ -189,13 +197,9 @@ const CNEB_GRADES = [
 
 
 function stateLabel(state: string) {
-
-  if (state === 'PUBLICADO') return '✓ Publicado'
-
-  if (state === 'PAUSADO') return '❚❚ En pausa'
-
-  return '✎ Borrador'
-
+  if (state === 'PUBLICADO') return 'Publicado'
+  if (state === 'PAUSADO') return 'En pausa'
+  return 'Borrador'
 }
 
 
@@ -208,16 +212,6 @@ function sanitizeActivityType(raw?: string): string {
   if (t.includes('TARJETA') || t.includes('MEMORIA')) return 'TARJETAS_MEMORIA'
   if (t.includes('INFO') || t.includes('GRAFIA')) return 'INFOGRAFIA'
   return 'LECCION'
-}
-
-function activityTypeLabel(raw?: string): string {
-  switch (sanitizeActivityType(raw)) {
-    case 'CUESTIONARIO': return 'Cuestionario'
-    case 'TARJETAS_MEMORIA': return 'Tarjetas de memoria'
-    case 'INFOGRAFIA': return 'Infografía'
-    case 'RETO': return 'Reto'
-    default: return 'Lección'
-  }
 }
 
 function toDatetimeLocal(iso: string | null | undefined): string {
@@ -277,12 +271,36 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
   // Modales
 
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [closingCreateModal, setClosingCreateModal] = useState(false)
+  const [newStopCount, setNewStopCount] = useState<number>(4)
+  const [newStopOpen, setNewStopOpen] = useState(false)
+  const [newGradeOpen, setNewGradeOpen] = useState(false)
+  const [newAreaOpen, setNewAreaOpen] = useState(false)
+  const newStopRef = useRef<HTMLDivElement>(null)
+  const newGradeRef = useRef<HTMLDivElement>(null)
+  const newAreaRef = useRef<HTMLDivElement>(null)
+  const [hideRouteExtras, setHideRouteExtras] = useState(false)
+  const [showEditMetaModal, setShowEditMetaModal] = useState(false)
+  const [closingEditMetaModal, setClosingEditMetaModal] = useState(false)
+  const [metaTitle, setMetaTitle] = useState('')
+  const [metaDescription, setMetaDescription] = useState('')
+  const [metaAreaCode, setMetaAreaCode] = useState('MAT')
+  const [metaGradeNumber, setMetaGradeNumber] = useState(3)
+  const [savingMeta, setSavingMeta] = useState(false)
+  const [metaError, setMetaError] = useState('')
+  const [metaAreaOpen, setMetaAreaOpen] = useState(false)
+  const [metaGradeOpen, setMetaGradeOpen] = useState(false)
+  const metaAreaRef = useRef<HTMLDivElement>(null)
+  const metaGradeRef = useRef<HTMLDivElement>(null)
 
   const [showAddNodeModal, setShowAddNodeModal] = useState(false)
 
   const [showBgModal, setShowBgModal] = useState(false)
+  const [showCalendarModal, setShowCalendarModal] = useState(false)
 
-  const [teacherMapBg, setTeacherMapBg] = useMapBackground(activeRouteDetail?.versionRouteId || activeRouteDetail?.routeId)
+  const [teacherBgId, setTeacherBgId] = useState('ayacucho')
+  const [teacherBgLoading, setTeacherBgLoading] = useState(false)
+  const teacherMapBg = getMapBackgroundById(teacherBgId)
 
 
 
@@ -310,6 +328,31 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
+  useEffect(() => {
+    const routeId = activeRouteDetail?.routeId
+    if (!routeId) return
+    const controller = new AbortController()
+    setTeacherBgId('ayacucho')
+    setTeacherBgLoading(true)
+    fetchTeacherRouteBackground(routeId, controller.signal)
+      .then(({ backgroundId }) => setTeacherBgId(backgroundId))
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setBanner({ type: 'error', message: 'No se pudo cargar el paisaje de este roadmap.' })
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTeacherBgLoading(false)
+      })
+    return () => controller.abort()
+  }, [activeRouteDetail?.routeId])
+
+  async function handleSelectBackground(backgroundId: string) {
+    if (!activeRouteDetail) return
+    const result = await updateTeacherRouteBackground(activeRouteDetail.routeId, backgroundId)
+    setTeacherBgId(result.backgroundId)
+  }
+
 
 
   // Estados de reorganización y Drag & Drop (HU-06)
@@ -330,9 +373,14 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
   // Estados de edición del nodo seleccionado
 
-  type NodeTab = 'detalles' | 'video' | 'preguntas' | 'materiales'
+  type NodeTab = 'detalles' | 'video' | 'preguntas' | 'flashcards' | 'materiales'
 
   const [activeNodeTab, setActiveNodeTab] = useState<NodeTab>('detalles')
+  const [nodeFlashcards, setNodeFlashcards] = useState<Array<{ id: string; question: string; answer: string; source: string }>>([])
+  const [flashcardFront, setFlashcardFront] = useState('')
+  const [flashcardBack, setFlashcardBack] = useState('')
+  const [flashcardBusy, setFlashcardBusy] = useState(false)
+  const [flashcardError, setFlashcardError] = useState('')
 
   const [loadingNodeDetail, setLoadingNodeDetail] = useState(false)
 
@@ -343,6 +391,8 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
   const [editMinutes, setEditMinutes] = useState<number>(15)
 
   const [editActivityType, setEditActivityType] = useState<string>('LECCION')
+  const [modalityOpen, setModalityOpen] = useState(false)
+  const modalityRef = useRef<HTMLDivElement>(null)
 
   const [editNoDateLimit, setEditNoDateLimit] = useState(true)
 
@@ -608,6 +658,34 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
   useEffect(() => {
+    if (!modalityOpen && !metaAreaOpen && !metaGradeOpen && !newStopOpen && !newGradeOpen && !newAreaOpen) return
+    function handleOutside(e: MouseEvent) {
+      if (modalityRef.current && !modalityRef.current.contains(e.target as Node)) setModalityOpen(false)
+      if (metaAreaRef.current && !metaAreaRef.current.contains(e.target as Node)) setMetaAreaOpen(false)
+      if (metaGradeRef.current && !metaGradeRef.current.contains(e.target as Node)) setMetaGradeOpen(false)
+      if (newStopRef.current && !newStopRef.current.contains(e.target as Node)) setNewStopOpen(false)
+      if (newGradeRef.current && !newGradeRef.current.contains(e.target as Node)) setNewGradeOpen(false)
+      if (newAreaRef.current && !newAreaRef.current.contains(e.target as Node)) setNewAreaOpen(false)
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setModalityOpen(false)
+        setMetaAreaOpen(false)
+        setMetaGradeOpen(false)
+        setNewStopOpen(false)
+        setNewGradeOpen(false)
+        setNewAreaOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [modalityOpen, metaAreaOpen, metaGradeOpen, newStopOpen, newGradeOpen, newAreaOpen])
+
+  useEffect(() => {
 
     if (selectedRouteId && selectedNode?.id) {
 
@@ -628,12 +706,20 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
     try {
 
       const detail = await fetchTeacherNodeDetail(routeId, nodeId)
+      if (activeRouteDetail?.versionRouteId) {
+        quizRequest<Array<{ id: string; question: string; answer: string; source: string }>>(
+          `teacher/routes/${activeRouteDetail.versionRouteId}/nodes/${nodeId}/flashcards`,
+          'GET'
+        )
+          .then((cards) => setNodeFlashcards(cards))
+          .catch(() => setNodeFlashcards([]))
+      }
 
       setEditTitle(detail.title || '')
 
       setEditInstructions(detail.instructions || '')
 
-      setEditActivityType(detail.activityType || 'LECCION')
+      setEditActivityType('RETO')
 
       setEditMinutes(detail.estimatedMinutes || 15)
 
@@ -770,17 +856,12 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
   function handleQuestionPointsChange(index: number, points: number) {
-
+    const clamped = Math.min(15, Math.max(1, Number.isFinite(points) ? Math.round(points) : 10))
     setEditQuestions((prev) => {
-
       const copy = [...prev]
-
-      copy[index] = { ...copy[index], points }
-
+      copy[index] = { ...copy[index], points: clamped }
       return copy
-
     })
-
   }
 
 
@@ -888,22 +969,6 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
       return copy
 
     })
-
-  }
-
-
-
-  function setQuickDateRange(days: number) {
-
-    const now = new Date()
-
-    const end = new Date(now.getTime() + days * 24 * 60 * 60 * 1000)
-
-    setEditAvailableFrom(toDatetimeLocal(now.toISOString()))
-
-    setEditLockedFrom(toDatetimeLocal(end.toISOString()))
-
-    setEditNoDateLimit(false)
 
   }
 
@@ -1122,12 +1187,21 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
       options?: string[]
       correctAnswer?: string
       explanation?: string
+      questions?: Array<{
+        challengeQuestion: string
+        options?: string[]
+        correctAnswer?: string
+        explanation?: string
+      }>
+      flashcards?: Array<{ front: string; back: string }>
     }[] = []
+
+    const targetStopCount = Math.max(1, Math.min(10, Number.isFinite(newStopCount) ? Math.round(newStopCount) : 4))
 
     try {
       if (hasAiFiles) {
         setAiGenerating(true)
-        const generated = await generateRoadmapFromFile(aiFiles, newGrade, newArea)
+        const generated = await generateRoadmapFromFile(aiFiles, newGrade, newArea, targetStopCount)
         setAiGenerating(false)
 
         if (!finalTitle) {
@@ -1143,17 +1217,31 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
           finalArea = generated.subjectCode
         }
         if (generated.stops && generated.stops.length > 0) {
-          stopsToCreate = generated.stops.map((s) => ({
+          stopsToCreate = generated.stops.slice(0, 10).map((s) => ({
             title: s.title,
             description: s.description || s.challengeQuestion,
-            activityType: s.activityType,
+            activityType: 'RETO',
             sourceDocuments: s.sourceDocuments,
             challengeQuestion: s.challengeQuestion,
             options: s.options,
             correctAnswer: s.correctAnswer,
             explanation: s.explanation,
+            questions: s.questions,
+            flashcards: s.flashcards,
           }))
         }
+      } else {
+        stopsToCreate = Array.from({ length: targetStopCount }, (_, i) => ({
+          title: `Nivel ${i + 1}`,
+          description: finalDescription || `Actividad del nivel ${i + 1} de ${finalTitle || 'la ruta'}.`,
+          activityType: 'RETO',
+          flashcards: [
+            {
+              front: `Concepto clave del Nivel ${i + 1}`,
+              back: finalDescription || `Repasa los aprendizajes principales de ${finalTitle || 'este nivel'}.`,
+            },
+          ],
+        }))
       }
 
       if (!finalTitle) {
@@ -1193,24 +1281,9 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
               estimatedMinutes: 15,
             })
 
-            // Asociar documentos fuente (fuentes de las que se deriva este nodo)
+            // Asociar todos los documentos cargados como recursos en cada nivel
             if (nodeRes?.nodeId && uploadedMaterialsMap.size > 0) {
-              let matchingMaterials: UploadMaterialResult[] = []
-              if (stop.sourceDocuments && stop.sourceDocuments.length > 0) {
-                for (const srcDoc of stop.sourceDocuments) {
-                  const cleanSrc = srcDoc.toLowerCase().trim()
-                  const found = Array.from(uploadedMaterialsMap.entries()).find(([name]) =>
-                    name === cleanSrc || name.includes(cleanSrc) || cleanSrc.includes(name)
-                  )
-                  if (found && !matchingMaterials.some((m) => m.id === found[1].id)) {
-                    matchingMaterials.push(found[1])
-                  }
-                }
-              }
-              if (matchingMaterials.length === 0) {
-                // Si la parada sintetiza todas las fuentes o no hubo nombre específico, asociar todos los documentos cargados
-                matchingMaterials = Array.from(uploadedMaterialsMap.values())
-              }
+              const matchingMaterials = Array.from(uploadedMaterialsMap.values())
 
               for (const mat of matchingMaterials) {
                 try {
@@ -1231,56 +1304,104 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
               }
             }
 
-            // Crear y asociar las preguntas interactivas generadas por IA
-            if (nodeRes?.nodeId && stop.challengeQuestion) {
-              let matchedIdx = -1
-              const normTarget = (stop.correctAnswer || '').trim().toLowerCase()
-              if (stop.options && stop.options.length > 0) {
-                matchedIdx = stop.options.findIndex((opt) => opt.trim().toLowerCase() === normTarget)
-                if (matchedIdx === -1 && normTarget) {
-                  if (/^[a-d]$/i.test(normTarget)) {
-                    matchedIdx = normTarget.charCodeAt(0) - 97
-                  } else if (/^[1-9]$/.test(normTarget)) {
-                    matchedIdx = parseInt(normTarget, 10) - 1
+            // Crear y asociar las preguntas interactivas generadas por IA (1 o varias según el contenido)
+            const rawQuestions =
+              stop.questions && stop.questions.length > 0
+                ? stop.questions
+                : stop.challengeQuestion
+                ? [
+                    {
+                      challengeQuestion: stop.challengeQuestion,
+                      options: stop.options,
+                      correctAnswer: stop.correctAnswer,
+                      explanation: stop.explanation,
+                    },
+                  ]
+                : []
+
+            if (nodeRes?.nodeId && rawQuestions.length > 0) {
+              const questionsPayload: TeacherQuestion[] = rawQuestions.map((rq, qIdx) => {
+                let matchedIdx = -1
+                const normTarget = (rq.correctAnswer || '').trim().toLowerCase()
+                if (rq.options && rq.options.length > 0) {
+                  matchedIdx = rq.options.findIndex((opt) => opt.trim().toLowerCase() === normTarget)
+                  if (matchedIdx === -1 && normTarget) {
+                    if (/^[a-d]$/i.test(normTarget)) {
+                      matchedIdx = normTarget.charCodeAt(0) - 97
+                    } else if (/^[1-9]$/.test(normTarget)) {
+                      matchedIdx = parseInt(normTarget, 10) - 1
+                    }
+                  }
+                  if (matchedIdx < 0 || matchedIdx >= rq.options.length) {
+                    matchedIdx = 0
                   }
                 }
-                if (matchedIdx < 0 || matchedIdx >= stop.options.length) {
-                  matchedIdx = 0
-                }
-              }
-
-              const opts = (stop.options && stop.options.length > 0)
-                ? stop.options.map((opt, oIdx) => ({
-                    sequence: oIdx + 1,
-                    text: opt,
-                    isCorrect: oIdx === matchedIdx,
-                  }))
-                : [
-                    { sequence: 1, text: 'Verdadero', isCorrect: true },
-                    { sequence: 2, text: 'Falso', isCorrect: false },
-                  ]
-
-              const questionsPayload: TeacherQuestion[] = [
-                {
-                  sequence: 1,
+                const opts =
+                  rq.options && rq.options.length > 0
+                    ? rq.options.map((opt, oIdx) => ({
+                        sequence: oIdx + 1,
+                        text: opt,
+                        isCorrect: oIdx === matchedIdx,
+                      }))
+                    : [
+                        { sequence: 1, text: 'Verdadero', isCorrect: true },
+                        { sequence: 2, text: 'Falso', isCorrect: false },
+                      ]
+                return {
+                  sequence: qIdx + 1,
                   type: 'OPCION_UNICA',
-                  statement: stop.challengeQuestion,
-                  explanation: stop.explanation || '¡Excelente trabajo repasando los conceptos aprendidos!',
+                  statement: rq.challengeQuestion,
+                  explanation: rq.explanation || '¡Excelente trabajo repasando los conceptos aprendidos!',
                   points: 10,
                   options: opts,
-                },
-              ]
+                }
+              })
 
               try {
                 await updateTeacherNode(res.routeId, nodeRes.nodeId, {
                   title: stop.title.trim() || 'Parada Didáctica',
                   instructions: stop.description?.trim() || undefined,
-                  activityType: validActivityType,
+                  activityType: 'RETO',
                   estimatedMinutes: 15,
                   questions: questionsPayload,
                 })
               } catch (qErr) {
                 console.error('Error guardando preguntas asociadas a la parada:', qErr)
+              }
+            }
+
+            // Crear flashcards por cada nivel
+            if (nodeRes?.nodeId && res.versionRouteId) {
+              const cardsToSave =
+                stop.flashcards && stop.flashcards.length > 0
+                  ? stop.flashcards
+                  : rawQuestions.length > 0
+                  ? rawQuestions.slice(0, 2).map((rq) => ({
+                      front: rq.challengeQuestion,
+                      back: rq.correctAnswer || rq.explanation || stop.description || stop.title,
+                    }))
+                  : [
+                      {
+                        front: `Idea clave: ${stop.title}`,
+                        back: stop.description || `Repasa los conceptos principales de ${stop.title}.`,
+                      },
+                    ]
+
+              for (const fc of cardsToSave) {
+                if (!fc.front?.trim() || !fc.back?.trim()) continue
+                try {
+                  await quizRequest(
+                    `teacher/routes/${res.versionRouteId}/nodes/${nodeRes.nodeId}/flashcards`,
+                    'POST',
+                    {
+                      question: fc.front.trim(),
+                      answer: fc.back.trim(),
+                      source: `Parada: ${stop.title}`,
+                    }
+                  )
+                } catch (fcErr) {
+                  console.error('Error creando flashcard del nivel:', fcErr)
+                }
               }
             }
           } catch (nodeErr) {
@@ -1670,13 +1791,13 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
 
-      {/* Banner de retroalimentación */}
+      {/* Banner de error */}
 
-      {banner && (
+      {banner && banner.type === 'error' && (
 
         <div className={`teacher-banner ${banner.type}`} role="alert">
 
-          {banner.type === 'success' ? <CheckCircle size={20} /> : <BookOpen size={20} />}
+          <BookOpen size={20} />
 
           <p>{banner.message}</p>
 
@@ -1819,136 +1940,88 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                 <div className="teacher-routes-grid">
 
                   {routes.map((r) => (
-
                     <article key={r.routeId} className="teacher-route-card">
-
-                      <div className="card-top-row">
-
-                        <span className={`state-pill ${r.state.toLowerCase()}`}>
-
-                          {stateLabel(r.state)}
-
-                        </span>
-
-                        <span className="grade-badge">{r.gradeNumber === 0 ? "Libre / Multigrado" : r.gradeName}</span>
-
-                      </div>
-
-
-
-                      <h4 className="card-route-title">{r.title}</h4>
-
-                      <p className="card-route-desc">
-
-                        {r.description || 'Sin descripción curricular.'}
-
-                      </p>
-
-
-
-                      {/* Código de acceso e inscripción escolar */}
-
-                      {r.code && (
-
-                        <div className="card-code-strip">
-
-                          <KeyRound size={14} className="code-key-icon" aria-hidden="true" />
-
-                          <span className="card-code-label">Código:</span>
-
-                          <code className="card-code-value">{r.code}</code>
-
-                          <button
-
-                            type="button"
-
-                            className="card-code-copy-btn"
-
-                            onClick={(e) => {
-
-                              e.stopPropagation()
-
-                              handleCopyCode(r.code!)
-
-                            }}
-
-                            title="Copiar código de clase para tus estudiantes"
-
-                          >
-
-                            {copiedCode === r.code ? (
-
-                              <>
-
-                                <Check size={12} className="copied-check" />
-
-                                <span>Copiado</span>
-
-                              </>
-
-                            ) : (
-
-                              <>
-
-                                <Copy size={12} />
-
-                                <span>Copiar</span>
-
-                              </>
-
-                            )}
-
-                          </button>
-
+                      <div className="teacher-route-card-cover">
+                        <img
+                          src={routeIllustration(r.title, r.areaName)}
+                          alt=""
+                          className="teacher-route-cover-img"
+                          loading="lazy"
+                        />
+                        <div className="teacher-route-cover-overlay">
+                          <span className={`state-pill ${r.state.toLowerCase()}`}>
+                            {stateLabel(r.state)}
+                          </span>
                         </div>
-
-                      )}
-
-
-
-                      <div className="card-meta-row">
-
-                        <span className="area-pill">{r.areaName}</span>
-
-                        <span className="stops-count">
-
-                          <MapPin size={14} aria-hidden="true" />
-
-                          <strong>{r.totalNodes}</strong> paradas
-
-                        </span>
-
                       </div>
 
+                      <div className="teacher-route-card-body">
+                        <h4 className="card-route-title">{r.title}</h4>
+                        <div className="card-tags-row">
+                          <span className="area-pill">{r.areaName}</span>
+                          <span className="grade-badge">
+                            {r.gradeNumber === 0 ? 'Libre / Multigrado' : r.gradeName}
+                          </span>
+                        </div>
+                        <p className="card-route-desc">
+                          {r.description && r.description.trim() !== '-' ? r.description : 'Sin descripción curricular.'}
+                        </p>
 
+                        {/* Código de acceso e inscripción escolar */}
+                        {r.code && (
+                          <div className="card-code-strip">
+                            <KeyRound size={14} className="code-key-icon" aria-hidden="true" />
+                            <span className="card-code-label">Código:</span>
+                            <code className="card-code-value">{r.code}</code>
+                            <button
+                              type="button"
+                              className="card-code-copy-btn"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleCopyCode(r.code!)
+                              }}
+                              title="Copiar código de clase para tus estudiantes"
+                            >
+                              {copiedCode === r.code ? (
+                                <>
+                                  <Check size={12} className="copied-check" />
+                                  <span>Copiado</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} />
+                                  <span>Copiar</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
 
-                      <div className="card-actions-row" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', width: '100%', marginTop: 'auto' }}>
-                        <button
-                          type="button"
-                          className="open-editor-btn"
-                          style={{ flex: 1, minWidth: 0, width: 'auto' }}
-                          onClick={() => openRouteForEdit(r)}
-                        >
-                          <BookOpen size={16} aria-hidden="true" />
-                          <span>Editar Roadmap y Paradas</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="card-delete-btn"
-                          style={{ flexShrink: 0, width: '44px', height: '44px' }}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setRouteToDelete({ routeId: r.routeId, title: r.title })
-                          }}
-                          title="Eliminar este roadmap"
-                          aria-label={`Eliminar roadmap ${r.title}`}
-                        >
-                          <Trash2 size={16} aria-hidden="true" />
-                        </button>
+                        <div className="card-actions-row" style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', width: '100%', marginTop: 'auto' }}>
+                          <button
+                            type="button"
+                            className="open-editor-btn"
+                            style={{ flex: 1, minWidth: 0, width: 'auto' }}
+                            onClick={() => openRouteForEdit(r)}
+                          >
+                            <span>Editar Roadmap y Paradas</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="card-delete-btn"
+                            style={{ flexShrink: 0, width: '44px', height: '44px' }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setRouteToDelete({ routeId: r.routeId, title: r.title })
+                            }}
+                            title="Eliminar este roadmap"
+                            aria-label={`Eliminar roadmap ${r.title}`}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
-
                     </article>
-
                   ))}
 
                 </div>
@@ -1963,7 +2036,11 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
           /* Vista: Editor de Roadmap y Adjuntos */
 
-          <section className="teacher-editor-layout" aria-label={`Editando ${activeRouteDetail.title}`}>
+          <section
+            key={activeRouteDetail.routeId}
+            className="teacher-editor-layout"
+            aria-label={`Editando ${activeRouteDetail.title}`}
+          >
 
             <div className="editor-top-nav">
 
@@ -1986,51 +2063,36 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
               <div className="editor-status-box">
-
-                <span className={`state-pill ${activeRouteDetail.state.toLowerCase()}`}>
-
-                  {activeRouteDetail.state === 'PUBLICADO' ? '✓ Publicado para Alumnos' : stateLabel(activeRouteDetail.state)}
-
-                </span>
+                <button
+                  type="button"
+                  className="teacher-calendar-btn"
+                  onClick={() => setShowCalendarModal(true)}
+                  title="Abrir calendario del aula para editar fechas"
+                >
+                  <Calendar size={16} aria-hidden="true" />
+                  <span>Calendario</span>
+                </button>
 
                 {activeRouteDetail.state === 'PUBLICADO' ? (
-
                   <button
-
                     type="button"
-
-                    className="pause-cta-btn"
-
-                    onClick={handlePauseRoute}
-
-                    title="Tus estudiantes dejan de ver la ruta hasta que la vuelvas a publicar. Su avance se conserva."
-
-                  >
-
-                    <PauseCircle size={16} aria-hidden="true" />
-
-                    <span>Pausar para mis Estudiantes</span>
-
-                  </button>
-
-                ) : (
-
-                  <button
-
-                    type="button"
-
                     className="publish-cta-btn"
-
-                    onClick={handlePublishRoute}
-
+                    onClick={handlePauseRoute}
+                    title="Roadmap activo. Haz clic para ponerlo en pausa."
                   >
-
-                    <Send size={16} aria-hidden="true" />
-
-                    <span>{activeRouteDetail.state === 'PAUSADO' ? 'Volver a publicar' : 'Publicar para mis Estudiantes'}</span>
-
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    <span>Activo</span>
                   </button>
-
+                ) : (
+                  <button
+                    type="button"
+                    className="pause-cta-btn"
+                    onClick={handlePublishRoute}
+                    title="Roadmap en pausa. Haz clic para activarlo."
+                  >
+                    <PauseCircle size={16} aria-hidden="true" />
+                    <span>En pausa</span>
+                  </button>
                 )}
 
                 <button
@@ -2042,13 +2104,8 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                   <Trash2 size={16} aria-hidden="true" />
                   <span>Eliminar Roadmap</span>
                 </button>
-
-
               </div>
-
             </div>
-
-
 
             {/* HU-51: aviso cuando una resolución ministerial retiró el catálogo de la ruta */}
             <CurriculumUpdateNotice
@@ -2059,21 +2116,6 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
             <div className="roadmap-editor-layout">
               <div className="roadmap-editor-left">
-                <div className="roadmap-calendar-col">
-
-                <RouteCalendar
-
-                  key={activeRouteDetail.versionRouteId}
-
-                  routeId={activeRouteDetail.versionRouteId}
-
-                  teacher
-
-                  compact
-
-                />
-
-              </div>
                 <div className="editor-stops-panel">
 
                 <div className="stops-panel-header">
@@ -2252,47 +2294,16 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                             <h4 className="stop-title">{n.title}</h4>
 
                             <div className="stop-meta">
-
-                              <span className="stop-type" title={n.activityType}>{activityTypeLabel(n.activityType)}</span>
-
-                              <span className="stop-time">
-
-                                <Clock size={12} aria-hidden="true" />
-
-                                {n.estimatedMinutes || 10} min
-
-                              </span>
-
-                              {n.resources.length > 0 ? (
+                              {n.resources.length > 0 && (
                                 <span className="stop-meta-pill doc-source" title={`Fuentes base: ${n.resources.map((r) => r.title).join(", ")}`}>
                                   <FileText size={11} aria-hidden="true" /> {n.resources.length === 1 ? "1 doc" : `${n.resources.length} docs`}
                                 </span>
-                              ) : (
-                                <span className="stop-attachments" title="Sin documentos adjuntos">
-                                  <FileText size={12} aria-hidden="true" /> 0 docs
-                                </span>
                               )}
-
                               {n.videoUrl && (
-
                                 <span className="stop-meta-pill video" title="Tiene video configurado">
-
                                   <Video size={11} aria-hidden="true" /> Video
-
                                 </span>
-
                               )}
-
-                              {(n.availableFrom || n.lockedFrom) && (
-
-                                <span className="stop-meta-pill date" title="Acceso con fechas programadas">
-
-                                  <Calendar size={11} aria-hidden="true" /> Fechas
-
-                                </span>
-
-                              )}
-
                             </div>
 
                           </div>
@@ -2406,22 +2417,55 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                       type="button"
                       className="roadmap-bg-selector-pill"
                       onClick={() => setShowBgModal(true)}
+                      disabled={teacherBgLoading}
                       title={`Cambiar paisaje peruano para este roadmap (actual: ${teacherMapBg.name})`}
                     >
                       <Palette size={13} aria-hidden="true" />
                       <span>Paisaje: <strong>{teacherMapBg.region}</strong></span>
                     </button>
 
+                    <button
+                      type="button"
+                      className="roadmap-bg-selector-pill"
+                      onClick={() => {
+                        setMetaTitle(activeRouteDetail.title || '')
+                        setMetaDescription(activeRouteDetail.description || '')
+                        setMetaAreaCode(activeRouteDetail.area.code || 'MAT')
+                        setMetaGradeNumber(activeRouteDetail.grade.number ?? 0)
+                        setMetaError('')
+                        setMetaAreaOpen(false)
+                        setMetaGradeOpen(false)
+                        setShowEditMetaModal(true)
+                      }}
+                      title="Editar título, descripción, curso y grado del roadmap"
+                    >
+                      <Pencil size={13} aria-hidden="true" />
+                      <span>Editar</span>
+                    </button>
+
                   </div>
 
                   <h2 className="roadmap-hero-title">{activeRouteDetail.title}</h2>
 
-                  <p className="roadmap-hero-desc">{activeRouteDetail.description || 'Sin descripción curricular.'}</p>
+                  <div className="roadmap-desc-row">
+                    <p className="roadmap-hero-desc">{activeRouteDetail.description || 'Sin descripción curricular.'}</p>
+                    <button
+                      type="button"
+                      className="roadmap-bg-selector-pill roadmap-toggle-info-btn"
+                      onClick={() => setHideRouteExtras((v) => !v)}
+                      title={hideRouteExtras ? 'Mostrar código de inscripción, reportes y vista de estudiantes' : 'Ocultar código de inscripción, reportes y vista de estudiantes'}
+                    >
+                      {hideRouteExtras ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+                      <span>{hideRouteExtras ? 'Mostrar info' : 'Ocultar info'}</span>
+                    </button>
+                  </div>
 
                 </div>
 
 
 
+                {!hideRouteExtras && (
+                  <>
                 {/* Código de clase e inscripción escolar */}
 
                 {activeRouteDetail.code && (
@@ -2535,6 +2579,8 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                   </button>
 
                 </div>
+                  </>
+                )}
 
 
 
@@ -2559,33 +2605,15 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                       </div>
 
                       <div className="stop-header-actions-group">
-
-                        <div className="stop-header-status">
-
-                          <span className="stop-type-pill">{editActivityType === 'LECCION' ? 'Lección Interactiva' : 'Reto Pedagógico'}</span>
-
-                          <span className="stop-time-pill">{editMinutes} min estimados</span>
-
-                        </div>
-
                         <button
-
                           type="button"
-
-                          className="delete-current-node-btn"
-
+                          className="delete-roadmap-nav-btn"
                           onClick={() => setNodeToDelete(selectedNode)}
-
                           title="Eliminar esta parada didáctica del roadmap"
-
                         >
-
-                          <Trash2 size={15} aria-hidden="true" />
-
+                          <Trash2 size={16} aria-hidden="true" />
                           <span>Eliminar parada</span>
-
                         </button>
-
                       </div>
 
                     </div>
@@ -2638,8 +2666,6 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                         <span>2. Video de la Lección</span>
 
-                        {editVideoUrl.trim() && <span className="tab-pill-green">✓ Video</span>}
-
                       </button>
 
 
@@ -2667,6 +2693,17 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
                       <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeNodeTab === 'flashcards'}
+                        className={`stop-nav-tab ${activeNodeTab === 'flashcards' ? 'is-active' : ''}`}
+                        onClick={() => setActiveNodeTab('flashcards')}
+                      >
+                        <Layers size={16} aria-hidden="true" />
+                        <span>4. Flashcards ({nodeFlashcards.length})</span>
+                      </button>
+
+                      <button
 
                         type="button"
 
@@ -2682,7 +2719,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                         <Paperclip size={16} aria-hidden="true" />
 
-                        <span>4. Fichas y Recursos ({selectedNode.resources.length})</span>
+                        <span>5. Fichas y Recursos ({selectedNode.resources.length})</span>
 
                       </button>
 
@@ -2692,7 +2729,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                     {/* Cuerpo del editor */}
 
-                    <div className="stop-editor-body">
+                    <div key={selectedNode.id} className="stop-editor-body stop-editor-animate">
 
                       {loadingNodeDetail ? (
 
@@ -2712,65 +2749,33 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                           {activeNodeTab === 'detalles' && (
 
-                            <div className="tab-content-panel" role="tabpanel">
+                            <div key="tab-detalles" className="tab-content-panel" role="tabpanel">
 
-                              {/* Documentos y Fuentes de Aprendizaje del Nodo */}
-                              <div className="form-card-section node-sources-section">
-                                <div className="node-sources-header">
-                                  <div className="sources-title-row">
-                                    <FileText size={18} className="sources-icon" aria-hidden="true" />
-                                    <h4 className="section-subtitle">
-                                      Documentos y Fuentes Base ({selectedNode.resources.length})
-                                    </h4>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="sources-manage-link"
-                                    onClick={() => setActiveNodeTab('materiales')}
-                                    title="Gestionar en Fichas y Recursos"
-                                  >
-                                    <span>Gestionar en Fichas y Recursos</span>
-                                    <ArrowRight size={14} aria-hidden="true" />
-                                  </button>
-                                </div>
-
-                                {selectedNode.resources.length > 0 ? (
-                                  <div className="node-sources-chips-grid">
-                                    {selectedNode.resources.map((res) => (
-                                      <div key={res.id} className="node-source-card">
-                                        <div className="source-card-lead">
-                                          <span className="source-badge">Fuente Base</span>
-                                          <strong className="source-title" title={res.title}>
-                                            {res.title}
-                                          </strong>
-                                        </div>
-                                        <a
-                                          href={res.url}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="source-view-btn"
-                                          title="Abrir o descargar documento"
-                                        >
-                                          <ExternalLink size={13} aria-hidden="true" />
-                                          <span>Ver</span>
-                                        </a>
+                              {/* Fuente Base de la Parada (solo si hay archivos adjuntos) */}
+                              {selectedNode.resources.length > 0 && (
+                                <div className="node-sources-chips-grid" style={{ marginBottom: 14 }}>
+                                  {selectedNode.resources.map((res) => (
+                                    <div key={res.id} className="node-source-card">
+                                      <div className="source-card-lead">
+                                        <span className="source-badge">Fuente Base</span>
+                                        <strong className="source-title" title={res.title}>
+                                          {res.title}
+                                        </strong>
                                       </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <div className="no-sources-callout">
-                                    <p>Esta parada no tiene documentos base adjuntos.</p>
-                                    <button
-                                      type="button"
-                                      className="add-source-inline-btn"
-                                      onClick={() => setActiveNodeTab('materiales')}
-                                    >
-                                      <Paperclip size={14} aria-hidden="true" />
-                                      <span>Adjuntar PDF o Documento a esta parada</span>
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
+                                      <a
+                                        href={res.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="source-view-btn"
+                                        title="Abrir o descargar documento"
+                                      >
+                                        <ExternalLink size={13} aria-hidden="true" />
+                                        <span>Ver</span>
+                                      </a>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
 
                               <div className="form-card-section">
 
@@ -2805,27 +2810,15 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                                 <div className="form-row-two">
 
                                   <div className="form-group">
-
-                                    <label htmlFor="edit-node-type">Modalidad didáctica</label>
-
-                                    <select
-
+                                    <label id="edit-node-type-label">Modalidad didáctica</label>
+                                    <div
                                       id="edit-node-type"
-
-                                      className="editor-form-select"
-
-                                      value={editActivityType}
-
-                                      onChange={(e) => setEditActivityType(e.target.value)}
-
+                                      className="rupi-author-select-trigger is-locked"
+                                      aria-labelledby="edit-node-type-label"
+                                      style={{ cursor: 'default', background: '#f4f8f2' }}
                                     >
-
-                                      <option value="LECCION">Lección explicativa y formativa</option>
-
-                                      <option value="RETO">Reto evaluativo con preguntas</option>
-
-                                    </select>
-
+                                      <span>Reto evaluativo con preguntas</span>
+                                    </div>
                                   </div>
 
 
@@ -2882,178 +2875,6 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                               </div>
 
-
-
-                              {/* Bloque de Acceso Temporal (Fechas) */}
-
-                              <div className="form-card-section dates-config-section">
-
-                                <div className="dates-header-row">
-
-                                  <div className="dates-title-box">
-
-                                    <Calendar size={20} className="icon-calendar" aria-hidden="true" />
-
-                                    <div>
-
-                                      <h4 className="section-subtitle">Disponibilidad y Límite de Acceso</h4>
-
-                                      <p className="section-subdesc">
-
-                                        Controla si esta parada está abierta permanentemente o si requiere una ventana de calendario escolar.
-
-                                      </p>
-
-                                    </div>
-
-                                  </div>
-
-                                </div>
-
-
-
-                                <label className="date-limit-toggle-card">
-
-                                  <input
-
-                                    type="checkbox"
-
-                                    checked={editNoDateLimit}
-
-                                    onChange={(e) => setEditNoDateLimit(e.target.checked)}
-
-                                  />
-
-                                  <div className="toggle-text-block">
-
-                                    <strong className="toggle-label-main">
-
-                                      Acceso continuo e ilimitado (Sin límite de fechas)
-
-                                    </strong>
-
-                                    <span className="toggle-label-sub">
-
-                                      Recomendado para el inicio del curso: los alumnos pueden acceder a esta parada en cualquier momento según su propio avance.
-
-                                    </span>
-
-                                  </div>
-
-                                </label>
-
-
-
-                                {!editNoDateLimit && (
-
-                                  <div className="date-pickers-container">
-
-                                    <div className="date-picker-row">
-
-                                      <div className="form-group">
-
-                                        <label htmlFor="edit-node-available-from">Disponible a partir de:</label>
-
-                                        <input
-
-                                          id="edit-node-available-from"
-
-                                          type="datetime-local"
-
-                                          className="editor-form-input"
-
-                                          value={editAvailableFrom}
-
-                                          onChange={(e) => setEditAvailableFrom(e.target.value)}
-
-                                        />
-
-                                        <small className="field-hint">Antes de esta fecha la parada estará en espera.</small>
-
-                                      </div>
-
-
-
-                                      <div className="form-group">
-
-                                        <label htmlFor="edit-node-locked-from">Bloquear acceso a partir de:</label>
-
-                                        <input
-
-                                          id="edit-node-locked-from"
-
-                                          type="datetime-local"
-
-                                          className="editor-form-input"
-
-                                          value={editLockedFrom}
-
-                                          onChange={(e) => setEditLockedFrom(e.target.value)}
-
-                                        />
-
-                                        <small className="field-hint">Después de esta fecha el nodo ya no permitirá nuevos intentos.</small>
-
-                                      </div>
-
-                                    </div>
-
-
-
-                                    <div className="quick-dates-row">
-
-                                      <span className="quick-dates-label">Programación rápida:</span>
-
-                                      <button
-
-                                        type="button"
-
-                                        className="btn-quick-date"
-
-                                        onClick={() => setQuickDateRange(7)}
-
-                                      >
-
-                                        Esta semana (+7 días)
-
-                                      </button>
-
-                                      <button
-
-                                        type="button"
-
-                                        className="btn-quick-date"
-
-                                        onClick={() => setQuickDateRange(30)}
-
-                                      >
-
-                                        Este mes (+30 días)
-
-                                      </button>
-
-                                      <button
-
-                                        type="button"
-
-                                        className="btn-quick-date reset"
-
-                                        onClick={() => setEditNoDateLimit(true)}
-
-                                      >
-
-                                        Restablecer a Sin Límite
-
-                                      </button>
-
-                                    </div>
-
-                                  </div>
-
-                                )}
-
-                              </div>
-
                             </div>
 
                           )}
@@ -3064,7 +2885,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                           {activeNodeTab === 'video' && (
 
-                            <div className="tab-content-panel" role="tabpanel">
+                            <div key="tab-video" className="tab-content-panel" role="tabpanel">
 
                               <div className="form-card-section">
 
@@ -3288,7 +3109,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                           {activeNodeTab === 'preguntas' && (
 
-                            <div className="tab-content-panel" role="tabpanel">
+                            <div key="tab-preguntas" className="tab-content-panel" role="tabpanel">
 
                               <div className="questions-intro-card">
 
@@ -3378,17 +3199,17 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                                               min={1}
 
-                                              max={100}
+                                              max={15}
 
                                               className="q-points-input"
 
-                                              value={q.points || 10}
+                                              value={Math.min(15, q.points || 10)}
 
                                               onChange={(e) => handleQuestionPointsChange(qIndex, Number(e.target.value))}
 
                                             />
 
-                                            <span>XP</span>
+                                            <span>XP (máx. 15)</span>
 
                                           </div>
 
@@ -3601,11 +3422,135 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
 
-                          {/* PESTAÑA 4: FICHAS Y MATERIALES ADJUNTOS */}
+                          {/* PESTAÑA 4: FLASHCARDS DE REPASO */}
+                          {activeNodeTab === 'flashcards' && (
+                            <div key="tab-flashcards" className="tab-content-panel" role="tabpanel">
+                              <div className="form-card-section">
+                                <div className="flashcards-intro-card">
+                                  <div>
+                                    <h4 className="section-subtitle">Flashcards de Repaso ({nodeFlashcards.length})</h4>
+                                    <p className="section-subdesc">
+                                      Estas tarjetas aparecen al estudiante después de completar este nivel para reforzar los conceptos clave.
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {flashcardError && (
+                                  <p className="status-banner-inline is-error" role="alert">{flashcardError}</p>
+                                )}
+
+                                <div className="flashcard-author-form">
+                                  <div className="form-group">
+                                    <label htmlFor="fc-front">Frente (Pregunta o concepto)</label>
+                                    <input
+                                      id="fc-front"
+                                      type="text"
+                                      className="editor-form-input"
+                                      value={flashcardFront}
+                                      onChange={(e) => setFlashcardFront(e.target.value)}
+                                      placeholder="Ej. ¿Qué significa ser bienaventurado?"
+                                      disabled={flashcardBusy}
+                                    />
+                                  </div>
+                                  <div className="form-group">
+                                    <label htmlFor="fc-back">Reverso (Respuesta o explicación)</label>
+                                    <textarea
+                                      id="fc-back"
+                                      rows={2}
+                                      className="editor-form-input"
+                                      value={flashcardBack}
+                                      onChange={(e) => setFlashcardBack(e.target.value)}
+                                      placeholder="Ej. Ser profundamente feliz y dichoso viviendo el amor y la paz de Dios."
+                                      disabled={flashcardBusy}
+                                    />
+                                  </div>
+                                  <div className="flashcard-form-actions">
+                                    <button
+                                      type="button"
+                                      className="flashcard-add-btn"
+                                      disabled={flashcardBusy || !flashcardFront.trim() || !flashcardBack.trim() || !activeRouteDetail?.versionRouteId}
+                                      onClick={async () => {
+                                        if (!activeRouteDetail?.versionRouteId || !selectedNode) return
+                                        setFlashcardBusy(true)
+                                        setFlashcardError('')
+                                        try {
+                                          const created = await quizRequest<{ id: string; question: string; answer: string; source: string }>(
+                                            `teacher/routes/${activeRouteDetail.versionRouteId}/nodes/${selectedNode.id}/flashcards`,
+                                            'POST',
+                                            { question: flashcardFront.trim(), answer: flashcardBack.trim(), source: `Parada: ${selectedNode.title}` }
+                                          )
+                                          setNodeFlashcards((prev) => [...prev, created])
+                                          setFlashcardFront('')
+                                          setFlashcardBack('')
+                                        } catch (err) {
+                                          setFlashcardError(err instanceof Error ? err.message : 'No se pudo guardar la flashcard.')
+                                        } finally {
+                                          setFlashcardBusy(false)
+                                        }
+                                      }}
+                                    >
+                                      <Plus size={16} aria-hidden="true" />
+                                      <span>{flashcardBusy ? 'Guardando…' : 'Agregar Flashcard'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {nodeFlashcards.length === 0 ? (
+                                  <div className="flashcards-empty-box">
+                                    <Layers size={28} aria-hidden="true" />
+                                    <p>Aún no hay flashcards en esta parada. Agrega la primera arriba.</p>
+                                  </div>
+                                ) : (
+                                  <ul className="flashcards-author-list">
+                                    {nodeFlashcards.map((fc, idx) => (
+                                      <li key={fc.id} className={`flashcard-author-card is-tone-${idx % 3}`}>
+                                        <div className="flashcard-card-content">
+                                          <div className="flashcard-card-top">
+                                            <span className="flashcard-tone-badge">Tarjeta #{idx + 1}</span>
+                                          </div>
+                                          <strong className="flashcard-front-text">{fc.question}</strong>
+                                          <div className="flashcard-back-box">
+                                            <span className="flashcard-back-label">Respuesta:</span>
+                                            <span>{fc.answer}</span>
+                                          </div>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          className="flashcard-delete-btn"
+                                          disabled={flashcardBusy}
+                                          title="Quitar flashcard"
+                                          aria-label={`Quitar flashcard ${idx + 1}`}
+                                          onClick={async () => {
+                                            if (!activeRouteDetail?.versionRouteId || !selectedNode) return
+                                            setFlashcardBusy(true)
+                                            try {
+                                              await quizRequest(
+                                                `teacher/routes/${activeRouteDetail.versionRouteId}/nodes/${selectedNode.id}/flashcards/${fc.id}`,
+                                                'DELETE'
+                                              )
+                                              setNodeFlashcards((prev) => prev.filter((item) => item.id !== fc.id))
+                                            } catch (err) {
+                                              setFlashcardError(err instanceof Error ? err.message : 'No se pudo quitar la flashcard.')
+                                            } finally {
+                                              setFlashcardBusy(false)
+                                            }
+                                          }}
+                                        >
+                                          <Trash2 size={15} aria-hidden="true" />
+                                        </button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* PESTAÑA 5: FICHAS Y MATERIALES ADJUNTOS */}
 
                           {activeNodeTab === 'materiales' && (
 
-                            <div className="tab-content-panel" role="tabpanel">
+                            <div key="tab-materiales" className="tab-content-panel" role="tabpanel">
 
                               <MaterialUploadZone
 
@@ -3725,23 +3670,229 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
 
 
-      {/* Modal: Crear Nuevo Roadmap */}
-      {showCreateModal && (
-        <div className="teacher-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="teacher-modal-card">
-            <div className="modal-header">
-              <div className="modal-header-brand">
-                <Compass size={22} className="modal-header-icon" />
-                <h3>Diseñar Nuevo Roadmap Escolar</h3>
+      {/* Modal: Editar información general del roadmap */}
+      {showEditMetaModal && activeRouteDetail && (
+        <div
+          className={`teacher-modal-backdrop ${closingEditMetaModal ? 'is-closing' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Editar roadmap"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingMeta) {
+              setClosingEditMetaModal(true)
+              setTimeout(() => { setShowEditMetaModal(false); setClosingEditMetaModal(false) }, 180)
+            }
+          }}
+        >
+          <div className={`teacher-modal-card rupi-edit-modal-card ${closingEditMetaModal ? 'is-closing' : ''}`}>
+            <div className="rupi-edit-modal-header">
+              <div className="rupi-edit-modal-brand">
+                <span className="rupi-edit-modal-badge" aria-hidden="true">
+                  <Pencil size={18} />
+                </span>
+                <div>
+                  <h3 className="rupi-edit-modal-title">Editar Roadmap</h3>
+                  <p className="rupi-edit-modal-subtitle">Actualiza el título, descripción, curso o grado.</p>
+                </div>
               </div>
               <button
                 type="button"
-                className="close-modal-btn"
-                onClick={() => setShowCreateModal(false)}
+                className="teacher-calendar-modal-close"
+                style={{ position: 'static' }}
+                onClick={() => {
+                  setClosingEditMetaModal(true)
+                  setTimeout(() => { setShowEditMetaModal(false); setClosingEditMetaModal(false) }, 180)
+                }}
+                disabled={savingMeta}
+                aria-label="Cerrar modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form
+              className="modal-form"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                if (metaTitle.trim().length < 3) {
+                  setMetaError('El título debe tener al menos 3 caracteres.')
+                  return
+                }
+                setSavingMeta(true)
+                setMetaError('')
+                try {
+                  const updated = await updateTeacherRoute(activeRouteDetail.routeId, {
+                    title: metaTitle.trim(),
+                    description: metaDescription.trim(),
+                    areaCode: metaAreaCode,
+                    gradeNumber: metaGradeNumber,
+                  })
+                  setActiveRouteDetail(updated)
+                  setRoutes((prev) =>
+                    prev.map((r) =>
+                      r.routeId === updated.routeId
+                        ? { ...r, title: updated.title, areaName: updated.area.name, gradeName: updated.grade.name, gradeNumber: updated.grade.number }
+                        : r
+                    )
+                  )
+                  setShowEditMetaModal(false)
+                } catch (err) {
+                  setMetaError(err instanceof Error ? err.message : 'No se pudo actualizar el roadmap.')
+                } finally {
+                  setSavingMeta(false)
+                }
+              }}
+            >
+              {metaError && (
+                <p className="status-banner-inline is-error" role="alert">{metaError}</p>
+              )}
+              <div className="form-group">
+                <label htmlFor="edit-meta-title">Título del Roadmap *</label>
+                <input
+                  id="edit-meta-title"
+                  type="text"
+                  className="editor-form-input"
+                  value={metaTitle}
+                  onChange={(e) => setMetaTitle(e.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={180}
+                  disabled={savingMeta}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-meta-desc">Descripción</label>
+                <textarea
+                  id="edit-meta-desc"
+                  rows={3}
+                  className="editor-form-input"
+                  value={metaDescription}
+                  onChange={(e) => setMetaDescription(e.target.value)}
+                  placeholder="Describe brevemente de qué trata este roadmap."
+                  disabled={savingMeta}
+                />
+              </div>
+              <div className="form-row-two">
+                <div className="form-group" ref={metaAreaRef}>
+                  <label id="edit-meta-area-label">Curso / Área</label>
+                  <div className={`rupi-author-select ${metaAreaOpen ? 'is-open' : ''}`}>
+                    <button
+                      type="button"
+                      id="edit-meta-area"
+                      className="rupi-author-select-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={metaAreaOpen}
+                      aria-labelledby="edit-meta-area-label"
+                      disabled={savingMeta}
+                      onClick={() => { setMetaAreaOpen((o) => !o); setMetaGradeOpen(false) }}
+                    >
+                      <span>{CNEB_AREAS.find((a) => a.code === metaAreaCode)?.name || metaAreaCode}</span>
+                      <ChevronDown size={16} className="rupi-author-select-chevron" aria-hidden="true" />
+                    </button>
+                    {metaAreaOpen && (
+                      <ul className="rupi-author-select-menu is-upward" role="listbox" aria-labelledby="edit-meta-area-label">
+                        {CNEB_AREAS.map((a) => {
+                          const selected = metaAreaCode === a.code
+                          return (
+                            <li key={a.code} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`rupi-author-select-option ${selected ? 'is-selected' : ''}`}
+                                onClick={() => { setMetaAreaCode(a.code); setMetaAreaOpen(false) }}
+                              >
+                                <span>{a.name}</span>
+                                {selected && <Check size={15} className="rupi-author-select-check" aria-hidden="true" />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+                <div className="form-group" ref={metaGradeRef}>
+                  <label id="edit-meta-grade-label">Grado</label>
+                  <div className={`rupi-author-select ${metaGradeOpen ? 'is-open' : ''}`}>
+                    <button
+                      type="button"
+                      id="edit-meta-grade"
+                      className="rupi-author-select-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={metaGradeOpen}
+                      aria-labelledby="edit-meta-grade-label"
+                      disabled={savingMeta}
+                      onClick={() => { setMetaGradeOpen((o) => !o); setMetaAreaOpen(false) }}
+                    >
+                      <span>{CNEB_GRADES.find((g) => g.value === metaGradeNumber)?.label || `${metaGradeNumber}.°`}</span>
+                      <ChevronDown size={16} className="rupi-author-select-chevron" aria-hidden="true" />
+                    </button>
+                    {metaGradeOpen && (
+                      <ul className="rupi-author-select-menu is-upward" role="listbox" aria-labelledby="edit-meta-grade-label">
+                        {CNEB_GRADES.map((g) => {
+                          const selected = metaGradeNumber === g.value
+                          return (
+                            <li key={g.value} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`rupi-author-select-option ${selected ? 'is-selected' : ''}`}
+                                onClick={() => { setMetaGradeNumber(g.value); setMetaGradeOpen(false) }}
+                              >
+                                <span>{g.label}</span>
+                                {selected && <Check size={15} className="rupi-author-select-check" aria-hidden="true" />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div className="modal-actions">
+                <button type="submit" className="rupi-modal-save-btn" disabled={savingMeta}>
+                  {savingMeta ? 'Guardando…' : 'Guardar cambios'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Crear Nuevo Roadmap */}
+      {showCreateModal && (
+        <div
+          className={`teacher-modal-backdrop ${closingCreateModal ? 'is-closing' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingRoute && !aiGenerating) {
+              setClosingCreateModal(true)
+              setTimeout(() => { setShowCreateModal(false); setClosingCreateModal(false) }, 180)
+            }
+          }}
+        >
+          <div className={`teacher-modal-card rupi-edit-modal-card ${closingCreateModal ? 'is-closing' : ''}`}>
+            <div className="rupi-edit-modal-header">
+              <div className="rupi-edit-modal-brand">
+                <span className="rupi-edit-modal-badge" aria-hidden="true">
+                  <Compass size={18} />
+                </span>
+                <div>
+                  <h3 className="rupi-edit-modal-title">Diseñar Nuevo Roadmap Escolar</h3>
+                  <p className="rupi-edit-modal-subtitle">Configura el título, niveles, área y materiales base.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="teacher-calendar-modal-close"
+                style={{ position: 'static' }}
+                onClick={() => {
+                  setClosingCreateModal(true)
+                  setTimeout(() => { setShowCreateModal(false); setClosingCreateModal(false) }, 180)
+                }}
                 disabled={savingRoute || aiGenerating}
                 aria-label="Cerrar modal"
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
@@ -3754,7 +3905,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                 <input
                   id="route-title"
                   type="text"
-                  className="modal-input"
+                  className="editor-form-input"
                   placeholder={
                     aiFiles.length > 0
                       ? 'Opcional: Déjalo en blanco para que Rupi IA lo titule según el material'
@@ -3766,64 +3917,142 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                 />
               </div>
 
-              {/* 2. Descripción pedagógica */}
-              <div className="form-group">
-                <label htmlFor="route-desc">Descripción pedagógica (opcional)</label>
-                <textarea
-                  id="route-desc"
-                  className="modal-textarea"
-                  rows={2}
-                  placeholder="Explica qué competencias, retos o aprendizajes desarrollarán tus estudiantes en esta ruta."
-                  value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  disabled={savingRoute || aiGenerating}
-                />
-              </div>
-
-              {/* 3. Grado y Área Curricular en cuadrícula simétrica */}
-              <div
-                className="form-row"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '14px',
-                  width: '100%',
-                }}
-              >
-                <div className="form-group" style={{ minWidth: 0, width: '100%' }}>
-                  <label htmlFor="route-grade">Grado Escolar</label>
-                  <select
-                    id="route-grade"
-                    className="modal-select"
-                    style={{ width: '100%', minWidth: 0 }}
-                    value={newGrade}
-                    onChange={(e) => setNewGrade(Number(e.target.value))}
+              {/* 2. Descripción pedagógica (mitad) + Cantidad de niveles (mitad, seleccionable Rupi) */}
+              <div className="form-row-two">
+                <div className="form-group">
+                  <label htmlFor="route-desc">Descripción pedagógica (opcional)</label>
+                  <input
+                    id="route-desc"
+                    type="text"
+                    className="editor-form-input"
+                    style={{ minHeight: '44px' }}
+                    placeholder="Competencias o aprendizajes de esta ruta..."
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
                     disabled={savingRoute || aiGenerating}
-                  >
-                    {CNEB_GRADES.map((g) => (
-                      <option key={g.value} value={g.value}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
-                <div className="form-group" style={{ minWidth: 0, width: '100%' }}>
-                  <label htmlFor="route-area">Área Curricular (CNEB)</label>
-                  <select
-                    id="route-area"
-                    className="modal-select"
-                    style={{ width: '100%', minWidth: 0 }}
-                    value={newArea}
-                    onChange={(e) => setNewArea(e.target.value)}
-                    disabled={savingRoute || aiGenerating}
-                  >
-                    {CNEB_AREAS.map((a) => (
-                      <option key={a.code} value={a.code}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="form-group" ref={newStopRef}>
+                  <label id="route-stop-count-label">Cantidad de niveles (máx. 10)</label>
+                  <div className={`rupi-author-select ${newStopOpen ? 'is-open' : ''}`}>
+                    <button
+                      type="button"
+                      id="route-stop-count"
+                      className="rupi-author-select-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={newStopOpen}
+                      aria-labelledby="route-stop-count-label"
+                      disabled={savingRoute || aiGenerating}
+                      onClick={() => { setNewStopOpen((o) => !o); setNewGradeOpen(false); setNewAreaOpen(false) }}
+                    >
+                      <span>{newStopCount === 1 ? '1 nivel' : `${newStopCount} niveles`}</span>
+                      <ChevronDown size={16} className="rupi-author-select-chevron" aria-hidden="true" />
+                    </button>
+                    {newStopOpen && (
+                      <ul
+                        className="rupi-author-select-menu"
+                        style={{ maxHeight: '220px', overflowY: 'auto' }}
+                        role="listbox"
+                        aria-labelledby="route-stop-count-label"
+                      >
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+                          const selected = newStopCount === n
+                          return (
+                            <li key={n} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`rupi-author-select-option ${selected ? 'is-selected' : ''}`}
+                                onClick={() => { setNewStopCount(n); setNewStopOpen(false) }}
+                              >
+                                <span>{n === 1 ? '1 nivel' : `${n} niveles`}</span>
+                                {selected && <Check size={15} className="rupi-author-select-check" aria-hidden="true" />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Grado y Área Curricular con estilo Rupi */}
+              <div className="form-row-two">
+                <div className="form-group" ref={newGradeRef}>
+                  <label id="route-grade-label">Grado Escolar</label>
+                  <div className={`rupi-author-select ${newGradeOpen ? 'is-open' : ''}`}>
+                    <button
+                      type="button"
+                      id="route-grade"
+                      className="rupi-author-select-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={newGradeOpen}
+                      aria-labelledby="route-grade-label"
+                      disabled={savingRoute || aiGenerating}
+                      onClick={() => { setNewGradeOpen((o) => !o); setNewAreaOpen(false) }}
+                    >
+                      <span>{CNEB_GRADES.find((g) => g.value === newGrade)?.label || `${newGrade}.°`}</span>
+                      <ChevronDown size={16} className="rupi-author-select-chevron" aria-hidden="true" />
+                    </button>
+                    {newGradeOpen && (
+                      <ul className="rupi-author-select-menu is-upward" role="listbox" aria-labelledby="route-grade-label">
+                        {CNEB_GRADES.map((g) => {
+                          const selected = newGrade === g.value
+                          return (
+                            <li key={g.value} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`rupi-author-select-option ${selected ? 'is-selected' : ''}`}
+                                onClick={() => { setNewGrade(g.value); setNewGradeOpen(false) }}
+                              >
+                                <span>{g.label}</span>
+                                {selected && <Check size={15} className="rupi-author-select-check" aria-hidden="true" />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                <div className="form-group" ref={newAreaRef}>
+                  <label id="route-area-label">Área Curricular (CNEB)</label>
+                  <div className={`rupi-author-select ${newAreaOpen ? 'is-open' : ''}`}>
+                    <button
+                      type="button"
+                      id="route-area"
+                      className="rupi-author-select-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={newAreaOpen}
+                      aria-labelledby="route-area-label"
+                      disabled={savingRoute || aiGenerating}
+                      onClick={() => { setNewAreaOpen((o) => !o); setNewGradeOpen(false) }}
+                    >
+                      <span>{CNEB_AREAS.find((a) => a.code === newArea)?.name || newArea}</span>
+                      <ChevronDown size={16} className="rupi-author-select-chevron" aria-hidden="true" />
+                    </button>
+                    {newAreaOpen && (
+                      <ul className="rupi-author-select-menu is-upward" role="listbox" aria-labelledby="route-area-label">
+                        {CNEB_AREAS.map((a) => {
+                          const selected = newArea === a.code
+                          return (
+                            <li key={a.code} role="option" aria-selected={selected}>
+                              <button
+                                type="button"
+                                className={`rupi-author-select-option ${selected ? 'is-selected' : ''}`}
+                                onClick={() => { setNewArea(a.code); setNewAreaOpen(false) }}
+                              >
+                                <span>{a.name}</span>
+                                {selected && <Check size={15} className="rupi-author-select-check" aria-hidden="true" />}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -3943,17 +4172,9 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                 }}
               >
                 <button
-                  type="button"
-                  className="modal-cancel-btn"
-                  onClick={() => setShowCreateModal(false)}
-                  disabled={savingRoute || aiGenerating}
-                >
-                  Cancelar
-                </button>
-
-                <button
                   type="submit"
-                  className={`modal-save-btn ${aiFiles.length > 0 ? 'ai-action-btn' : ''}`}
+                  className="rupi-modal-save-btn"
+                  style={{ gap: '8px' }}
                   disabled={
                     savingRoute ||
                     aiGenerating ||
@@ -4263,9 +4484,41 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
           isOpen={showBgModal}
           onClose={() => setShowBgModal(false)}
           currentBgId={teacherMapBg.id}
-          onSelectBg={(bgId) => setTeacherMapBg(bgId)}
+          onSelectBg={handleSelectBackground}
+          onPreviewRoute={() => onSwitchToStudentView(activeRouteDetail.versionRouteId, activeRouteDetail.grade.number, activeRouteDetail.area.code)}
           routeTitle={activeRouteDetail.title}
+          routeCode={activeRouteDetail.code}
         />
+      )}
+      {activeRouteDetail && showCalendarModal && (
+        <div
+          className="teacher-calendar-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Calendario del aula"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCalendarModal(false)
+          }}
+        >
+          <div className="teacher-calendar-modal-box">
+            <button
+              type="button"
+              className="teacher-calendar-modal-close"
+              onClick={() => setShowCalendarModal(false)}
+              title="Cerrar calendario (Esc)"
+              aria-label="Cerrar calendario"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+            <div className="teacher-calendar-modal-scroll">
+              <RouteCalendar
+                key={activeRouteDetail.versionRouteId}
+                routeId={activeRouteDetail.versionRouteId}
+                teacher
+              />
+            </div>
+          </div>
+        </div>
       )}
 
 
