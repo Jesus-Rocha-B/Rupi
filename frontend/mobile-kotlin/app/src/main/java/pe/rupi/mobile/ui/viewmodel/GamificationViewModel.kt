@@ -73,7 +73,7 @@ class GamificationViewModel(
    authRepository = authRepository,
    onError = { msg -> _achievementsState.value = _achievementsState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
-   val overview = gamificationRepository.getAchievements(_achievementsState.value.sort)
+   val overview = gamificationRepository.getAchievements(_achievementsState.value.sort, _achievementsState.value.board)
    _achievementsState.value = _achievementsState.value.copy(isLoading = false, overview = overview, notice = null, leaderboardError = null)
   }
  }
@@ -86,15 +86,24 @@ class GamificationViewModel(
   refreshLeaderboard()
  }
 
+ /** Cambia de tablero (Rupi o un roadmap de comunidad) y vuelve a pedir la tabla con `&board=`. */
+ fun setLeaderboardBoard(board: String) {
+  val current = _achievementsState.value
+  if (current.board == board && !current.leaderboardLoading) return
+  _achievementsState.value = current.copy(board = board)
+  refreshLeaderboard()
+ }
+
  private fun refreshLeaderboard(afterSave: NoticeMessage? = null) {
   val sort = _achievementsState.value.sort
+  val boardId = _achievementsState.value.board
   _achievementsState.value = _achievementsState.value.copy(leaderboardLoading = true, leaderboardError = null)
   leaderboardJob?.cancel()
   leaderboardJob = launchSessionAware(
    authRepository = authRepository,
    onError = { msg -> _achievementsState.value = _achievementsState.value.copy(leaderboardLoading = false, leaderboardError = msg) }
   ) {
-   val board = gamificationRepository.getLeaderboard(sort)
+   val board = gamificationRepository.getLeaderboard(sort, boardId)
    val state = _achievementsState.value
    _achievementsState.value = state.copy(
     leaderboardLoading = false,

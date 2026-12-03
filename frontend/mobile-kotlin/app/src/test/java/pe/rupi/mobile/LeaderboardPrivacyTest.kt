@@ -47,8 +47,8 @@ class LeaderboardPrivacyTest {
    assertEquals("NOMBRE", sent.getString("mostrarComo"))
    assertEquals(
     listOf(
-     "GET /api/v1/student/leaderboard?sort=RACHA",
-     "GET /api/v1/student/leaderboard?sort=XP",
+     "GET /api/v1/student/leaderboard?sort=RACHA&board=RUPI",
+     "GET /api/v1/student/leaderboard?sort=XP&board=RUPI",
      "GET /api/v1/student/leaderboard/privacy",
      "PUT /api/v1/student/leaderboard/privacy"
     ),

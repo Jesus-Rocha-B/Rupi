@@ -62,7 +62,7 @@ interface RupiRemoteDataSource {
  suspend fun completeNode(routeId: String, nodeId: String): NodeCompletionResult
  suspend fun getExperience(): ExperienceSummary
  suspend fun getStreak(): StreakSummary
- suspend fun getLeaderboard(sort: String = LeaderboardPrivacy.SORT_XP): ClassroomLeaderboard
+ suspend fun getLeaderboard(sort: String = LeaderboardPrivacy.SORT_XP, board: String = "RUPI"): ClassroomLeaderboard
  suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy
  suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getBadges(): List<StudentBadge>
@@ -311,9 +311,11 @@ class DefaultRupiRemoteDataSource(
  }
 
  /** `?sort=XP|RACHA` como fetchClassroomLeaderboard de la web. */
- override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard = withContext(ioDispatcher) {
+ override suspend fun getLeaderboard(sort: String, board: String): ClassroomLeaderboard = withContext(ioDispatcher) {
   val safeSort = if (sort == LeaderboardPrivacy.SORT_STREAK) LeaderboardPrivacy.SORT_STREAK else LeaderboardPrivacy.SORT_XP
-  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard?sort=$safeSort"))
+  // `&board=` como la web: RUPI (top global) o el id de un roadmap de comunidad.
+  val safeBoard = java.net.URLEncoder.encode(board.ifBlank { "RUPI" }, "UTF-8")
+  val json = JSONObject(sessionHolder.require().request("/api/v1/student/leaderboard?sort=$safeSort&board=$safeBoard"))
   RupiJsonMapper.parseAchievements(JSONObject(), JSONObject(), json, JSONArray()).leaderboard
  }
 

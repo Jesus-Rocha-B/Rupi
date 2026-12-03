@@ -191,7 +191,9 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
  var leaderboardPrivacy = LeaderboardPrivacy(true, "puma_lector", LeaderboardPrivacy.ALIAS)
  val privacyUpdates = mutableListOf<LeaderboardPrivacy>()
  var privacyError: Exception? = null
- override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard {
+ val leaderboardBoards = mutableListOf<String>()
+ override suspend fun getLeaderboard(sort: String, board: String): ClassroomLeaderboard {
+  leaderboardBoards += board
   if (leaderboardDelayMs > 0) kotlinx.coroutines.delay(leaderboardDelayMs)
   leaderboardSorts += sort
   return ClassroomLeaderboard("3A", 1, 20, emptyList(), sortBy = sort, myPrivacy = leaderboardPrivacy)

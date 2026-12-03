@@ -13,7 +13,9 @@ data class LeaderboardEntry(
  val totalXp: Int,
  val streakDays: Int,
  val isCurrentUser: Boolean,
- val aliasPublico: String? = null
+ val aliasPublico: String? = null,
+ /** Lo que lleva puesto el Rupi del compañero (SOMBRERO/VESTIMENTA/FONDO), como `equipped` de la web. */
+ val equipped: Map<String, String> = emptyMap()
 )
 
 data class ClassroomLeaderboard(
@@ -23,8 +25,22 @@ data class ClassroomLeaderboard(
  val entries: List<LeaderboardEntry>,
  /** XP o RACHA, como `?sort=` de la web. */
  val sortBy: String = LeaderboardPrivacy.SORT_XP,
- val myPrivacy: LeaderboardPrivacy? = null
-)
+ val myPrivacy: LeaderboardPrivacy? = null,
+ /** Tablero mostrado: RUPI (top global) o el id de versión de un roadmap de comunidad. */
+ val activeBoardId: String = LeaderboardBoardOption.RUPI,
+ /** Tableros que el estudiante puede elegir, como `availableBoards` de leaderboardApi.ts. */
+ val availableBoards: List<LeaderboardBoardOption> = emptyList()
+) {
+ val isGlobal: Boolean get() = activeBoardId == LeaderboardBoardOption.RUPI
+}
+
+/** Opción del selector «Rupi / roadmaps de comunidad» del Top de Logros. */
+data class LeaderboardBoardOption(val id: String, val label: String, val type: String) {
+ companion object {
+  const val RUPI = "RUPI"
+  val DEFAULT = LeaderboardBoardOption(RUPI, "Rupi", RUPI)
+ }
+}
 
 /** Privacidad en la tabla del aula (`/student/leaderboard/privacy`), como PrivacySettings de leaderboardApi.ts. */
 data class LeaderboardPrivacy(

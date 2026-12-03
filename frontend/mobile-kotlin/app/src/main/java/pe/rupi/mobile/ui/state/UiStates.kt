@@ -82,6 +82,8 @@ data class AchievementsUiState(
  val notice: NoticeMessage? = null,
  /** Orden de la tabla del aula: XP o RACHA. */
  val sort: String = pe.rupi.mobile.data.model.LeaderboardPrivacy.SORT_XP,
+ /** Tablero elegido del Top de Logros: RUPI o el id de un roadmap de comunidad. */
+ val board: String = pe.rupi.mobile.data.model.LeaderboardBoardOption.RUPI,
  val leaderboardLoading: Boolean = false,
  val leaderboardError: String? = null,
  val privacySaving: Boolean = false,

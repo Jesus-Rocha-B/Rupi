@@ -196,7 +196,8 @@ object RupiJsonMapper {
     totalXp = entry.optInt("totalXp"),
     streakDays = entry.optInt("streakDays"),
     isCurrentUser = entry.optBoolean("esUsuarioActual"),
-    aliasPublico = optNonNullString(entry, "aliasPublico")?.takeIf { it.isNotBlank() }
+    aliasPublico = optNonNullString(entry, "aliasPublico")?.takeIf { it.isNotBlank() },
+    equipped = entry.optJSONObject("equipped")?.let { parseEquippedAccessories(it) }.orEmpty()
    )
   }
   val badges = List(badgesJson.length()) { i ->
@@ -217,7 +218,20 @@ object RupiJsonMapper {
     totalStudents = leaderboardJson.optInt("totalStudents"),
     entries = entries,
     sortBy = optNonNullString(leaderboardJson, "sortBy") ?: LeaderboardPrivacy.SORT_XP,
-    myPrivacy = leaderboardJson.optJSONObject("myPrivacy")?.let { parseLeaderboardPrivacy(it) }
+    myPrivacy = leaderboardJson.optJSONObject("myPrivacy")?.let { parseLeaderboardPrivacy(it) },
+    activeBoardId = optNonNullString(leaderboardJson, "activeBoardId")?.takeIf { it.isNotBlank() }
+     ?: pe.rupi.mobile.data.model.LeaderboardBoardOption.RUPI,
+    availableBoards = leaderboardJson.optJSONArray("availableBoards")?.let { boards ->
+     (0 until boards.length()).mapNotNull { i ->
+      val board = boards.optJSONObject(i) ?: return@mapNotNull null
+      val id = optNonNullString(board, "id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+      pe.rupi.mobile.data.model.LeaderboardBoardOption(
+       id,
+       optNonNullString(board, "label")?.takeIf { it.isNotBlank() } ?: id,
+       optNonNullString(board, "type") ?: "COMUNIDAD"
+      )
+     }
+    }.orEmpty()
    ),
    badges = badges
   )

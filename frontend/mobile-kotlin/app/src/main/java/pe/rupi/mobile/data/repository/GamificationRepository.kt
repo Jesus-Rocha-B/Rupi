@@ -17,8 +17,8 @@ import pe.rupi.mobile.data.remote.RupiRemoteDataSource
  * Repositorio de gamificación: logros/aula, meta diaria y reto diario.
  */
 interface GamificationRepository {
- suspend fun getAchievements(sort: String = LeaderboardPrivacy.SORT_XP): AchievementsOverview
- suspend fun getLeaderboard(sort: String): ClassroomLeaderboard
+ suspend fun getAchievements(sort: String = LeaderboardPrivacy.SORT_XP, board: String = "RUPI"): AchievementsOverview
+ suspend fun getLeaderboard(sort: String, board: String = "RUPI"): ClassroomLeaderboard
  suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy
  suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy
  suspend fun getProfileSummary(): ProfileSummary
@@ -37,17 +37,17 @@ class DefaultGamificationRepository(
  private val remote: RupiRemoteDataSource
 ) : GamificationRepository {
 
- override suspend fun getLeaderboard(sort: String): ClassroomLeaderboard = remote.getLeaderboard(sort)
+ override suspend fun getLeaderboard(sort: String, board: String): ClassroomLeaderboard = remote.getLeaderboard(sort, board)
 
  override suspend fun getLeaderboardPrivacy(): LeaderboardPrivacy = remote.getLeaderboardPrivacy()
 
  override suspend fun updateLeaderboardPrivacy(privacy: LeaderboardPrivacy): LeaderboardPrivacy =
   remote.updateLeaderboardPrivacy(privacy)
 
- override suspend fun getAchievements(sort: String): AchievementsOverview = coroutineScope {
+ override suspend fun getAchievements(sort: String, board: String): AchievementsOverview = coroutineScope {
   val experienceDeferred = async { remote.getExperience() }
   val streakDeferred = async { remote.getStreak() }
-  val leaderboardDeferred = async { remote.getLeaderboard(sort) }
+  val leaderboardDeferred = async { remote.getLeaderboard(sort, board) }
   val badgesDeferred = async { remote.getBadges() }
   AchievementsOverview(
    experience = experienceDeferred.await(),

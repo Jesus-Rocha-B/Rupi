@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
   pe.rupi.mobile.ui.screens.LeaderboardActions(
    draft = leaderboardDraft,
    onSort = { gamificationVm.setLeaderboardSort(it) },
+   onBoard = { gamificationVm.setLeaderboardBoard(it) },
    onTogglePrivacy = {
     leaderboardDraft.panelOpen = !leaderboardDraft.panelOpen
     if (leaderboardDraft.panelOpen) gamificationVm.loadLeaderboardPrivacy()

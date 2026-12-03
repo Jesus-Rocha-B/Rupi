@@ -40,13 +40,15 @@ class LeaderboardPrivacyDraft {
  fun toPrivacy() = LeaderboardPrivacy(visible, alias.trim().ifEmpty { null }, showAs)
 }
 
-/** Acciones de la tabla del aula: orden y privacidad, como ClassroomLeaderboardModal.tsx. */
+/** Acciones del Top de Logros: tablero, orden y privacidad, como ClassroomLeaderboardModal.tsx. */
 class LeaderboardActions(
  val draft: LeaderboardPrivacyDraft,
  val onSort: (String) -> Unit,
  val onTogglePrivacy: () -> Unit,
  val onSavePrivacy: (LeaderboardPrivacy) -> Unit,
- val onRedraw: () -> Unit
+ val onRedraw: () -> Unit,
+ /** Rupi (top global) o el id de un roadmap de comunidad. */
+ val onBoard: (String) -> Unit = {}
 )
 
 fun renderAchievementsBody(
@@ -80,15 +82,23 @@ fun renderAchievementsBody(
 
   card {
    val board = overview.leaderboard
-   text("Tabla de mi aula", 20)
-   muted("${board.classroomName} · puesto ${board.myRank} de ${board.totalStudents}")
+   leaderboardHeader(board)
    if (leaderboard != null) {
+    // Selector de tablero (web: «leaderboard-boards-row»): Rupi y los roadmaps de comunidad del estudiante.
+    val boards = board.availableBoards.ifEmpty { listOf(pe.rupi.mobile.data.model.LeaderboardBoardOption.DEFAULT) }
+    if (boards.size > 1) {
+     val active = board.activeBoardId.ifBlank { state.board }
+     chipRow(boards.map { option ->
+      (if (option.type == pe.rupi.mobile.data.model.LeaderboardBoardOption.RUPI) "🌎 ${option.label}" else "👥 ${option.label}") to (option.id == active)
+     }) { index -> leaderboard.onBoard(boards[index].id) }
+    }
     chipRow(
      listOf(
       "★ Por Puntos XP" to (state.sort == LeaderboardPrivacy.SORT_XP),
       "Por Racha de Estudio" to (state.sort == LeaderboardPrivacy.SORT_STREAK)
      )
     ) { index -> leaderboard.onSort(if (index == 0) LeaderboardPrivacy.SORT_XP else LeaderboardPrivacy.SORT_STREAK) }
+    if (board.entries.isNotEmpty()) muted("${board.entries.size} ${if (board.entries.size == 1) "estudiante activo" else "estudiantes activos"}")
     button(
      if (leaderboard.draft.panelOpen) "Cerrar privacidad" else "Privacidad y seudónimo",
      kind = RupiUi.Kind.QUIET,
@@ -97,26 +107,12 @@ fun renderAchievementsBody(
     if (leaderboard.draft.panelOpen) privacyPanel(state, board.myPrivacy, leaderboard)
    }
    state.leaderboardError?.let { feedback(it, NoticeTone.ERROR) }
-   if (state.leaderboardLoading) muted("Cargando tabla de logros del salón…")
+   if (state.leaderboardLoading) muted("Cargando top de logros…")
    if (board.entries.isEmpty() && !state.leaderboardLoading) {
-    muted("Aún no hay compañeros en esta tabla. ¡Sé el primero en completar actividades hoy!")
+    muted("Aún no hay estudiantes en este top. ¡Sé el primero en completar actividades!")
    }
-   board.entries.forEach { entry ->
-    val textColor = if (entry.isCurrentUser) RupiUi.SKY_DARK else RupiUi.INK
-    val backColor = if (entry.isCurrentUser) Color.rgb(238, 246, 251) else Color.WHITE
-    val borderColor = if (entry.isCurrentUser) Color.rgb(147, 196, 223) else RupiUi.LINE
-    val alias = entry.aliasPublico?.takeIf { it != entry.displayName }?.let { " (@$it)" }.orEmpty()
-    val me = if (entry.isCurrentUser) " · ¡Tú!" else ""
-    val line = "${entry.rank}. ${entry.displayName}$alias$me · ${entry.totalXp} XP"
-    val trailingStreak = if (entry.streakDays > 0) {
-     SpannableStringBuilder(" · ").append(
-      iconLabel(R.drawable.ic_flame, RupiUi.ORANGE, "${entry.streakDays}", iconDp = 14)
-     )
-    } else {
-     null
-    }
-    chip(line, backColor, borderColor, textColor, trailingValue = trailingStreak)
-   }
+   leaderboardPodium(board.entries)
+   leaderboardNextPositions(board.entries)
    muted(
     if (leaderboard != null) "Motivación en equipo: la tabla se actualiza automáticamente con cada lección y reto diario que completas."
     else "Tus compañeros te ven con tu alias solo si lo eliges en la web (Tabla de Aula)."
