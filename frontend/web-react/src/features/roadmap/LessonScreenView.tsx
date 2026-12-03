@@ -1,3 +1,4 @@
+import { routeIllustration } from '../../utils/routeIllustration'
 import './StudyTouch.css'
 import { LessonReview } from './LessonReview'
 import { useState } from 'react'
@@ -362,6 +363,7 @@ export function LessonScreenView({
       {/* ============================================================== */}
       {step === 'video_preparacion' && (
         <section className="lesson-step-content video-stage" aria-label="Etapa de video y preparación">
+          <img className="lesson-topic-illustration" src={routeIllustration(node.title, route.area.name, route.title)} alt="" />
           {/* Tarjeta de Video Destacado */}
           {youtubeUrl ? (
             <div className="lesson-video-card">

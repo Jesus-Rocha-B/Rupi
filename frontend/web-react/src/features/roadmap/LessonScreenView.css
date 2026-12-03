@@ -1207,3 +1207,11 @@
   cursor: pointer;
   padding: 0.5rem;
 }
+
+.lesson-topic-illustration {
+  display: block;
+  width: 100%;
+  height: clamp(90px, 16vw, 180px);
+  object-fit: cover;
+  border-radius: 14px;
+}

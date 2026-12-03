@@ -629,6 +629,7 @@ fun renderLessonBody(
 				val introText = if (splitIntro) introduction.substring(0, lastSentence).trim() else introduction
 				val prompt = if (splitIntro) introduction.substring(lastSentence).trim() else null
 				val introCard = stickerCard(fill = Color.rgb(255, 250, 243)) {
+					routeCover(node.title, route.areaName, route.title)
 					val guideRow = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
 						gravity = Gravity.CENTER_VERTICAL

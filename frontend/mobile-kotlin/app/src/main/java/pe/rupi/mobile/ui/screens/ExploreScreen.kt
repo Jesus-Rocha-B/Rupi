@@ -197,6 +197,7 @@ internal fun ScreenScaffold.chipRow(items: List<Pair<String, Boolean>>, onPick: 
 
 private fun ScreenScaffold.exploreCard(route: RouteSearchResult, enrollingId: String?, onOpen: (RouteSearchResult) -> Unit) {
  card {
+  routeCover(route.title, route.areaName)
   chip(
    route.areaName.ifBlank { "Roadmap" } + if (route.isEnrolled) "  ·  Inscrito" else "",
    RupiUi.LEAF_SOFT,

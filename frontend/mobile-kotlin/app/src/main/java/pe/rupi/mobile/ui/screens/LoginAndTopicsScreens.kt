@@ -547,6 +547,7 @@ fun renderCaminoRoadmap(
 			}
             topicsState.catalog.orEmpty().firstOrNull()?.let { route ->
                 card {
+                    routeCover(route.title, route.areaName)
                     text(route.title, 20)
                     muted(route.subtitleText())
                     button("Empezar roadmap", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_play) { onStartOfficial(route) }

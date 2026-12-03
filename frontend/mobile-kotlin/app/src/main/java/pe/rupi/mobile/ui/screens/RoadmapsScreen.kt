@@ -113,6 +113,7 @@ private fun ScreenScaffold.roadmapCard(
 ) {
  val context = currentContainer().context
  card {
+  routeCover(route.title, route.areaName)
   chip(
    (if (route.isCompleted) "✓  " else "") + route.areaName.ifBlank { "Roadmap" },
    if (route.isCompleted) Color.rgb(222, 243, 215) else RupiUi.LEAF_SOFT,

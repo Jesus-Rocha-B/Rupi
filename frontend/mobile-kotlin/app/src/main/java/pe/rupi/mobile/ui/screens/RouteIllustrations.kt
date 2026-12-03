@@ -1,5 +1,10 @@
 package pe.rupi.mobile.ui.screens
 
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import pe.rupi.mobile.RupiUi
+import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.R
 
 private val topicIllustrations = mapOf(
@@ -28,11 +33,24 @@ private val topicIllustrations = mapOf(
     "comunidad" to R.drawable.ruta_comunidad,
     "lectura" to R.drawable.ruta_lectura,
     "biodiversidad" to R.drawable.ruta_bio,
-    "geometría en ayacucho" to R.drawable.ruta_algebra
+    "geometría en ayacucho" to R.drawable.ruta_algebra,
+    "palomas" to R.drawable.ruta_plaza,
+    "campanas" to R.drawable.ruta_plaza,
+    "monedas" to R.drawable.ruta_decimales,
+    "rimas" to R.drawable.ruta_vocales,
+    "retablo" to R.drawable.ruta_arte,
+    "cadenas" to R.drawable.ruta_ecosistemas,
+    "nutrición" to R.drawable.ruta_nutricion,
+    "viento" to R.drawable.ruta_energia,
+    "plantas" to R.drawable.ruta_bio,
+    "entrevista" to R.drawable.ruta_cronicas,
+    "tradición oral" to R.drawable.ruta_oral,
+    "ángulos" to R.drawable.ruta_wari
 )
 
-internal fun routeIllustration(title: String, area: String): Int {
+internal fun routeIllustration(title: String, area: String, routeTitle: String = ""): Int {
     topicIllustrations.entries.firstOrNull { title.contains(it.key, ignoreCase = true) }?.let { return it.value }
+    topicIllustrations.entries.firstOrNull { routeTitle.contains(it.key, ignoreCase = true) }?.let { return it.value }
     return when {
         area.contains("comunic", true) -> R.drawable.ruta_lectura
         area.contains("matem", true) -> R.drawable.ruta_numeros
@@ -41,4 +59,16 @@ internal fun routeIllustration(title: String, area: String): Int {
         area.contains("relig", true) -> R.drawable.ruta_religion
         else -> R.drawable.ruta_comunidad
     }
+}
+
+internal fun ScreenScaffold.routeCover(title: String, area: String, routeTitle: String = "") {
+    val context = currentContainer().context
+    val cover = ImageView(context).apply {
+        setImageResource(routeIllustration(title, area, routeTitle))
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = RupiUi.rounded(RupiUi.PAPER, dp(12).toFloat())
+        clipToOutline = true
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    addView(cover, LinearLayout.LayoutParams(-1, dp(104)).apply { bottomMargin = dp(8) })
 }
