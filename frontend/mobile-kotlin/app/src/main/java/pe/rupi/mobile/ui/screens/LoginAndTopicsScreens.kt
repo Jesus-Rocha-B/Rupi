@@ -268,6 +268,7 @@ fun mountTopicsScreen(
 	onBadgesReady: (LinearLayout) -> Unit = {},
 	onQuestsReady: (LinearLayout) -> Unit = {},
 	onQuestsSelected: () -> Unit = {},
+	onChallengeReady: (LinearLayout) -> Unit = {},
 	routesProvider: () -> List<LearningRouteSummary> = { emptyList() },
 	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
 		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") },
@@ -364,37 +365,22 @@ fun mountTopicsScreen(
 		// TAB 2: MISIONES RUPI — metas, reto del día y avance con la misma lógica.
 		// -----------------------------------------------------------------
 		scaffold.into(questsSection) {
-			fun missionPanel(art: Int, description: String, action: (() -> Unit)? = null) {
-				val panel = ImageView(context).apply {
-					setImageResource(art)
-					adjustViewBounds = true
-					scaleType = ImageView.ScaleType.FIT_CENTER
-					contentDescription = description
-					if (action != null) {
-						isFocusable = true
-						setOnClickListener { action() }
-						val ripple = android.util.TypedValue()
-						context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
-						if (ripple.resourceId != 0) foreground = context.getDrawable(ripple.resourceId)
-					}
-				}
-				addView(panel, LinearLayout.LayoutParams(-1, -2))
-			}
 			questsLogoJump = questsHeader(onOpenReviewLibrary)
 			val liveHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(liveHost, LinearLayout.LayoutParams(-1, -2))
 			onQuestsReady(liveHost)
 			val eventCard = android.view.LayoutInflater.from(context)
                 .inflate(R.layout.inca_event_banner, questsSection, false)
-            eventCard.findViewById<TextView>(R.id.inca_event_title).typeface = RupiUi.fontTitle(context)
-            eventCard.findViewById<TextView>(R.id.inca_event_description).typeface = RupiUi.fontBold(context)
             eventCard.setOnClickListener {
                 context.startActivity(android.content.Intent(context, IncaEventActivity::class.java))
             }
             IncaEventCard.bind(context, eventCard)
             onEventCardReady(eventCard)
             addView(eventCard)
-			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
+			// Reto del día con sus datos reales (antes era una imagen fija con el texto y el botón dibujados).
+			val challengeHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+			addView(challengeHost, LinearLayout.LayoutParams(-1, -2))
+			onChallengeReady(challengeHost)
 		}
 		addView(questsSection, LinearLayout.LayoutParams(-1, -2))
 

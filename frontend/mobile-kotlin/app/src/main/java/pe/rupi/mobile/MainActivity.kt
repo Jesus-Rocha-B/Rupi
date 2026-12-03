@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
  private var profileNoticesHost: android.widget.LinearLayout? = null
  private var profileBadgesHost: android.widget.LinearLayout? = null
  private var questsHost: android.widget.LinearLayout? = null
+ private var challengeHost: android.widget.LinearLayout? = null
  private var profileSummaryHost: android.widget.LinearLayout? = null
  private var lastRenderedRoutesLoaded: Boolean = false
  private var lastRenderedRoutes: Any? = null
@@ -228,7 +229,9 @@ class MainActivity : ComponentActivity() {
  }
 
  private fun afterLogin(serverText: String, username: String) {
-  pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, username)
+  // El evento se guarda con el usuario que confirma el servidor: entrar con el correo o con el alias
+  // es la misma cuenta y no debe perder el evento ganado.
+  pe.rupi.mobile.ui.screens.IncaSkin.identify(this, serverText, authVm.currentUsername() ?: username)
   topicsVm.invalidateCache()
   topicsVm.loadRoutes(force = true)
   navigationVm.resetTo(NavDestination.Topics)
@@ -678,6 +681,9 @@ class MainActivity : ComponentActivity() {
 
     launch {
      gamificationVm.dailyChallengeState.collect { state ->
+      if (navigationVm.current is NavDestination.Topics) {
+       challengeHost?.let { renderChallengeCard(it, state) }
+      }
       if (navigationVm.current is NavDestination.DailyChallenge) {
        scaffold.isBusy = state.isLoading
        scaffold.updateNotice(state.notice)
@@ -938,7 +944,14 @@ class MainActivity : ComponentActivity() {
       questsHost = host
       renderQuestsCard(host, gamificationVm.dailyGoalState.value)
      },
-     onQuestsSelected = { gamificationVm.loadDailyGoal(force = true) },
+     onQuestsSelected = {
+      gamificationVm.loadDailyGoal(force = true)
+      gamificationVm.loadDailyChallenge(force = true)
+     },
+     onChallengeReady = { host ->
+      challengeHost = host
+      renderChallengeCard(host, gamificationVm.dailyChallengeState.value)
+     },
      routesProvider = { topicsVm.uiState.value.routes },
      onAskTutor = { routeId, message, history, onReply, onError ->
       topicsVm.askTutor(routeId, message, history, onReply, onError)
@@ -1463,6 +1476,19 @@ class MainActivity : ComponentActivity() {
     navigationVm.navigateTo(NavDestination.DailyGoal)
    },
    onRetry = { gamificationVm.loadDailyGoal(force = true) }
+  )
+ }
+
+ private fun renderChallengeCard(host: android.widget.LinearLayout, state: pe.rupi.mobile.ui.state.DailyChallengeUiState) {
+  pe.rupi.mobile.ui.screens.renderQuestsChallenge(
+   scaffold = scaffold,
+   host = host,
+   state = state,
+   onOpen = {
+    gamificationVm.loadDailyChallenge(force = true)
+    navigationVm.navigateTo(NavDestination.DailyChallenge)
+   },
+   onRetry = { gamificationVm.loadDailyChallenge(force = true) }
   )
  }
 

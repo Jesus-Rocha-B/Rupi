@@ -198,12 +198,12 @@ class IncaEventActivity : Activity() {
             typeface = RupiUi.fontExtraBold(context)
             setTextColor(if (light) ink else Color.WHITE)
             backgroundTintList = null
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(fill)
-                setStroke(dp(2), if (light) gold else fill)
-            }
-            minHeight = dp(52)
+            stateListAnimator = null
+            // Volumen sólido que se hunde al tocarlo (crema con borde dorado o naranja con borde bosque).
+            background = if (light) OfflineLook.pressable(context, fill, gold, RupiUi.SUN_DARK, 18, 4)
+                else OfflineLook.pressable(context, RupiUi.ORANGE, RupiUi.FOREST, RupiUi.FOREST, 18, 4)
+            setPadding(dp(12), 0, dp(12), dp(4))
+            minHeight = dp(56)
             setOnClickListener { action() }
             column.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         }
@@ -225,7 +225,7 @@ class IncaEventActivity : Activity() {
             syncMusic()
             return
         }
-        if (page == Page.RESULT && score >= 8) {
+        if (page == Page.RESULT && score >= IncaEventStatus.GOAL) {
             showIncaPrize(score, revealPrize, IncaSkin.has(this, "equipped"), onEquip = {
                 IncaSkin.mark(this, "equipped")
                 draw()
@@ -260,30 +260,31 @@ class IncaEventActivity : Activity() {
             syncMusic()
             return
         }
-        val back = TextView(this).apply {
-            text = "‹   Misiones"; textSize = 17f; setTextColor(green)
-            gravity = Gravity.CENTER_VERTICAL; isFocusable = true
+        val back = Button(this).apply {
+            text = iconText(context, R.drawable.ic_arrow_left, ink, "Misiones", 18)
+            contentDescription = "Volver a Misiones"
+            isAllCaps = false; textSize = 18f
+            typeface = RupiUi.fontExtraBold(context); setTextColor(ink)
+            backgroundTintList = null; stateListAnimator = null
+            background = OfflineLook.pressable(context, RupiUi.Kind.MINT.face, RupiUi.Kind.MINT.border, RupiUi.Kind.MINT.base, 14, 4)
+            minWidth = 0; setPadding(dp(14), 0, dp(16), dp(4))
             setOnClickListener { finish() }
         }
-        column.addView(back, -1, dp(48))
-        line(when (page) {
-            Page.INTRO -> "Retos diarios"
-            Page.RESULT -> "¡Buen intento!"
-            else -> "Gran evento inca"
-        }, 29f, true)
+        column.addView(LinearLayout(this).apply { addView(back, -2, dp(52)) }, -1, -2)
+        line("¡Buen intento!", 29f, true)
         art(R.drawable.inca_divider, 36, "Sol inca")
-        when (page) {
-            Page.INTRO -> Unit // Rendered by showIncaLanding above.
-            Page.VIDEO -> Unit // Rendered with its own player layout.
-            Page.QUIZ -> Unit
-            Page.RESULT -> {
-                line("$score de 10 aciertos", 24f, true)
-                line("Necesitas 8 aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
-                button("Volver a ver el video", cream) { openVideo() }
-                button("Intentar otra vez", orange) { startQuiz() }
-                button("Volver a misiones", cream) { finish() }
-            }
+        // Aquí solo llega el resultado sin la meta (INTRO, QUIZ y VIDEO se dibujan arriba).
+        line("$score de ${questions.size} aciertos", 24f, true)
+        if (IncaSkin.has(this, "won")) {
+            // Volver a jugar no quita lo ganado: el evento sigue completado y la skin es tuya.
+            line("Esta vez no llegaste a ${IncaEventStatus.GOAL}, pero el evento ya lo completaste: Rupi Inca sigue siendo tuyo " +
+                "(mejor intento: ${IncaSkin.bestScore(this)} de ${questions.size}).", 20f)
+        } else {
+            line("Necesitas ${IncaEventStatus.GOAL} aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
         }
+        button("Volver a ver el video", cream) { openVideo() }
+        button("Intentar otra vez", orange) { startQuiz() }
+        button("Volver a misiones", cream) { finish() }
         syncMusic()
     }
 
@@ -365,10 +366,10 @@ class IncaEventActivity : Activity() {
         if (page != Page.QUIZ || !graded) return
         timer.removeCallbacks(advance)
         if (index == questions.lastIndex) {
-            revealPrize = score >= 8
+            revealPrize = score >= IncaEventStatus.GOAL
             page = Page.RESULT
             IncaSkin.saveScore(this, score)
-            if (score >= 8) IncaSkin.mark(this, "won")
+            if (score >= IncaEventStatus.GOAL) IncaSkin.mark(this, "won")
         } else {
             index++
             choice = -1
@@ -444,10 +445,11 @@ class IncaEventActivity : Activity() {
         foreground = true
         scheduleAdvance()
         video?.onResume()
-        // El reproductor externo solo informa del regreso a Rupi, no del minuto visto.
+        // El reproductor externo solo informa del regreso a Rupi, no del minuto visto: se cuenta como visto
+        // (igual que al terminarlo aquí) para que el paso 2 no vuelva a quedar bloqueado la próxima vez.
         if (externalVideoOpened && page == Page.VIDEO) {
             externalVideoOpened = false
-            startQuiz()
+            finishVideo()
         }
         syncMusic()
     }
@@ -458,6 +460,11 @@ class IncaEventActivity : Activity() {
         syncMusic()
         video?.onPause()
         super.onPause()
+    }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // El video sigue donde iba (la WebView no se recrea); las demás páginas se reacomodan al nuevo tamaño.
+        if (page != Page.VIDEO) draw()
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)

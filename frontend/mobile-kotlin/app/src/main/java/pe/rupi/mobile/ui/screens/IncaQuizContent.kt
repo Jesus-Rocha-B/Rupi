@@ -39,9 +39,11 @@ internal fun Activity.showIncaQuestion(
         typeface = RupiUi.fontExtraBold(context)
         setTextColor(ink)
         backgroundTintList = null
-        background = box(Color.rgb(223, 246, 209))
+        stateListAnimator = null
+        // Botón con volumen que se hunde al tocarlo, como los de Misiones.
+        background = OfflineLook.pressable(context, RupiUi.Kind.MINT.face, RupiUi.Kind.MINT.border, RupiUi.Kind.MINT.base, 14, 4)
         minWidth = 0
-        setPadding(dp(12), 0, dp(12), 0)
+        setPadding(dp(12), 0, dp(12), dp(4))
     }
     val root = FrameLayout(this).apply { setBackgroundColor(cream) }
     root.setOnApplyWindowInsetsListener { view, insets ->
@@ -61,16 +63,20 @@ internal fun Activity.showIncaQuestion(
         }
     }
     val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-    toolbar.addView(control("‹  Misiones").apply { setOnClickListener { finish() } }, -2, dp(48))
+    toolbar.addView(control("").apply {
+        text = iconText(context, pe.rupi.mobile.R.drawable.ic_arrow_left, ink, "Misiones", 18)
+        contentDescription = "Volver a Misiones"
+        setOnClickListener { finish() }
+    }, -2, dp(52))
     toolbar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
     val audio = control("")
     fun soundState(off: Boolean) {
-        audio.text = if (off) "🔇" else "🔊"
+        audio.text = iconText(this, if (off) pe.rupi.mobile.R.drawable.ic_volume_x else pe.rupi.mobile.R.drawable.ic_volume_2, ink, "", 22)
         audio.contentDescription = if (off) "Activar música" else "Silenciar música"
     }
     soundState(muted)
     audio.setOnClickListener { soundState(onMute()) }
-    toolbar.addView(audio, dp(52), dp(48))
+    toolbar.addView(audio, dp(56), dp(52))
     screen.addView(toolbar, -1, -2)
     val scroll = ScrollView(this).apply { isFillViewport = true }
     val body = LinearLayout(this).apply {
@@ -102,16 +108,27 @@ internal fun Activity.showIncaQuestion(
         cards.forEachIndexed { i, card ->
             val border = when {
                 graded && i == correct -> green
+                // La opción elegida por error queda en rojo para que se vea en qué se equivocó.
+                graded && i == current -> RupiUi.DANGER
                 !graded && i == current -> amber
                 else -> neutral
             }
             card.background = box(Color.WHITE, border, if (border == neutral) 1 else 3)
             card.isSelected = i == current
-            card.contentDescription = options[i].label + if (graded && i == correct) ", respuesta correcta" else ""
+            card.contentDescription = options[i].label + when {
+                graded && i == correct -> ", respuesta correcta"
+                graded && i == current -> ", tu respuesta, incorrecta"
+                else -> ""
+            }
         }
         submit.isEnabled = current >= 0 && !(graded && current == correct)
-        submit.background = box(if (current >= 0) green else Color.rgb(218, 223, 213))
-        submit.setTextColor(if (current >= 0) Color.WHITE else ink)
+        submit.background = if (graded && current == correct) {
+            // «¡Correcto!» se queda verde mientras pasa sola a la siguiente pregunta.
+            LeaderboardLook.solidBox(this, green, RupiUi.LEAF_DARK, RupiUi.LEAF_DARK, 16, 4)
+        } else {
+            OfflineLook.pressable(this, green, RupiUi.LEAF_DARK, RupiUi.LEAF_DARK, 16, 4)
+        }
+        submit.setTextColor(if (current >= 0) Color.WHITE else RupiUi.MUTED)
     }
     val imageHeight = (resources.configuration.screenHeightDp / 8).coerceIn(76, 126)
     options.chunked(2).forEachIndexed { rowIndex, pair ->
@@ -142,12 +159,13 @@ internal fun Activity.showIncaQuestion(
         body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
     }
     if (graded && current != correct) {
-        body.addView(label("Respuesta correcta: "+options[correct].label+"\n"+recap, 16).apply {
+        body.addView(label("Elegiste: "+options[current].label+"\nRespuesta correcta: "+options[correct].label+"\n"+recap, 16).apply {
             setPadding(dp(8), dp(6), dp(8), dp(8))
         }, -1, -2)
     }
     submit.setOnClickListener { onCheck() }
-    screen.addView(submit, -1, dp(52))
+    submit.textSize = 19f
+    screen.addView(submit, -1, dp(58))
     refresh()
     setContentView(root)
 }
