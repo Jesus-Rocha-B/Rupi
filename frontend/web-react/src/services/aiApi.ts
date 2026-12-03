@@ -13,6 +13,17 @@ export interface GeneratedStop {
   options?: string[]
   correctAnswer?: string
   explanation?: string
+  /** Varias preguntas por parada, si el servicio de IA las devuelve; si faltan se usa challengeQuestion. */
+  questions?: GeneratedQuestion[]
+  /** Tarjetas de repaso sugeridas para la parada. */
+  flashcards?: { front: string; back: string }[]
+}
+
+export interface GeneratedQuestion {
+  challengeQuestion: string
+  options?: string[]
+  correctAnswer?: string
+  explanation?: string
 }
 
 export interface GeneratedRoadmap {
@@ -66,7 +77,8 @@ export interface ChatMessage {
 export async function generateRoadmapFromFile(
   fileOrFiles: File | File[],
   gradeNumber?: number,
-  subjectCode?: string
+  subjectCode?: string,
+  stopCount?: number
 ): Promise<GeneratedRoadmap> {
   const formData = new FormData()
   const fileList = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles]
@@ -83,6 +95,10 @@ export async function generateRoadmapFromFile(
   }
   if (subjectCode) {
     formData.append('subjectCode', subjectCode)
+  }
+  // Cantidad de paradas pedida por el docente. El servicio de IA puede ignorarla; la web recorta a 10 igualmente.
+  if (stopCount !== undefined && stopCount !== null) {
+    formData.append('stopCount', String(stopCount))
   }
 
   const res = await httpRequest('/api/v1/ia/roadmap/generate-from-file', {
