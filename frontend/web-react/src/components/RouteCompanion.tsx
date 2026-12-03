@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Coins,
   Compass,
-  ExternalLink,
   Footprints,
   Landmark,
   Layers,
@@ -177,14 +176,22 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
         {/* 1. Imagen del lugar con alt descriptivo */}
         <div className="companion-image-wrapper">
           <img
+            key={context.imageUrl}
             src={context.imageUrl}
             alt={context.imageAlt}
-            className="companion-image"
-            loading="lazy"
+            className="companion-image companion-image-animate"
+            loading="eager"
+            onError={(e) => {
+              const img = e.currentTarget
+              if (!img.dataset.fallbackApplied) {
+                img.dataset.fallbackApplied = '1'
+                img.src = '/images/ayacucho-plaza.jpg'
+              }
+            }}
           />
           <span className="companion-location-chip">
             <MapPin size={15} aria-hidden="true" />
-            {context.city}, Perú
+            {context.city.endsWith('Perú') ? context.city : `${context.city}, Perú`}
           </span>
         </div>
 
@@ -196,7 +203,7 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
 
         {/* 3. Zona interactiva: Un dato curioso a la vez */}
         <div className="fact-showcase" aria-live="polite">
-          <div className="fact-kicker-row">
+          <div key={`${factKey}-kicker-${activeFactIndex}`} className="fact-kicker-row fact-kicker-animate">
             <span className="fact-counter-pill">
               <Sparkles size={15} aria-hidden="true" />
               Dato curioso {activeFactIndex + 1} de {facts.length}
@@ -208,7 +215,7 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
             )}
           </div>
 
-          <div className="fact-card-body">
+          <div key={`${factKey}-body-${activeFactIndex}`} className="fact-card-body fact-card-animate">
             <div className="fact-icon-badge" aria-hidden="true">
               <FactIcon size={26} className="fact-svg-icon" />
             </div>
@@ -257,23 +264,6 @@ export function RouteCompanion({ route, teacher = false, showCalendar = false }:
           </div>
         </div>
         <div className="companion-extras-padded">{studentExtras}</div>
-
-        {/* 5. Atribución visible de la imagen con enlace a la licencia */}
-        <footer className="companion-footer-credit">
-          <span className="credit-line">
-            Foto: {context.author} · {context.source} ·{' '}
-            <a
-              href={context.licenseUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="credit-link"
-              title="Ver licencia en Wikimedia Commons"
-            >
-              <span>{context.license}</span>
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          </span>
-        </footer>
       </section>
     {showCalendar && <RouteCalendar key={route.versionRouteId} routeId={route.versionRouteId} teacher={teacher} />}
     <RupiCustomizerModal
