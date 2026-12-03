@@ -217,18 +217,64 @@ fun renderSavedSummariesBody(
  onOpenSaved: (SavedVisualSummary) -> Unit
 ) {
  scaffold.rebuildBody(preserveScroll = false) {
-  muted("Copias guardadas en este dispositivo. Pueden estar desactualizadas; vuelve al tema con conexión para comprobar su vigencia.")
-  val items = state.result.items
-  if (items.isEmpty() && state.result.unreadableCount == 0) {
-   text("Todavía no guardaste resúmenes.")
-  }
-  items.forEach { saved ->
-   button(saved.topic.title, kind = RupiUi.Kind.LEAF) { onOpenSaved(saved) }
-  }
-  repeat(state.result.unreadableCount) {
-   text("No pudimos leer una descarga.")
+  offlinePanel {
+   offlinePanelHeader(
+    R.drawable.ic_download,
+    "ESTUDIA SIN INTERNET",
+    "Resúmenes guardados",
+    "Copias guardadas en este dispositivo. Pueden estar desactualizadas; vuelve al tema con conexión para comprobar su vigencia."
+   )
+   val items = state.result.items
+   items.forEach { saved -> savedSummaryCard(saved, onOpenSaved) }
+   if (state.result.unreadableCount > 0) {
+    val count = state.result.unreadableCount
+    addView(OfflineLook.label(
+     currentContainer().context,
+     if (count == 1) "No pudimos leer una descarga." else "No pudimos leer $count descargas.",
+     14f, OfflineLook.ERROR, RupiUi.fontExtraBold(currentContainer().context)
+    ).apply { setPadding(dp(4), dp(14), 0, 0) })
+   }
+   if (items.isEmpty() && state.result.unreadableCount == 0) {
+    rupiTip(
+     "Todavía no guardaste resúmenes",
+     "Cuando abras el resumen visual de una lección, toca «Guardar para consultar sin conexión» y aparecerá aquí para estudiarlo sin internet."
+    )
+   }
   }
  }
+}
+
+/** Resumen guardado como tarjeta táctil blanca (.unit-download-card): ícono, tema, ruta y grado. */
+private fun ScreenScaffold.savedSummaryCard(saved: SavedVisualSummary, onOpenSaved: (SavedVisualSummary) -> Unit) {
+ val context = currentContainer().context
+ val row = LinearLayout(context).apply {
+  orientation = LinearLayout.HORIZONTAL
+  gravity = Gravity.CENTER_VERTICAL
+  background = OfflineLook.pressable(context, Color.WHITE, RupiUi.FOREST, RupiUi.FOREST, 18, 4)
+  setPadding(dp(14), dp(14), dp(12), dp(18))
+  minimumHeight = dp(72)
+  isClickable = true
+  isFocusable = true
+  contentDescription = "Abrir resumen: ${saved.topic.title}"
+  setOnClickListener { if (!isBusy) onOpenSaved(saved) }
+ }
+ row.addView(OfflineLook.iconBox(context, R.drawable.ic_book, RupiUi.LEAF, OfflineLook.ICON_BG, RupiUi.LEAF), LinearLayout.LayoutParams(dp(46), dp(46)))
+ val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+ copy.addView(OfflineLook.label(context, saved.topic.title, 16f, RupiUi.FOREST, RupiUi.fontExtraBold(context)))
+ // El grado solo se agrega si el nombre de la ruta no lo trae ya.
+ val grade = "${saved.resource.grade}.º de primaria".takeIf { saved.resource.grade > 0 && !saved.topic.routeTitle.contains("${saved.resource.grade}.") }
+ copy.addView(OfflineLook.label(
+  context,
+  listOfNotNull(saved.topic.routeTitle.takeIf { it.isNotBlank() }, grade).joinToString(" · "),
+  13f, RupiUi.LEAF, RupiUi.fontBold(context)
+ ))
+ row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+ row.addView(ImageView(context).apply {
+  setImageResource(R.drawable.ic_chevron_right)
+  setColorFilter(RupiUi.FOREST)
+  importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+ }, LinearLayout.LayoutParams(dp(22), dp(22)))
+ addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
 }
 
 fun renderSavedSummaryDetailBody(
@@ -280,40 +326,7 @@ private fun renderVisualSummaryResource(
   }
   return
  }
- scaffold.heroCard {
-  chip("Contenido asistido por IA · ${resource.grade}.º de primaria", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST)
-  muted(
-   if (resource.state == "REVISADO_DOCENTE") "Revisado por docente." else "Validación automática; puede contener errores."
-  )
-  text(content.title, 24)
-  listen("el resumen") {
-   val parts = mutableListOf(content.title)
-   content.concepts.forEach { parts.add("${it.title}: ${it.text}") }
-   content.steps.forEachIndexed { i, step -> parts.add("Paso ${i + 1}: $step") }
-   parts.add("Ejemplo explicado: ${content.example}")
-   parts.add("Para recordar: ${content.remember}")
-   parts.joinToString(" ")
-  }
- }
- content.concepts.forEachIndexed { i, concept ->
-  scaffold.card {
-   text("${i + 1}. ${concept.title}", 20)
-   text(concept.text, 17)
-  }
- }
- scaffold.card {
-  text("Paso a paso", 20)
-  content.steps.forEachIndexed { i, step -> text("${i + 1}. $step", 17) }
- }
- scaffold.accentCard(RupiUi.SKY) {
-  text("Ejemplo explicado", 20)
-  text(content.example, 17)
- }
- scaffold.accentCard(RupiUi.SUN) {
-  text("Para recordar", 20)
-  text(content.remember, 17)
-  muted("Fuente: ${resource.source}")
- }
+ renderVisualSheet(scaffold, topic, resource, content)
  if (!offline) {
   scaffold.button("Guardar para consultar sin conexión", kind = RupiUi.Kind.LEAF) {
    onSaveOffline(topic, resource.id)
@@ -323,6 +336,113 @@ private fun renderVisualSummaryResource(
     onReport(topic, resource.id, reason)
    }
   }
+ }
+}
+
+/** Hoja del resumen visual como SummaryContent de la web (.visual-sheet de VisualSummary.css). */
+private fun renderVisualSheet(
+ scaffold: ScreenScaffold,
+ topic: StudyTopic,
+ resource: VisualSummaryResource,
+ content: pe.rupi.mobile.data.model.VisualSummaryContent
+) {
+ val context = scaffold.currentContainer().context
+ fun dp(n: Int) = scaffold.dp(n)
+ fun bodyText(value: String) = OfflineLook.label(context, value, 15.5f, RupiUi.INK, RupiUi.fontBody(context)).apply { setLineSpacing(0f, 1.35f) }
+ fun subheading(value: String) = OfflineLook.heading(OfflineLook.label(context, value, 18f, RupiUi.FOREST, RupiUi.fontTitle(context))).apply {
+  setPadding(0, dp(18), 0, dp(8))
+ }
+ fun box(fill: Int, border: Int, radiusDp: Int) = LinearLayout(context).apply {
+  orientation = LinearLayout.VERTICAL
+  background = RupiUi.rounded(fill, dp(radiusDp).toFloat(), dp(2), border)
+  setPadding(dp(14), dp(14), dp(14), dp(14))
+ }
+ fun spaced(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+
+ val sheet = box(OfflineLook.SHEET, OfflineLook.SHEET_LINE, 20).apply { setPadding(dp(14), dp(14), dp(14), dp(16)) }
+ scaffold.addView(sheet, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(8) })
+ scaffold.into(sheet) {
+  val header = box(OfflineLook.SHEET_HEAD, RupiUi.LEAF, 16).apply { setPadding(dp(16), dp(14), dp(16), dp(8)) }
+  addView(header, LinearLayout.LayoutParams(-1, -2))
+  into(header) {
+   addView(OfflineLook.label(context, "Mi mapa de ideas · ${resource.grade}.º de primaria", 13.5f, RupiUi.SKY, RupiUi.fontTitle(context)))
+   addView(OfflineLook.heading(OfflineLook.label(context, content.title, 22f, RupiUi.FOREST, RupiUi.fontTitle(context))).apply {
+    setPadding(0, dp(4), 0, dp(2))
+   })
+   if (topic.routeTitle.isNotBlank()) addView(OfflineLook.label(context, topic.routeTitle, 14f, RupiUi.MUTED, RupiUi.fontBody(context)))
+   listen("el resumen visual") {
+    val parts = mutableListOf(content.title)
+    content.concepts.forEach { parts.add("${it.title}: ${it.text}") }
+    parts.add("Paso a paso.")
+    content.steps.forEachIndexed { i, step -> parts.add("Paso ${i + 1}: $step") }
+    parts.add("Ejemplo explicado: ${content.example}")
+    parts.add("Para recordar: ${content.remember}")
+    parts.joinToString(" ")
+   }
+  }
+
+  // Estado de revisión con barra azul a la izquierda (.visual-review-state).
+  val review = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+  review.addView(View(context).apply { background = RupiUi.rounded(RupiUi.SKY, dp(2).toFloat()) }, LinearLayout.LayoutParams(dp(4), -1))
+  review.addView(OfflineLook.label(
+   context,
+   if (resource.state == "REVISADO_DOCENTE") "Revisado por docente"
+   else "Contenido asistido por IA. Puede contener errores; consulta a tu docente si tienes dudas.",
+   14f, OfflineLook.REVIEW_TEXT, RupiUi.fontBody(context)
+  ).apply { setPadding(dp(12), dp(4), 0, dp(4)) }, LinearLayout.LayoutParams(0, -2, 1f))
+  addView(review, spaced(14))
+
+  if (content.concepts.isNotEmpty()) {
+   addView(subheading("Ideas principales"))
+   content.concepts.forEachIndexed { i, concept ->
+    val card = LinearLayout(context).apply {
+     orientation = LinearLayout.HORIZONTAL
+     background = RupiUi.rounded(Color.WHITE, dp(16).toFloat(), dp(2), OfflineLook.SHEET_LINE)
+     setPadding(dp(14), dp(14), dp(14), dp(14))
+    }
+    card.addView(
+     OfflineLook.numberBadge(context, i + 1, RupiUi.SUN, RupiUi.FLASHCARD_GOLD, RupiUi.FOREST, 40),
+     LinearLayout.LayoutParams(dp(40), dp(40))
+    )
+    val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    copy.addView(OfflineLook.heading(OfflineLook.label(context, concept.title, 16.5f, RupiUi.FOREST, RupiUi.fontExtraBold(context))))
+    copy.addView(bodyText(concept.text).apply { setPadding(0, dp(4), 0, 0) })
+    card.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+    addView(card, spaced(if (i == 0) 0 else 12))
+   }
+  }
+
+  if (content.steps.isNotEmpty()) {
+   addView(subheading("Paso a paso"))
+   content.steps.forEachIndexed { i, step ->
+    val item = LinearLayout(context).apply {
+     orientation = LinearLayout.HORIZONTAL
+     background = RupiUi.rounded(OfflineLook.STEP_BG, dp(14).toFloat(), dp(2), OfflineLook.STEP_LINE)
+     setPadding(dp(14), dp(14), dp(14), dp(14))
+     contentDescription = "Paso ${i + 1}: $step"
+    }
+    item.addView(
+     OfflineLook.numberBadge(context, i + 1, RupiUi.LEAF, RupiUi.LEAF, Color.WHITE, 30),
+     LinearLayout.LayoutParams(dp(30), dp(30))
+    )
+    item.addView(bodyText(step), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+    addView(item, spaced(if (i == 0) 0 else 10))
+   }
+  }
+
+  val example = box(Color.WHITE, OfflineLook.SHEET_LINE, 16)
+  example.addView(OfflineLook.heading(OfflineLook.label(context, "Ejemplo explicado", 17f, RupiUi.FOREST, RupiUi.fontTitle(context))))
+  example.addView(bodyText(content.example).apply { setPadding(0, dp(6), 0, 0) })
+  addView(example, spaced(20))
+
+  val remember = box(OfflineLook.REMEMBER_BG, RupiUi.FLASHCARD_GOLD, 16)
+  remember.addView(OfflineLook.heading(OfflineLook.label(context, "Para recordar", 17f, RupiUi.FOREST, RupiUi.fontTitle(context))))
+  remember.addView(bodyText(content.remember).apply { setPadding(0, dp(6), 0, 0) })
+  addView(remember, spaced(14))
+
+  addView(OfflineLook.label(context, "Tema: ${topic.title} · Fuente: ${resource.source}", 13f, RupiUi.MUTED, RupiUi.fontBody(context)).apply {
+   setPadding(0, dp(14), 0, 0)
+  })
  }
 }
 
