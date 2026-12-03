@@ -1,12 +1,11 @@
 package pe.rupi.api.material;
 
-import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.Principal;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -65,18 +64,11 @@ public class MaterialController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El archivo físico no se encuentra en el servidor.");
         }
 
-        try {
-            byte[] bytes = Files.readAllBytes(material.diskPath());
-            ByteArrayResource resource = new ByteArrayResource(bytes);
-            String encodedName = URLEncoder.encode(material.originalName(), StandardCharsets.UTF_8).replace("+", "%20");
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(material.mimeType()))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedName)
-                    .contentLength(bytes.length)
-                    .body(resource);
-        } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo leer el archivo educativo.", e);
-        }
+        String encodedName = URLEncoder.encode(material.originalName(), StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(material.mimeType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedName)
+                .contentLength(material.sizeBytes())
+                .body(new FileSystemResource(material.diskPath()));
     }
 }

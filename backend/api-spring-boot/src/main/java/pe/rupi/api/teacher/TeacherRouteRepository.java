@@ -27,6 +27,7 @@ public class TeacherRouteRepository {
                        r.slug,
                        r.titulo,
                        r.descripcion,
+                       r.portada_url,
                        g.numero_grado,
                        g.nombre AS grade_name,
                        a.codigo AS area_code,
@@ -51,6 +52,7 @@ public class TeacherRouteRepository {
                        r.codigo AS code,
                        r.titulo,
                        r.descripcion,
+                       r.portada_url,
                        g.numero_grado,
                        g.nombre AS grade_name,
                        a.codigo AS area_code,
@@ -83,7 +85,7 @@ public class TeacherRouteRepository {
                     rId, vId, code, title, desc,
                     new TeacherDtos.GradeInfo(gNum, gName),
                     new TeacherDtos.AreaInfo(aCode, aName),
-                    state, nodes, created, published
+                    state, nodes, created, published, rs.getString("portada_url")
             );
         }, routeId, teacherId);
 
@@ -172,9 +174,10 @@ public class TeacherRouteRepository {
         String areaId = getAreaIdByCode(req.areaCode(), catalogId);
 
         jdbc.update("""
-                INSERT INTO aprendizaje_ruta (id, propietario_id, codigo, slug, titulo, descripcion, creado_en, actualizado_en)
-                VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
-                """, routeId, teacherId, routeCode, slug, req.title().trim(), req.description() != null ? req.description().trim() : null);
+                INSERT INTO aprendizaje_ruta (id, propietario_id, codigo, slug, titulo, descripcion, portada_url, creado_en, actualizado_en)
+                VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+                """, routeId, teacherId, routeCode, slug, req.title().trim(), req.description() != null ? req.description().trim() : null,
+                validatedCoverUrl(req.coverUrl(), teacherId));
 
         jdbc.update("""
                 INSERT INTO aprendizaje_version_ruta (
@@ -211,14 +214,29 @@ public class TeacherRouteRepository {
         String areaId = getAreaIdByCode(req.areaCode(), catalogId);
         jdbc.update("""
                 UPDATE aprendizaje_ruta
-                SET titulo = ?, descripcion = ?, actualizado_en = UTC_TIMESTAMP(6)
+                SET titulo = ?, descripcion = ?, portada_url = COALESCE(?, portada_url), actualizado_en = UTC_TIMESTAMP(6)
                 WHERE id = ? AND propietario_id = ?
-                """, req.title().trim(), req.description() != null ? req.description().trim() : null, routeId, teacherId);
+                """, req.title().trim(), req.description() != null ? req.description().trim() : null,
+                validatedCoverUrl(req.coverUrl(), teacherId), routeId, teacherId);
         jdbc.update("""
                 UPDATE aprendizaje_version_ruta
                 SET grado_id = ?, area_id = ?
                 WHERE ruta_id = ?
                 """, gradeId, areaId, routeId);
+    }
+
+    private String validatedCoverUrl(String coverUrl, String teacherId) {
+        if (coverUrl == null || coverUrl.isBlank()) return null;
+        String value = coverUrl.trim();
+        if (value.matches("^/images/rutas/[a-z0-9_]+\\.webp$")) return value;
+        if (value.matches("(?i)^/api/v1/materials/[a-f0-9-]{36}/download$")) {
+            Integer owned = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM recurso_archivo_multimedia
+                    WHERE id = ? AND creado_por = ? AND tipo_mime IN ('image/jpeg', 'image/png', 'image/webp')
+                    """, Integer.class, value.split("/")[4], teacherId);
+            if (owned != null && owned > 0) return value;
+        }
+        throw new IllegalArgumentException("Selecciona una portada del catálogo o sube una imagen JPG, PNG o WebP.");
     }
 
     public void updateRouteBackground(String teacherId, String routeId, String backgroundId) {
@@ -418,6 +436,25 @@ public class TeacherRouteRepository {
             throw new IllegalStateException("Para publicar un roadmap, debe contener al menos una parada pedagógica.");
         }
 
+        List<String> missingVideos = jdbc.query("""
+                SELECT n.numero_secuencia, va.titulo,
+                       (SELECT m.url_externa FROM aprendizaje_bloque_contenido b
+                        JOIN recurso_archivo_multimedia m ON m.id = b.archivo_multimedia_id
+                        WHERE b.version_actividad_id = va.id AND b.tipo = 'VIDEO'
+                        ORDER BY b.numero_secuencia LIMIT 1) AS video_url
+                FROM aprendizaje_nodo_ruta n
+                JOIN aprendizaje_version_actividad va ON va.id = n.version_actividad_id
+                WHERE n.version_ruta_id = ?
+                ORDER BY n.numero_secuencia
+                """, (rs, rowNum) -> {
+            String url = rs.getString("video_url");
+            return isUsableVideoUrl(url) ? null : "Parada " + rs.getInt("numero_secuencia") + ": " + rs.getString("titulo");
+        }, versionRouteId).stream().filter(Objects::nonNull).toList();
+        if (!missingVideos.isEmpty()) {
+            throw new IllegalStateException("Agrega un enlace o sube un video en cada parada antes de publicar. Falta en: "
+                    + String.join(", ", missingVideos));
+        }
+
         // Reanudar una ruta pausada usa este mismo paso; publicado_en conserva la fecha de la primera publicación.
         jdbc.update("""
                 UPDATE aprendizaje_version_ruta
@@ -433,6 +470,35 @@ public class TeacherRouteRepository {
                         "SELECT publicado_en FROM aprendizaje_version_ruta WHERE id = ?", java.sql.Timestamp.class, versionRouteId)),
                 "¡El roadmap ha sido publicado exitosamente! Ahora está disponible para sus estudiantes."
         );
+    }
+
+    private boolean isUsableVideoUrl(String url) {
+        if (url == null || url.isBlank()) return false;
+        String value = url.trim();
+        if (value.matches("(?i)^/api/v1/materials/[a-f0-9-]{36}/download$")) {
+            String id = value.split("/")[4];
+            Integer count = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM recurso_archivo_multimedia
+                    WHERE id = ? AND tipo_mime IN ('video/mp4', 'video/webm')
+                    """, Integer.class, id);
+            return count != null && count > 0;
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(value);
+            String host = uri.getHost();
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null) return false;
+            if (uri.getPath().matches("(?i).*\\.(mp4|webm)$")) return true;
+            String query = uri.getRawQuery() == null ? "" : uri.getRawQuery();
+            if (host.equalsIgnoreCase("youtu.be")) return uri.getPath().matches("/[A-Za-z0-9_-]{11}");
+            if (host.equalsIgnoreCase("youtube.com") || host.endsWith(".youtube.com")
+                    || host.equalsIgnoreCase("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com")) {
+                return uri.getPath().matches("/(embed|shorts)/[A-Za-z0-9_-]{11}")
+                        || (uri.getPath().equals("/watch") && query.matches(".*(?:^|&)v=[A-Za-z0-9_-]{11}(?:&.*)?"));
+            }
+            return false;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     /**
@@ -583,7 +649,8 @@ public class TeacherRouteRepository {
                 rs.getInt("total_nodes"),
                 formatTimestamp(rs.getTimestamp("creado_en")),
                 formatTimestamp(rs.getTimestamp("publicado_en")),
-                rs.getString("slug")
+                rs.getString("slug"),
+                rs.getString("portada_url")
         );
     }
 
@@ -738,49 +805,46 @@ public class TeacherRouteRepository {
         if (req.videoUrl() != null) {
             String trimmedUrl = req.videoUrl().trim();
             if (!trimmedUrl.isEmpty()) {
-                List<String> videoBlocks = jdbc.query("""
-                        SELECT b.id FROM aprendizaje_bloque_contenido b
-                        WHERE b.version_actividad_id = ? AND b.tipo = 'VIDEO'
-                        ORDER BY b.numero_secuencia ASC LIMIT 1
-                        """, (rs, rowNum) -> rs.getString("id"), versionActividadId);
-
-                if (!videoBlocks.isEmpty()) {
-                    String blockId = videoBlocks.getFirst();
-                    List<String> multiList = jdbc.query("""
-                            SELECT archivo_multimedia_id FROM aprendizaje_bloque_contenido WHERE id = ?
-                            """, (rs, rowNum) -> rs.getString("archivo_multimedia_id"), blockId);
-                    String multimediaId = !multiList.isEmpty() ? multiList.getFirst() : null;
-
-                    if (multimediaId != null) {
-                        jdbc.update("""
-                                UPDATE recurso_archivo_multimedia
-                                SET url_externa = ?, nombre_original = ?
-                                WHERE id = ?
-                                """, trimmedUrl, req.title() != null ? req.title().trim() : "Video de lección", multimediaId);
-                    } else {
-                        String newMultiId = UUID.randomUUID().toString();
-                        jdbc.update("""
-                                INSERT INTO recurso_archivo_multimedia (id, creado_por, url_externa, nombre_original, tipo_mime, creado_en)
-                                VALUES (?, ?, ?, ?, 'text/uri-list', UTC_TIMESTAMP(6))
-                                """, newMultiId, teacherId, trimmedUrl, req.title() != null ? req.title().trim() : "Video de lección");
-                        jdbc.update("""
-                                UPDATE aprendizaje_bloque_contenido SET archivo_multimedia_id = ? WHERE id = ?
-                                """, newMultiId, blockId);
+                if (!isUsableVideoUrl(trimmedUrl)) {
+                    throw new IllegalArgumentException("Usa un enlace de YouTube, un video MP4/WebM por HTTPS o un video subido aquí.");
+                }
+                String multimediaId;
+                if (trimmedUrl.startsWith("/api/v1/materials/")) {
+                    multimediaId = trimmedUrl.split("/")[4];
+                    Integer owned = jdbc.queryForObject("""
+                            SELECT COUNT(*) FROM recurso_archivo_multimedia
+                            WHERE id = ? AND creado_por = ? AND tipo_mime IN ('video/mp4', 'video/webm')
+                            """, Integer.class, multimediaId, teacherId);
+                    if (owned == null || owned == 0) {
+                        throw new IllegalArgumentException("El video subido no pertenece a este docente.");
                     }
-                    jdbc.update("""
-                            UPDATE aprendizaje_bloque_contenido SET texto_cuerpo = ? WHERE id = ?
-                            """, req.title() != null ? req.title().trim() : "Video de lección", blockId);
                 } else {
-                    String newMultiId = UUID.randomUUID().toString();
+                    multimediaId = UUID.randomUUID().toString();
                     jdbc.update("""
                             INSERT INTO recurso_archivo_multimedia (id, creado_por, url_externa, nombre_original, tipo_mime, creado_en)
                             VALUES (?, ?, ?, ?, 'text/uri-list', UTC_TIMESTAMP(6))
-                            """, newMultiId, teacherId, trimmedUrl, req.title() != null ? req.title().trim() : "Video de lección");
-                    String newBlockId = UUID.randomUUID().toString();
+                            """, multimediaId, teacherId, trimmedUrl, req.title() != null ? req.title().trim() : "Video de lección");
+                }
+                List<String> videoBlocks = jdbc.query("""
+                        SELECT id FROM aprendizaje_bloque_contenido
+                        WHERE version_actividad_id = ? AND tipo = 'VIDEO'
+                        ORDER BY numero_secuencia ASC LIMIT 1
+                        """, (rs, rowNum) -> rs.getString("id"), versionActividadId);
+                String videoTitle = req.title() != null ? req.title().trim() : "Video de lección";
+                if (videoBlocks.isEmpty()) {
+                    Integer nextBlockNumber = jdbc.queryForObject("""
+                            SELECT COALESCE(MAX(numero_secuencia), 0) + 1
+                            FROM aprendizaje_bloque_contenido WHERE version_actividad_id = ?
+                            """, Integer.class, versionActividadId);
                     jdbc.update("""
                             INSERT INTO aprendizaje_bloque_contenido (id, version_actividad_id, numero_secuencia, tipo, texto_cuerpo, archivo_multimedia_id)
-                            VALUES (?, ?, 1, 'VIDEO', ?, ?)
-                            """, newBlockId, versionActividadId, req.title() != null ? req.title().trim() : "Video de lección", newMultiId);
+                            VALUES (?, ?, ?, 'VIDEO', ?, ?)
+                            """, UUID.randomUUID().toString(), versionActividadId, nextBlockNumber, videoTitle, multimediaId);
+                } else {
+                    jdbc.update("""
+                            UPDATE aprendizaje_bloque_contenido
+                            SET texto_cuerpo = ?, archivo_multimedia_id = ? WHERE id = ?
+                            """, videoTitle, multimediaId, videoBlocks.getFirst());
                 }
             } else {
                 jdbc.update("""

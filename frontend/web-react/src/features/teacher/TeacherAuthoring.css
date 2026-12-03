@@ -4476,6 +4476,30 @@
   animation: rupiModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.teacher-create-backdrop {
+  align-items: center;
+  overflow-y: auto;
+  padding: 24px 16px;
+}
+
+.teacher-create-card {
+  width: min(100%, 720px);
+  max-width: 720px;
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: auto;
+}
+
+.teacher-create-card .rupi-edit-modal-header { flex: none; }
+.teacher-create-card .modal-form { overflow-y: auto; min-height: 0; scrollbar-gutter: stable; }
+
+@media (max-height: 650px) {
+  .teacher-create-backdrop { align-items: flex-start; }
+  .teacher-create-card { max-height: calc(100dvh - 24px); }
+}
+
 @keyframes rupiModalPop {
   from {
     opacity: 0;

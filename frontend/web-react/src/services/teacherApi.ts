@@ -93,6 +93,7 @@ export interface TeacherRouteSummary {
   publishedAt: string | null
   /** Slug legible para /<slug>/edit; si falta (ruta antigua sin slug), la URL usa el routeId. */
   slug?: string | null
+  coverUrl?: string | null
 }
 
 export interface TeacherRouteDetail {
@@ -107,6 +108,7 @@ export interface TeacherRouteDetail {
   nodes: TeacherNode[]
   createdAt: string
   publishedAt: string | null
+  coverUrl?: string | null
 }
 
 export interface CreateRoutePayload {
@@ -114,6 +116,7 @@ export interface CreateRoutePayload {
   description?: string
   gradeNumber: number
   areaCode: string
+  coverUrl?: string | null
 }
 
 export interface CreateNodePayload {
@@ -275,7 +278,7 @@ export const uploadTeacherMaterial = async (file: File): Promise<UploadMaterialR
     body: formData,
     credentials: 'same-origin',
     redirect: 'error',
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(/\.(mp4|webm)$/i.test(file.name) ? 180000 : 45000),
     headers: {
       'X-Requested-With': 'XMLHttpRequest',
     },

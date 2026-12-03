@@ -40,6 +40,7 @@ export interface RouteSummary {
   totalNodes: number
   category?: 'OFICIAL' | 'COMUNIDAD'
   authorName?: string
+  coverUrl?: string | null
 }
 
 export interface CulturalFact {
@@ -395,6 +396,7 @@ export interface RouteSearchResult {
   enrollmentState: string
   category?: 'OFICIAL' | 'COMUNIDAD'
   authorName?: string
+  coverUrl?: string | null
 }
 
 export interface SearchAutocompleteResponse {

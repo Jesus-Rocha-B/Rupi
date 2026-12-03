@@ -11,6 +11,10 @@ spring:
   sql:
     init:
       mode: never
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 105MB
 
 server:
   port: ${PORT:8081}

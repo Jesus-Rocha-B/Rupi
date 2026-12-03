@@ -19,8 +19,16 @@ public final class LearningRouteDtos {
             long totalNodes,
             String lastVisitedAt,
             String category,
-            String authorName
+            String authorName,
+            String coverUrl
     ) {
+        public RouteSummary(UUID versionRouteId, String title, Grade grade, Area area,
+                String enrollmentState, long completedNodes, long totalNodes, String lastVisitedAt,
+                String category, String authorName) {
+            this(versionRouteId, title, grade, area, enrollmentState, completedNodes, totalNodes,
+                    lastVisitedAt, category, authorName, null);
+        }
+
         public RouteSummary(
                 UUID versionRouteId,
                 String title,
@@ -31,7 +39,7 @@ public final class LearningRouteDtos {
                 long totalNodes,
                 String lastVisitedAt
         ) {
-            this(versionRouteId, title, grade, area, enrollmentState, completedNodes, totalNodes, lastVisitedAt, "OFICIAL", "Rupi Oficial · CNEB");
+            this(versionRouteId, title, grade, area, enrollmentState, completedNodes, totalNodes, lastVisitedAt, "OFICIAL", "Rupi Oficial · CNEB", null);
         }
     }
 
@@ -277,8 +285,17 @@ public final class LearningRouteDtos {
             boolean isEnrolled,
             String enrollmentState,
             String category,
-            String authorName
+            String authorName,
+            String coverUrl
     ) {
+        public RouteSearchResult(UUID versionRouteId, String routeTitle, String description,
+                int gradeNumber, String gradeName, String areaCode, String areaName,
+                long totalNodes, boolean isEnrolled, String enrollmentState,
+                String category, String authorName) {
+            this(versionRouteId, routeTitle, description, gradeNumber, gradeName, areaCode,
+                    areaName, totalNodes, isEnrolled, enrollmentState, category, authorName, null);
+        }
+
         public RouteSearchResult(
                 UUID versionRouteId,
                 String routeTitle,
@@ -292,7 +309,7 @@ public final class LearningRouteDtos {
                 String enrollmentState
         ) {
             this(versionRouteId, routeTitle, description, gradeNumber, gradeName, areaCode, areaName, totalNodes, isEnrolled, enrollmentState,
-                    "OFICIAL", "Rupi Oficial · CNEB");
+                    "OFICIAL", "Rupi Oficial · CNEB", null);
         }
     }
 

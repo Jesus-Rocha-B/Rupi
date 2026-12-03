@@ -1,0 +1,45 @@
+.route-cover-picker {
+  padding: 16px;
+  border: 1px solid #cfe0d0;
+  border-radius: 17px;
+  background: #f7faf6;
+}
+
+.route-cover-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  color: #173d30;
+}
+
+.route-cover-picker-heading > div { display: grid; gap: 3px; }
+.route-cover-picker-heading span { font-size: .86rem; color: #587064; }
+
+.route-cover-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 9px 12px;
+  border: 1px solid #286b46;
+  border-radius: 10px;
+  background: #fff;
+  color: #174830;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.route-cover-upload:hover { background: #e9f5e9; }
+.route-cover-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.route-cover-error { margin: 0 0 8px; color: #a82820; }
+.route-cover-options { display: grid; grid-auto-columns: 115px; grid-auto-flow: column; gap: 9px; overflow-x: auto; padding: 3px 3px 9px; }
+.route-cover-option { width: 115px; height: 75px; padding: 0; overflow: hidden; border: 2px solid #cbdccf; border-radius: 11px; background: #fff; cursor: pointer; }
+.route-cover-option:hover, .route-cover-option:focus-visible { border-color: #30804e; transform: translateY(-2px); }
+.route-cover-option.is-selected { border-color: #267548; box-shadow: 0 0 0 3px #b6d9bd; }
+.route-cover-option img { width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 560px) {
+  .route-cover-picker-heading { align-items: start; flex-direction: column; }
+}

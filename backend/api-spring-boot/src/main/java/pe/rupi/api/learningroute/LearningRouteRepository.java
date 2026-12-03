@@ -46,7 +46,7 @@ public class LearningRouteRepository {
 
     public List<RouteSummary> findRoutesForStudent(UUID studentId) {
         String sql = """
-                SELECT vr.id AS version_route_id, r.titulo AS route_title,
+                SELECT vr.id AS version_route_id, r.titulo AS route_title, r.portada_url,
                        g.numero_grado, g.nombre AS grade_name,
                        a.codigo AS area_code, a.nombre AS area_name,
                        i.estado AS enrollment_state, i.ultima_visita_en,
@@ -76,7 +76,7 @@ public class LearningRouteRepository {
                   AND i.estado IN ('ACTIVO', 'COMPLETADO')
                   AND vr.estado = 'PUBLICADO'
                   AND r.archivado_en IS NULL
-                GROUP BY vr.id, r.titulo, r.codigo, prof_u.nombre_usuario, prof_p.nombre, prof_p.apellido,
+                GROUP BY vr.id, r.titulo, r.codigo, r.portada_url, prof_u.nombre_usuario, prof_p.nombre, prof_p.apellido,
                          g.numero_grado, g.nombre, a.codigo, a.nombre, i.estado, i.inscrito_en, i.ultima_visita_en
                 ORDER BY i.ultima_visita_en DESC, g.numero_grado, a.nombre, r.titulo, vr.id
                 """;
@@ -92,7 +92,8 @@ public class LearningRouteRepository {
                         rs.getLong("total_nodes"),
                         rs.getString("ultima_visita_en"),
                         rs.getString("category"),
-                        rs.getString("author_name")
+                        rs.getString("author_name"),
+                        rs.getString("portada_url")
                 ));
     }
 
@@ -409,6 +410,7 @@ public class LearningRouteRepository {
                 SELECT vr.id AS version_route_id,
                        r.titulo AS route_title,
                        r.descripcion AS route_description,
+                       r.portada_url,
                        g.numero_grado,
                        g.nombre AS grade_name,
                        a.codigo AS area_code,
@@ -506,7 +508,7 @@ public class LearningRouteRepository {
         }
 
         sql.append("""
-                GROUP BY vr.id, r.titulo, r.descripcion, r.codigo, prof_u.nombre_usuario, prof_p.nombre, prof_p.apellido,
+                GROUP BY vr.id, r.titulo, r.descripcion, r.codigo, r.portada_url, prof_u.nombre_usuario, prof_p.nombre, prof_p.apellido,
                          g.numero_grado, g.nombre, a.codigo, a.nombre
                 """);
         if (officialOnly) {
@@ -540,7 +542,8 @@ public class LearningRouteRepository {
                 rs.getInt("is_enrolled") == 1,
                 rs.getString("enrollment_state"),
                 rs.getString("category"),
-                rs.getString("author_name")
+                rs.getString("author_name"),
+                rs.getString("portada_url")
         ));
     }
 

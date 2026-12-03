@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class MaterialStorageService {
 
     public static final long MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+    public static final long MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
 
     private static final Map<String, String> ALLOWED_TYPES = Map.of(
             "pdf", "application/pdf",
@@ -30,7 +31,10 @@ public class MaterialStorageService {
             "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "jpg", "image/jpeg",
             "jpeg", "image/jpeg",
-            "png", "image/png"
+            "png", "image/png",
+            "webp", "image/webp",
+            "mp4", "video/mp4",
+            "webm", "video/webm"
     );
 
     private final JdbcTemplate jdbc;
@@ -63,10 +67,6 @@ public class MaterialStorageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo educativo no puede estar vacío.");
         }
 
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo supera el tamaño máximo permitido de 15 MB.");
-        }
-
         String rawName = file.getOriginalFilename();
         if (rawName == null || rawName.isBlank()) {
             rawName = "documento-educativo";
@@ -76,13 +76,18 @@ public class MaterialStorageService {
         String extension = extractExtension(sanitizedName).toLowerCase();
         if (!ALLOWED_TYPES.containsKey(extension)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Formato de archivo no permitido. Solo se aceptan documentos PDF (.pdf), presentaciones (.ppt, .pptx) e imágenes (.png, .jpg).");
+                    "Formato de archivo no permitido. Se aceptan PDF, presentaciones, imágenes y videos MP4 o WebM.");
+        }
+        boolean video = extension.equals("mp4") || extension.equals("webm");
+        long sizeLimit = video ? MAX_VIDEO_SIZE : MAX_FILE_SIZE;
+        if (file.getSize() > sizeLimit) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El archivo supera el tamaño máximo permitido de " + (video ? "100" : "15") + " MB.");
         }
 
         String mimeType = file.getContentType();
-        if (mimeType == null || mimeType.isBlank() || "application/octet-stream".equals(mimeType)) {
-            mimeType = ALLOWED_TYPES.get(extension);
-        }
+        // El MIME del cliente no es fiable; servir con el tipo derivado de la extensión permitida.
+        mimeType = ALLOWED_TYPES.get(extension);
 
         String materialId = UUID.randomUUID().toString();
         String diskFileName = materialId + "." + extension;

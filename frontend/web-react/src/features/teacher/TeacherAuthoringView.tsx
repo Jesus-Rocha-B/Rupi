@@ -142,6 +142,7 @@ import { NotFoundPanel } from '../../components/NotFoundPanel'
 
 import { teacherEditRef } from '../../routing/appPaths'
 import { routeIllustration } from '../../utils/routeIllustration'
+import { RouteCoverPicker } from './RouteCoverPicker'
 
 import './TeacherAuthoring.css'
 
@@ -284,6 +285,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
   const [closingEditMetaModal, setClosingEditMetaModal] = useState(false)
   const [metaTitle, setMetaTitle] = useState('')
   const [metaDescription, setMetaDescription] = useState('')
+  const [metaCoverUrl, setMetaCoverUrl] = useState('')
   const [metaAreaCode, setMetaAreaCode] = useState('MAT')
   const [metaGradeNumber, setMetaGradeNumber] = useState(3)
   const [savingMeta, setSavingMeta] = useState(false)
@@ -311,6 +313,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
   const [newTitle, setNewTitle] = useState('')
   const [newDescription, setNewDescription] = useState('')
+  const [newCoverUrl, setNewCoverUrl] = useState('/images/rutas/ruta_comunidad.webp')
   const [newGrade, setNewGrade] = useState<number>(0)
   const [newArea, setNewArea] = useState<string>('COM')
   const [savingRoute, setSavingRoute] = useState(false)
@@ -980,7 +983,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
     if (!file) return
 
-    if (!file.type.startsWith('video/')) {
+    if (!/\.(mp4|webm)$/i.test(file.name)) {
 
       setNodeSaveBanner({
 
@@ -992,6 +995,11 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
       return
 
+    }
+
+    if (file.size > 100 * 1024 * 1024) {
+      setNodeSaveBanner({ type: 'error', message: 'El video no puede superar 100 MB.' })
+      return
     }
 
 
@@ -1108,7 +1116,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
         estimatedMinutes: editMinutes,
 
-        videoUrl: editVideoUrl.trim() || null,
+        videoUrl: editVideoUrl.trim(),
 
         availableFrom: editNoDateLimit ? null : (editAvailableFrom ? new Date(editAvailableFrom).toISOString() : null),
 
@@ -1255,6 +1263,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
         description: finalDescription,
         gradeNumber: finalGrade,
         areaCode: finalArea,
+        coverUrl: newCoverUrl,
       })
 
       // Subir los archivos base a Spring Boot para asociarlos como fuentes a las paradas
@@ -1413,6 +1422,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
       setShowCreateModal(false)
       setNewTitle('')
       setNewDescription('')
+      setNewCoverUrl('/images/rutas/ruta_comunidad.webp')
       setAiFiles([])
       setBanner({
         type: 'success',
@@ -1698,6 +1708,12 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
     }
 
+    const withoutVideo = activeRouteDetail.nodes.filter((node) => !node.videoUrl?.trim())
+    if (withoutVideo.length > 0) {
+      setBanner({ type: 'error', message: `Agrega un enlace o sube un video en cada parada. Faltan: ${withoutVideo.map((node) => node.sequence).join(', ')}.` })
+      return
+    }
+
 
 
     try {
@@ -1943,7 +1959,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                     <article key={r.routeId} className="teacher-route-card">
                       <div className="teacher-route-card-cover">
                         <img
-                          src={routeIllustration(r.title, r.areaName)}
+                          src={r.coverUrl || routeIllustration(r.title, r.areaName)}
                           alt=""
                           className="teacher-route-cover-img"
                           loading="lazy"
@@ -2430,6 +2446,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                       onClick={() => {
                         setMetaTitle(activeRouteDetail.title || '')
                         setMetaDescription(activeRouteDetail.description || '')
+                        setMetaCoverUrl(activeRouteDetail.coverUrl || routeIllustration(activeRouteDetail.title, activeRouteDetail.area.name))
                         setMetaAreaCode(activeRouteDetail.area.code || 'MAT')
                         setMetaGradeNumber(activeRouteDetail.grade.number ?? 0)
                         setMetaError('')
@@ -3005,17 +3022,13 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                                       [{ url: editVideoUrl.trim(), type: 'VIDEO', text: editTitle || selectedNode.title }],
 
-                                      editTitle || selectedNode.title,
-
-                                      selectedNode.sequence,
-
-                                      activeRouteDetail?.area?.code
+                                      editTitle || selectedNode.title
 
                                     )
 
 
 
-                                    return (
+                                    return videoInfo ? (
 
                                       <div className="video-preview-player-container">
 
@@ -3079,7 +3092,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
 
                                       </div>
 
-                                    )
+                                    ) : <p className="status-banner-inline is-error">Usa un enlace de YouTube, un MP4/WebM por HTTPS o sube un video.</p>
 
                                   })()
 
@@ -3725,12 +3738,13 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
                     description: metaDescription.trim(),
                     areaCode: metaAreaCode,
                     gradeNumber: metaGradeNumber,
+                    coverUrl: metaCoverUrl,
                   })
                   setActiveRouteDetail(updated)
                   setRoutes((prev) =>
                     prev.map((r) =>
                       r.routeId === updated.routeId
-                        ? { ...r, title: updated.title, areaName: updated.area.name, gradeName: updated.grade.name, gradeNumber: updated.grade.number }
+                        ? { ...r, title: updated.title, areaName: updated.area.name, gradeName: updated.grade.name, gradeNumber: updated.grade.number, coverUrl: updated.coverUrl }
                         : r
                     )
                   )
@@ -3745,6 +3759,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
               {metaError && (
                 <p className="status-banner-inline is-error" role="alert">{metaError}</p>
               )}
+              <RouteCoverPicker value={metaCoverUrl} onChange={setMetaCoverUrl} disabled={savingMeta} />
               <div className="form-group">
                 <label htmlFor="edit-meta-title">Título del Roadmap *</label>
                 <input
@@ -3860,7 +3875,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
       {/* Modal: Crear Nuevo Roadmap */}
       {showCreateModal && (
         <div
-          className={`teacher-modal-backdrop ${closingCreateModal ? 'is-closing' : ''}`}
+          className={`teacher-modal-backdrop teacher-create-backdrop ${closingCreateModal ? 'is-closing' : ''}`}
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
@@ -3870,7 +3885,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
             }
           }}
         >
-          <div className={`teacher-modal-card rupi-edit-modal-card ${closingCreateModal ? 'is-closing' : ''}`}>
+          <div className={`teacher-modal-card rupi-edit-modal-card teacher-create-card ${closingCreateModal ? 'is-closing' : ''}`}>
             <div className="rupi-edit-modal-header">
               <div className="rupi-edit-modal-brand">
                 <span className="rupi-edit-modal-badge" aria-hidden="true">
@@ -3897,6 +3912,7 @@ export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentV
             </div>
 
             <form onSubmit={handleCreateRoute} className="modal-form">
+              <RouteCoverPicker value={newCoverUrl} onChange={setNewCoverUrl} disabled={savingRoute || aiGenerating} />
               {/* 1. Título */}
               <div className="form-group">
                 <label htmlFor="route-title">

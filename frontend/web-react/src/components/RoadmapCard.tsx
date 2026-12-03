@@ -63,7 +63,7 @@ export function RoadmapCard({
     >
       {/* Ilustración de portada temática según la materia */}
       <div className="card-illustration-header" aria-hidden="true">
-        <img className="card-header-art" src={routeIllustration(title, areaName)} alt="" loading="lazy" />
+        <img className="card-header-art" src={route.coverUrl || routeIllustration(title, areaName)} alt="" loading="lazy" />
 
         {/* Badge de Grado Escolar superpuesto en la portada */}
         <span className="card-floating-grade-badge">

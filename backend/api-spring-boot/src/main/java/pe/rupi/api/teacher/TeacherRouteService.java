@@ -210,6 +210,10 @@ public class TeacherRouteService {
         try {
             repository.updateNode(teacherId, routeId, nodeId, req);
         } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && (e.getMessage().startsWith("Usa un enlace de YouTube")
+                    || e.getMessage().startsWith("El video subido"))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+            }
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
     }

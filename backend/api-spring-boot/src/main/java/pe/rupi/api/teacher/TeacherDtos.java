@@ -8,8 +8,13 @@ public class TeacherDtos {
             String title,
             String description,
             Integer gradeNumber,
-            String areaCode
-    ) {}
+            String areaCode,
+            String coverUrl
+    ) {
+        public CreateRouteRequest(String title, String description, Integer gradeNumber, String areaCode) {
+            this(title, description, gradeNumber, areaCode, null);
+        }
+    }
 
     public record CreateNodeRequest(
             String title,
@@ -133,7 +138,8 @@ public class TeacherDtos {
             String createdAt,
             String publishedAt,
             /** Slug legible para la URL de edición del panel docente (/<slug>/edit). */
-            String slug
+            String slug,
+            String coverUrl
     ) {
         public TeacherRouteSummary(
                 String routeId,
@@ -150,7 +156,7 @@ public class TeacherDtos {
                 String createdAt,
                 String publishedAt
         ) {
-            this(routeId, versionRouteId, code, title, description, gradeNumber, gradeName, areaCode, areaName, state, totalNodes, createdAt, publishedAt, null);
+            this(routeId, versionRouteId, code, title, description, gradeNumber, gradeName, areaCode, areaName, state, totalNodes, createdAt, publishedAt, null, null);
         }
 
         public TeacherRouteSummary(
@@ -182,7 +188,8 @@ public class TeacherDtos {
             String state,
             List<TeacherNodeDto> nodes,
             String createdAt,
-            String publishedAt
+            String publishedAt,
+            String coverUrl
     ) {
         public TeacherRouteDetail(
                 String routeId,
@@ -196,7 +203,7 @@ public class TeacherDtos {
                 String createdAt,
                 String publishedAt
         ) {
-            this(routeId, versionRouteId, null, title, description, grade, area, state, nodes, createdAt, publishedAt);
+            this(routeId, versionRouteId, null, title, description, grade, area, state, nodes, createdAt, publishedAt, null);
         }
     }
 

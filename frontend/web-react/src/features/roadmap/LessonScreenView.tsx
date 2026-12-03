@@ -28,7 +28,7 @@ import {
   completeActivity,
   submitQuestionAnswer,
 } from '../../services/learningRoutesApi'
-import { resolveEducationalVideo, getYouTubeEmbedUrl } from '../../utils/educationalVideos'
+import { resolveEducationalVideo } from '../../utils/educationalVideos'
 import { RupiCharacter } from '../../components/RupiCharacter'
 import { useEquippedAccessories } from '../../hooks/useEquippedAccessories'
 import { speakText } from '../../utils/speech'
@@ -82,15 +82,12 @@ export function LessonScreenView({
   const hasQuestions = questions.length > 0
   const answeredCount = Object.keys(feedbackMap).length
 
-  // Resolver siempre un video educativo real y verificado de YouTube
+  // El video aparece solo cuando la parada tiene un bloque VIDEO guardado.
   const resolvedVideo = resolveEducationalVideo(
     activity?.blocks,
-    activity?.title || node.title,
-    node.sequence,
-    route.area?.code
+    activity?.title || node.title
   )
-  const youtubeUrl = resolvedVideo.embedUrl
-  const firstVideoBlock = activity?.blocks.find(b => getYouTubeEmbedUrl(b.url) !== null)
+  const firstVideoBlock = activity?.blocks.find(b => b.type === 'VIDEO' && b.url?.trim())
 
   // Manejar envío de respuesta a una pregunta
   async function handleAnswerSubmit(question: QuestionDto) {
@@ -336,7 +333,7 @@ export function LessonScreenView({
         >
           <span className="step-num">1</span>
           <div className="step-text-col">
-            <strong className="step-title">Video de la lección</strong>
+            <strong className="step-title">{resolvedVideo ? 'Video de la lección' : 'Explicación de la lección'}</strong>
             <small className="step-sub">Aprende el tema</small>
           </div>
         </button>
@@ -365,7 +362,7 @@ export function LessonScreenView({
         <section className="lesson-step-content video-stage" aria-label="Etapa de video y preparación">
           <img className="lesson-topic-illustration" src={routeIllustration(node.title, route.area.name, route.title)} alt="" />
           {/* Tarjeta de Video Destacado */}
-          {youtubeUrl ? (
+          {resolvedVideo ? (
             <div className="lesson-video-card">
               <div className="video-card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
@@ -380,10 +377,10 @@ export function LessonScreenView({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-open-youtube-direct"
-                  title="Abrir video directamente en YouTube (nueva pestaña)"
+                  title={resolvedVideo.isDirectVideo ? 'Abrir video en nueva pestaña' : 'Abrir video en YouTube'}
                 >
                   <ExternalLink size={16} aria-hidden="true" />
-                  <span>Ver en YouTube</span>
+                  <span>{resolvedVideo.isDirectVideo ? 'Abrir video' : 'Ver en YouTube'}</span>
                 </a>
               </div>
               <div className="video-embed-wrapper">
@@ -398,7 +395,7 @@ export function LessonScreenView({
                   </video>
                 ) : (
                   <iframe
-                    src={youtubeUrl}
+                    src={resolvedVideo.embedUrl}
                     title={resolvedVideo.title || activity.title || 'Video didáctico de la lección'}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
