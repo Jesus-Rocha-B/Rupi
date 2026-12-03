@@ -150,11 +150,11 @@ fun mountLoginScreen(
 					// Enlace ¿Olvidaste tu contraseña? alineado a la derecha
 					val forgotLayout = LinearLayout(context).apply {
 						orientation = LinearLayout.HORIZONTAL
-						gravity = Gravity.END
-						minimumHeight = dp(48)
+						gravity = Gravity.END or Gravity.CENTER_VERTICAL
+						minimumHeight = dp(32)
 						isClickable = true
 						isFocusable = true
-						setPadding(0, 0, 0, dp(8))
+						setPadding(0, dp(2), 0, dp(4))
 						setOnClickListener {
 							scaffold.showLocalNotice("Pídele a tu profesor o profesora que restablezca tu clave escolar.")
 						}
@@ -272,7 +272,8 @@ fun mountTopicsScreen(
 	onAskTutor: (String?, String, List<Pair<String, String>>, (String) -> Unit, (String) -> Unit) -> Unit =
 		{ _, _, _, _, onError -> onError("Rupi no puede responder ahora. Inténtalo de nuevo en un momento.") },
 	tutorConsentActions: TutorConsentActions? = null,
-	onLoadTutorSupport: (String, (pe.rupi.mobile.data.model.TutorSupport) -> Unit) -> Unit = { _, _ -> }
+	onLoadTutorSupport: (String, (pe.rupi.mobile.data.model.TutorSupport) -> Unit) -> Unit = { _, _ -> },
+	onOpenReviewLibrary: (() -> Unit)? = null
 ): LinearLayout {
 	lateinit var routesContainer: LinearLayout
 
@@ -390,6 +391,11 @@ fun mountTopicsScreen(
             onEventCardReady(eventCard)
             addView(eventCard)
 			missionPanel(R.drawable.mission_challenge, "Comenzar reto diario escolar para duplicar tus puntos", onOpenDailyChallenge)
+			if (onOpenReviewLibrary != null) {
+				button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) {
+					onOpenReviewLibrary()
+				}
+			}
 		}
 		addView(questsSection, LinearLayout.LayoutParams(-1, -2))
 
@@ -492,7 +498,9 @@ fun renderCaminoRoadmap(
 	onRetryCatalog: () -> Unit,
 	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onBlockedNode: () -> Unit,
-	extras: RouteExtras? = null
+	extras: RouteExtras? = null,
+	onOpenCalendar: ((LearningRouteSummary) -> Unit)? = null,
+	onOpenDownloads: ((LearningRouteSummary) -> Unit)? = null
 ) {
 	routesContainer.removeAllViews()
 	if (!topicsState.routesLoaded) return
@@ -568,7 +576,9 @@ fun renderCaminoRoadmap(
 				onOpenNode = onOpenNode,
 				onBlockedNode = onBlockedNode,
 				onChangeRoadmap = { onOpenRoadmaps(activeRoute.isCommunity) },
-				extras = extras
+				extras = extras,
+				onOpenCalendar = onOpenCalendar,
+				onOpenDownloads = onOpenDownloads
 			)
 		} else {
 			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { apiClient } from '../../services/http'
 
 const fields = [
   { name: 'correo', label: 'Correo electrónico', type: 'email', complete: 'email', max: 254 },
@@ -27,13 +28,12 @@ export function StudentRegistrationForm({ onRegistered, onBack }: Props) {
     setBusy(true)
     setMessage('')
     try {
-      const response = await fetch('/api/admin/v1/registro-estudiante', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      })
-      const result = await response.json()
-      if (!response.ok) {
+      const response = await apiClient.post<{ usuario?: string; detail?: string }>(
+        '/api/v1/auth/register',
+        values
+      )
+      const result = response.data ?? {}
+      if (response.status < 200 || response.status >= 300 || !result.usuario) {
         setMessage(result.detail || 'No se pudo crear tu cuenta.')
         return
       }

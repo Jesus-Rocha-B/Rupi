@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "pe.rupi.mobile"
@@ -6,7 +8,11 @@ android {
   applicationId = "pe.rupi.mobile"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "0.1.0"
   // Servidor Rupi configurable (antes estaba fijo en el código). Se define en gradle.properties
   // (del proyecto o de ~/.gradle) o al compilar: ./gradlew assembleRelease -PrupiServerUrl=https://...
-  val serverUrl = (project.findProperty("rupiServerUrl") as String?)?.trim().orEmpty()
+  val localProps = Properties().apply {
+   val f = rootProject.file("local.properties")
+   if (f.isFile) f.inputStream().use { load(it) }
+  }
+  val serverUrl = ((project.findProperty("rupiServerUrl") as String?) ?: localProps.getProperty("rupiServerUrl")).orEmpty().trim()
   require(serverUrl.none { it == '"' || it == '\\' }) { "rupiServerUrl no puede llevar comillas ni barras invertidas." }
   buildConfigField("String", "RUPI_SERVER_URL", "\"$serverUrl\"")
   // Enlaces https://<servidor>/mi-camino/... abren la app solo si rupiServerUrl es https; si no, no se declara host

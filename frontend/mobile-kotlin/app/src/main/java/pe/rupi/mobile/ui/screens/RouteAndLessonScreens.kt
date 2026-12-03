@@ -286,16 +286,39 @@ fun ScreenScaffold.renderRouteDetailContent(
  onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
  onBlockedNode: () -> Unit,
  onChangeRoadmap: (() -> Unit)? = null,
- extras: RouteExtras? = null
+ extras: RouteExtras? = null,
+ onOpenCalendar: ((LearningRouteSummary) -> Unit)? = null,
+ onOpenDownloads: ((LearningRouteSummary) -> Unit)? = null
 ) {
  val detail = state.detail ?: return
  val route = state.route ?: detail.route
  val summary = detail.route
 
- if (onChangeRoadmap != null) {
-  button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {
-   onChangeRoadmap()
+ if (onChangeRoadmap != null || onOpenCalendar != null) {
+  val topRow = LinearLayout(context).apply {
+   orientation = LinearLayout.HORIZONTAL
+   gravity = Gravity.CENTER_VERTICAL
   }
+  fun addCompactTopBtn(label: String, iconRes: Int, hasLeftMargin: Boolean, action: () -> Unit) {
+   into(topRow) {
+    val btn = button(label, kind = RupiUi.Kind.QUIET, iconRes = iconRes) { action() }.apply {
+     textSize = 13f
+     maxLines = 1
+     ellipsize = android.text.TextUtils.TruncateAt.END
+     gravity = Gravity.CENTER
+     compoundDrawablePadding = dp(6)
+     minimumHeight = dp(50)
+     minHeight = dp(50)
+     setPadding(dp(8), dp(10), dp(8), dp(10))
+    }
+    btn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+     if (hasLeftMargin) leftMargin = dp(8)
+    }
+   }
+  }
+  if (onChangeRoadmap != null) addCompactTopBtn("Cambiar roadmap", R.drawable.ic_compass, false, onChangeRoadmap)
+  if (onOpenCalendar != null) addCompactTopBtn("Calendario", R.drawable.ic_clock, onChangeRoadmap != null) { onOpenCalendar(route) }
+  addView(topRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
  }
 
   val nextStop = (detail.unitGroups.flatMap { it.nodes } + detail.ungroupedNodes)
@@ -367,9 +390,6 @@ fun ScreenScaffold.renderRouteDetailContent(
   addView(unitBanner, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
   extras?.invoke(this, route, detail)
 
-  if (nextStop != null) {
-   button("Empezar parada ${nextStop.sequence}", kind = RupiUi.Kind.LEAF) { onOpenNode(route, nextStop) }
-  }
   // Sendero continuo y nodos en fondo paisajístico andino (RoadmapTrailLayout)
   val trailLayout = RoadmapTrailLayout(context)
 
@@ -393,7 +413,21 @@ fun ScreenScaffold.renderRouteDetailContent(
    }
   }
 
-  addView(trailLayout, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
+  addView(trailLayout, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
+  if (onOpenDownloads != null) {
+   val dlBtn = button("Descargar para estudiar sin internet", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) {
+    onOpenDownloads(route)
+   }.apply {
+    textSize = 13f
+    minimumHeight = dp(46)
+    minHeight = dp(46)
+    setPadding(dp(14), dp(9), dp(14), dp(9))
+   }
+   dlBtn.layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+    gravity = Gravity.CENTER_HORIZONTAL
+    bottomMargin = dp(20)
+   }
+  }
 }
 
 private fun renderWindingStopNode(
@@ -457,39 +491,52 @@ private fun renderWindingStopNode(
   translationX = shiftX.toFloat()
  }
 
- if (isActive) {
-  val mascotIcon = ImageView(context).apply {
-   setImageResource(R.drawable.ic_rupi_mascot)
-   scaleType = ImageView.ScaleType.FIT_CENTER
-   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-  }
-   stoneRow.addView(mascotIcon, LinearLayout.LayoutParams(dp(54), dp(58)).apply { rightMargin = dp(4) })
- }
-
  val stoneFrame = android.widget.FrameLayout(context).apply {
   background = RupiUi.routeNodeCircle(context, completed = completed, locked = locked)
-   val nodeSize = if (isActive) 76 else if (completed) 68 else 64
-   minimumWidth = dp(nodeSize)
-   minimumHeight = dp(nodeSize)
-   setPadding(dp(3), dp(2), dp(3), dp(7))
-   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
- }
- val stoneIcon = ImageView(context).apply {
-  val iconRes = when {
-   completed -> R.drawable.ic_check
-   locked -> R.drawable.ic_lock
-   else -> R.drawable.ic_star
-  }
-  setImageResource(iconRes)
-  val d = drawable.mutate()
-  d.setTint(if (completed) Color.WHITE else if (locked) RupiUi.MUTED else RupiUi.FOREST)
-  setImageDrawable(d)
+  val nodeSize = if (isActive) 80 else if (completed) 68 else 64
+  minimumWidth = dp(nodeSize)
+  minimumHeight = dp(nodeSize)
+  setPadding(dp(3), dp(2), dp(3), dp(7))
   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
  }
-  val iconSize = if (isActive) 32 else 28
-  stoneFrame.addView(stoneIcon, android.widget.FrameLayout.LayoutParams(dp(iconSize), dp(iconSize), Gravity.CENTER))
-  val nodeSize = if (isActive) 76 else if (completed) 68 else 64
-  stoneRow.addView(stoneFrame, LinearLayout.LayoutParams(dp(nodeSize), dp(nodeSize + 4)))
+ if (isActive) {
+  val rupiView = pe.rupi.mobile.ui.components.RupiAvatar.image(
+   context,
+   inca = IncaSkin.has(context, "equipped"),
+   equipped = pe.rupi.mobile.ui.components.EquippedLook.byType
+  ).apply {
+   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+  }
+  stoneFrame.addView(rupiView, android.widget.FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
+  val seqBadge = TextView(context).apply {
+   text = node.sequence.toString()
+   typeface = RupiUi.fontExtraBold(context)
+   textSize = 11f
+   setTextColor(RupiUi.FOREST)
+   gravity = Gravity.CENTER
+   background = RupiUi.rounded(Color.WHITE, dp(10).toFloat(), dp(1), RupiUi.GOLD_STROKE)
+   minimumWidth = dp(20)
+   minimumHeight = dp(20)
+   setPadding(dp(4), 0, dp(4), 0)
+  }
+  stoneFrame.addView(seqBadge, android.widget.FrameLayout.LayoutParams(-2, dp(20), Gravity.BOTTOM or Gravity.END))
+ } else {
+  val stoneIcon = ImageView(context).apply {
+   val iconRes = when {
+    completed -> R.drawable.ic_check
+    locked -> R.drawable.ic_lock
+    else -> R.drawable.ic_star
+   }
+   setImageResource(iconRes)
+   val d = drawable.mutate()
+   d.setTint(if (completed) Color.WHITE else if (locked) RupiUi.MUTED else RupiUi.FOREST)
+   setImageDrawable(d)
+   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+  }
+  stoneFrame.addView(stoneIcon, android.widget.FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+ }
+ val nodeSize = if (isActive) 80 else if (completed) 68 else 64
+ stoneRow.addView(stoneFrame, LinearLayout.LayoutParams(dp(nodeSize), dp(nodeSize + 4)))
 
  if (node.sequence % 4 == 0) {
   val chestIcon = ImageView(context).apply {

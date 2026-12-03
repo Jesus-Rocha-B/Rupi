@@ -2156,7 +2156,7 @@ body, button, input, select, textarea {
 
 .side-llama { top: 320px; left: 24px; }
 .side-flower { top: 740px; right: 26px; }
-.side-sun { top: 1160px; left: 28px; }
+.side-sun { bottom: 28px; left: 28px; }
 
 /* Paradas del sendero */
 .trail-stop {

@@ -881,6 +881,7 @@ class MainActivity : ComponentActivity() {
     lastRenderedRoutes = null
     topicsRoutesContainer = mountTopicsScreen(
      scaffold = scaffold,
+     onOpenReviewLibrary = ::openReviewLibrary,
      onOpenDailyChallenge = {
       gamificationVm.loadDailyChallenge(force = true)
       navigationVm.navigateTo(NavDestination.DailyChallenge)
@@ -1260,7 +1261,9 @@ class MainActivity : ComponentActivity() {
     navigationVm.navigateTo(NavDestination.Lesson(route, node))
    },
    onBlockedNode = { routeLessonVm.showBlockedNodeNotice() },
-   extras = routeExtras
+   extras = routeExtras,
+   onOpenCalendar = ::openCalendar,
+   onOpenDownloads = ::openDownloads
   )
  }
 
@@ -1272,11 +1275,6 @@ class MainActivity : ComponentActivity() {
     openDiploma(route.copy(completedNodes = summary.completedNodes, totalNodes = summary.totalNodes))
    }
   }
-  if (summary.completedNodes > 0) {
-   button("Repasar temas estudiados", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_book) { openReviewLibrary() }
-  }
-  button("Calendario y evaluaciones", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_clock) { openCalendar(route) }
-  button("Descargar para estudiar sin internet", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_download) { openDownloads(route) }
  }
 
  private fun openReinforcement(route: pe.rupi.mobile.data.model.LearningRouteSummary, node: pe.rupi.mobile.data.model.RouteNode) {
@@ -1517,7 +1515,13 @@ class MainActivity : ComponentActivity() {
     else topicsVm.openOfficial(route, ::selectActiveRoute)
    },
    onExplore = { navigationVm.navigateTo(NavDestination.Explore) },
-   onOpenDiploma = { route -> openDiploma(route) }
+   onOpenDiploma = { route -> openDiploma(route) },
+   onJoinByCode = { code ->
+    topicsVm.joinByCode(code) { joined ->
+     routeLessonVm.loadRouteDetail(joined.route, welcomeNotice = joined.message, force = true)
+     navigationVm.navigateTo(NavDestination.RouteDetail(joined.route))
+    }
+   }
   )
  }
 
