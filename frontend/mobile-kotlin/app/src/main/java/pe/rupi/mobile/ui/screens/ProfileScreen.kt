@@ -152,9 +152,6 @@ private fun ScreenScaffold.buildIdentity(summary: ProfileSummary, onOpenWardrobe
  }
  val copy = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
  copy.addView(label(context, summary.studentName.ifBlank { "Estudiante Rupi" }, 28f, RupiUi.FOREST, title = true))
- if (summary.schoolName.isNotBlank()) {
-  copy.addView(label(context, summary.schoolName, 14f, RupiUi.MUTED).apply { setPadding(0, dp(4), 0, 0) })
- }
  if (summary.gradeName.isNotBlank()) {
   copy.addView(label(context, summary.gradeName, 14f, RupiUi.FOREST).apply {
    typeface = RupiUi.fontExtraBold(context)
