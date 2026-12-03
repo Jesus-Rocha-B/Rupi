@@ -943,12 +943,7 @@ class MainActivity : ComponentActivity() {
       topicsVm.askTutor(routeId, message, history, onReply, onError)
      },
      onLoadTutorSupport = { routeId, onResult -> topicsVm.loadTutorSupport(routeId, onResult) },
-     tutorConsentActions = TutorConsentActions(
-      load = { onResult, onError -> topicsVm.loadTutorConsent(onResult, onError) },
-      save = { granted, name, relation, onResult, onError ->
-       topicsVm.updateTutorConsent(granted, name, relation, onResult, onError)
-      }
-     ),
+     tutorConsentActions = null,
      onBadgesReady = { host ->
       profileBadgesHost = host
       renderBadgesCard(host, gamificationVm.achievementsState.value)

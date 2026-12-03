@@ -20,7 +20,7 @@
  */
 
 export type AppPathView =
-  | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login'
+  | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login' | 'register'
   | 'panel-docente' | 'editar-roadmap'
 
 export interface ParsedAppPath {
@@ -109,6 +109,7 @@ const STANDALONE_VIEWS: Record<string, AppPathView> = {
   repaso: 'repaso',
   'reto-diario': 'reto-diario',
   login: 'login',
+  register: 'register',
   'panel-docente': 'panel-docente',
 }
 
@@ -220,6 +221,6 @@ export function sanitizeReturnPath(raw: string | null | undefined): string | nul
   }
   if (url.origin !== RETURN_BASE) return null
   const parsed = parseAppPath(url.pathname)
-  if (!parsed || parsed.view === 'login') return null
+  if (!parsed || parsed.view === 'login' || parsed.view === 'register') return null
   return `${url.pathname}${url.search}${url.hash}`
 }

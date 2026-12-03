@@ -80,12 +80,13 @@ const ROOT_WITH_LEGACY_ROUTE = LEGACY_ROUTE_PARAM !== '' && window.location.path
 // /login no es una pantalla del aula: con sesión se entra a /inicio; una lección se abre desde su mapa.
 function toAppView(view: AppPathView): AppView {
   // Las vistas del docente (/panel-docente, /<slug>/edit) no son pantallas del aula; un estudiante cae en /inicio.
-  if (view === 'login' || view === 'panel-docente' || view === 'editar-roadmap') return 'inicio'
+  if (view === 'login' || view === 'register' || view === 'panel-docente' || view === 'editar-roadmap') return 'inicio'
   if (view === 'leccion') return 'camino'
   return view
 }
 const INITIAL_VIEW: AppView = ROOT_WITH_LEGACY_ROUTE ? 'camino' : INITIAL_PATH ? toAppView(INITIAL_PATH.view) : 'camino'
 const LOGIN_PATH = buildAppPath('login')
+const REGISTER_PATH = buildAppPath('register')
 const INITIAL_PENDING_NODE = INITIAL_PATH?.view === 'leccion' ? { routeId: INITIAL_PATH.routeId, nodeId: INITIAL_PATH.nodeId } : null
 
 
@@ -584,10 +585,14 @@ function App() {
     if (skipReturnSave.current) {
       skipReturnSave.current = false
       clearReturnPath()
-    } else if (pathname !== LOGIN_PATH) {
+    } else if (pathname !== LOGIN_PATH && pathname !== REGISTER_PATH) {
       saveReturnPath(`${pathname}${search}${hash}`)
     }
-    if (pathname === LOGIN_PATH && search === '?registro=1' && !hash) return
+    if (pathname === REGISTER_PATH && !search && !hash) return
+    if (pathname === LOGIN_PATH && search === '?registro=1' && !hash) {
+      window.history.replaceState(null, '', REGISTER_PATH)
+      return
+    }
     if (pathname !== LOGIN_PATH || search || hash) {
       window.history.replaceState(null, '', LOGIN_PATH)
     }
@@ -595,8 +600,8 @@ function App() {
 
   useEffect(() => {
     if (showLogin) return
-    // Recargar /login: mientras se verifica la sesión la URL se queda en /login.
-    if (loading && window.location.pathname === LOGIN_PATH) return
+    // Recargar /login o /register: mientras se verifica la sesión la URL se queda en esa ruta.
+    if (loading && (window.location.pathname === LOGIN_PATH || window.location.pathname === REGISTER_PATH)) return
     // Hasta saber quién entró no se toca la URL: /panel-docente o /<slug>/edit no deben pasar a /inicio mientras
     // se verifica la sesión, ni la URL de un estudiante a la de un docente.
     if (!student) return
@@ -674,17 +679,18 @@ function App() {
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
     function handlePopState() {
-      // Sin sesión, atrás/adelante no abre pantallas del aula: la URL vuelve a /login.
+      // Sin sesión, atrás/adelante no abre pantallas del aula: la URL vuelve a /login (o se queda en /register).
       if (showLoginRef.current) {
-        if (window.location.pathname !== LOGIN_PATH || window.location.search || window.location.hash) {
+        const isAuthPath = window.location.pathname === LOGIN_PATH || window.location.pathname === REGISTER_PATH
+        if (!isAuthPath || window.location.search || window.location.hash) {
           window.history.replaceState(null, '', LOGIN_PATH)
         }
         return
       }
       const parsed = parseAppPath(window.location.pathname)
       if (!parsed) return
-      // Con sesión, /login lleva a /inicio sin dejar /login en el historial.
-      if (parsed.view === 'login') {
+      // Con sesión, /login o /register lleva a /inicio sin dejar la ruta en el historial.
+      if (parsed.view === 'login' || parsed.view === 'register') {
         window.history.replaceState(null, '', buildAppPath('inicio'))
         setPendingNode(null)
         setSelectedNode(null)
@@ -1221,63 +1227,12 @@ function App() {
                   </h1>
                 </div>
 
-                {(() => {
-                  const selectedSummary = selectedRoute
-                    ? routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)
-                    : undefined
-                  const isCommunity = Boolean(
-                    selectedRoute && (
-                      selectedSummary?.category === 'COMUNIDAD' ||
-                      (selectedRoute as { category?: string }).category === 'COMUNIDAD'
-                    )
-                  )
-                  if (!isCommunity) return null
-                  return (
-                    <div className="course-heading-meta">
-                      {student.role === 'ESTUDIANTE' && (
-                        <>
-                          <button
-                            type="button"
-                            className="course-switch-tab review-nav"
-                            onClick={openDailyChallenge}
-                          >
-                            <Puzzle size={18} aria-hidden="true" />
-                            <span>Reto diario</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="course-switch-tab review-nav"
-                            onClick={openReviewLibrary}
-                          >
-                            <Gamepad2 size={18} aria-hidden="true" />
-                            <span>Repasar y jugar</span>
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className="change-grade-btn"
-                        onClick={() => setCurrentView('explorar')}
-                        title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
-                        aria-label="Cambiar roadmap"
-                      >
-                        <Compass size={16} aria-hidden="true" />
-                        <span>Cambiar roadmap</span>
-                      </button>
-                    </div>
-                  )
-                })()}
               </div>
             </section>
             )}
 
-            {/* Barra interactiva única para rutas oficiales RUPI: materias + Reto diario + Repasar y jugar + Cambiar roadmap en la misma línea */}
-            {errorType !== 'NOT_FOUND' && !(
-              selectedRoute && (
-                routes.find(r => r.versionRouteId === selectedRoute.versionRouteId)?.category === 'COMUNIDAD' ||
-                (selectedRoute as { category?: string }).category === 'COMUNIDAD'
-              )
-            ) && (
+            {/* Barra interactiva única para todas las rutas (RUPI y Comunidad): materias + Reto diario + Repasar y jugar + Cambiar roadmap */}
+            {errorType !== 'NOT_FOUND' && (
               <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
                 <button
                   type="button"

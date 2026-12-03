@@ -358,6 +358,7 @@
 
 /* Controles de Orden */
 .leaderboard-controls-row {
+  flex-shrink: 0;
   background-color: #ffffff;
   border-bottom: 2px solid #e2dac9;
   padding: 10px 24px;
@@ -811,5 +812,99 @@
   .leaderboard-row-item {
     flex-wrap: wrap;
     gap: 8px;
+  }
+}
+
+/* Chips de tableros: Rupi y Roadmaps de Comunidad unidos */
+.leaderboard-boards-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 24px 4px;
+  background-color: #faf8f5;
+}
+
+.leaderboard-board-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #d5dfd7;
+  background-color: #ffffff;
+  color: #355447;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+
+.leaderboard-board-chip:hover:not(.active) {
+  background-color: #eef6f0;
+  border-color: #9dc0ab;
+  color: #173e30;
+  transform: translateY(-1px);
+}
+
+.leaderboard-board-chip.active {
+  background-color: #fff3dc;
+  border-color: #e5a93c;
+  color: #7c4a03;
+  font-weight: 800;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 0 #e5a93c;
+}
+
+.leaderboard-board-transition {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: lbBoardSwap 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.leaderboard-board-transition .podium-card {
+  animation: lbCardRise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.leaderboard-board-transition .podium-card.rank-1 {
+  animation-delay: 0.03s;
+}
+
+.leaderboard-board-transition .podium-card.rank-2 {
+  animation-delay: 0.08s;
+}
+
+.leaderboard-board-transition .podium-card.rank-3 {
+  animation-delay: 0.12s;
+}
+
+.leaderboard-board-transition .leaderboard-row-item {
+  animation: lbCardRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 0.14s;
+}
+
+@keyframes lbBoardSwap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lbCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

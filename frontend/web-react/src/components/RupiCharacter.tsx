@@ -141,8 +141,8 @@ export function RupiCharacter({
         </g>
       )}
 
-      {/* 3. Chaleco Escolar (Accesorio o rol reader) */}
-      {(activeVestimenta === 'CHALECO_ESCOLAR' || (!activeVestimenta && resolvedRole === 'reader')) && (
+      {/* 3. Chaleco Escolar (Accesorio desbloqueable) */}
+      {activeVestimenta === 'CHALECO_ESCOLAR' && (
         <g className="rupi-reader-costume">
           <path
             className="rupi-reader-sweater"
@@ -161,6 +161,51 @@ export function RupiCharacter({
         </g>
       )}
 
+      {/* 3b. Camisa de Comunicación (Rol reader) */}
+      {!activeVestimenta && resolvedRole === 'reader' && (
+        <g className="rupi-reader-costume">
+          <path
+            className="rupi-reader-shirt"
+            d="M40 108 C35 120 38 132 46 142 C56 148 76 150 96 144 C112 138 122 128 123 118 C116 112 104 106 90 104 C72 102 54 104 40 108 Z"
+            fill="#4ea5c9"
+            stroke="#173e30"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          {/* Cuello de camisa blanco y tapeta central */}
+          <polygon points="58,105 71,116 74,107 64,103" fill="#ffffff" stroke="#173e30" strokeWidth="1.8" strokeLinejoin="round" />
+          <polygon points="88,105 76,116 73,107 82,103" fill="#ffffff" stroke="#173e30" strokeWidth="1.8" strokeLinejoin="round" />
+          <line x1="74" y1="114" x2="74" y2="146" stroke="#173e30" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="74" cy="122" r="1.6" fill="#ffffff" stroke="#173e30" strokeWidth="0.9" />
+          <circle cx="74" cy="131" r="1.6" fill="#ffffff" stroke="#173e30" strokeWidth="0.9" />
+          <circle cx="74" cy="140" r="1.6" fill="#ffffff" stroke="#173e30" strokeWidth="0.9" />
+          {/* Bolsillo con lapicero */}
+          <path d="M50 120 H63 V130 Q56.5 133 50 130 Z" fill="#3a89ab" stroke="#173e30" strokeWidth="1.6" strokeLinejoin="round" />
+          <line x1="56" y1="113" x2="55" y2="120" stroke="#ffd26a" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* 3c. Camisa Roja de Matemática (Rol mathematician) */}
+      {!activeVestimenta && resolvedRole === 'mathematician' && (
+        <g className="rupi-math-costume">
+          <path
+            className="rupi-math-shirt"
+            d="M40 108 C35 120 38 132 46 142 C56 148 76 150 96 144 C112 138 122 128 123 118 C116 112 104 106 90 104 C72 102 54 104 40 108 Z"
+            fill="#c92a2a"
+            stroke="#173e30"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          {/* Cuello de camisa blanco y botones */}
+          <polygon points="58,105 71,116 74,107 64,103" fill="#ffffff" stroke="#173e30" strokeWidth="1.8" strokeLinejoin="round" />
+          <polygon points="88,105 76,116 73,107 82,103" fill="#ffffff" stroke="#173e30" strokeWidth="1.8" strokeLinejoin="round" />
+          <line x1="74" y1="114" x2="74" y2="146" stroke="#173e30" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="74" cy="122" r="1.6" fill="#ffd26a" stroke="#173e30" strokeWidth="0.9" />
+          <circle cx="74" cy="131" r="1.6" fill="#ffd26a" stroke="#173e30" strokeWidth="0.9" />
+          <circle cx="74" cy="140" r="1.6" fill="#ffd26a" stroke="#173e30" strokeWidth="0.9" />
+        </g>
+      )}
+
       {/* 4. Bata Blanca de Explorador / Científico (Accesorio o rol scientist) */}
       {(activeVestimenta === 'BATA_CIENTIFICA' || (!activeVestimenta && resolvedRole === 'scientist')) && (
         <g className="rupi-scientist-costume">
@@ -174,6 +219,10 @@ export function RupiCharacter({
           />
           <path d="M52 105 L66 122 L54 125 L45 107 Z" fill="#edf5f0" stroke="#173e30" strokeWidth="2" strokeLinejoin="round" />
           <path d="M92 105 L78 122 L90 125 L99 107 Z" fill="#edf5f0" stroke="#173e30" strokeWidth="2" strokeLinejoin="round" />
+          <line x1="73" y1="120" x2="73" y2="147" stroke="#173e30" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="73" cy="127" r="1.6" fill="#2ec4b6" stroke="#173e30" strokeWidth="0.9" />
+          <circle cx="73" cy="137" r="1.6" fill="#2ec4b6" stroke="#173e30" strokeWidth="0.9" />
+          <path d="M50 128 H62 V137 Q56 140 50 137 Z" fill="#edf5f0" stroke="#173e30" strokeWidth="1.5" strokeLinejoin="round" />
         </g>
       )}
 
@@ -200,6 +249,82 @@ export function RupiCharacter({
       {/* Mejilla sonrojada y patitas */}
       <path className="rupi-cheek" d="M67 102q9 8 17 1" />
       <path className="rupi-feet" d="m70 145-3 9m3-4-7 2m43-7 2 9m-2-4 7 2" />
+
+      {/* =================================================================== */}
+      {/* CAPA 1B: LENTES Y ACCESORIOS EN MANO POR ROL ESCOLAR                */}
+      {/* =================================================================== */}
+
+      {/* Lentes de Comunicación (redondos de lectura) */}
+      {!activeVestimenta && resolvedRole === 'reader' && (
+        <g className="rupi-reader-glasses">
+          <line x1="59" y1="81" x2="76" y2="83" stroke="#173e30" strokeWidth="2.6" strokeLinecap="round" />
+          <ellipse cx="91" cy="83" rx="15" ry="17" fill="#ffffff" fillOpacity="0.2" stroke="#173e30" strokeWidth="2.8" />
+          <path d="M82 74 Q87 71 92 73" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.85" />
+          <line x1="106" y1="83" x2="112" y2="83" stroke="#173e30" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Lentes y Calculadora de Matemática */}
+      {!activeVestimenta && resolvedRole === 'mathematician' && (
+        <g className="rupi-math-props">
+          {/* Lentes rectangulares */}
+          <line x1="59" y1="80" x2="76" y2="82" stroke="#173e30" strokeWidth="2.6" strokeLinecap="round" />
+          <rect x="76" y="68" width="30" height="29" rx="7" fill="#ffffff" fillOpacity="0.22" stroke="#173e30" strokeWidth="2.8" />
+          <path d="M81 73 L90 73" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.85" />
+          <line x1="106" y1="82" x2="112" y2="82" stroke="#173e30" strokeWidth="2.5" strokeLinecap="round" />
+
+          {/* Calculadora en el ala */}
+          <g transform="translate(103, 108) rotate(-8)">
+            <rect x="0" y="0" width="26" height="34" rx="5" fill="#2b4c5e" stroke="#173e30" strokeWidth="2.4" />
+            <rect x="4" y="4" width="18" height="8" rx="2" fill="#d8f3dc" stroke="#173e30" strokeWidth="1.3" />
+            <path d="M12 8 H19" stroke="#173e30" strokeWidth="1.4" strokeLinecap="round" />
+            <rect x="4" y="15" width="4.5" height="4" rx="1" fill="#ffffff" />
+            <rect x="10.7" y="15" width="4.5" height="4" rx="1" fill="#ffffff" />
+            <rect x="17.5" y="15" width="4.5" height="4" rx="1" fill="#ffd26a" />
+            <rect x="4" y="21" width="4.5" height="4" rx="1" fill="#ffffff" />
+            <rect x="10.7" y="21" width="4.5" height="4" rx="1" fill="#ffffff" />
+            <rect x="17.5" y="21" width="4.5" height="4" rx="1" fill="#ffd26a" />
+            <rect x="4" y="27" width="11" height="4" rx="1" fill="#ffffff" />
+            <rect x="17.5" y="27" width="4.5" height="4" rx="1" fill="#f95738" />
+          </g>
+        </g>
+      )}
+
+      {/* Lentes y Matraz de Química de Ciencia y Tecnología */}
+      {!activeVestimenta && resolvedRole === 'scientist' && (
+        <g className="rupi-scientist-props">
+          {/* Lentes científicos */}
+          <g className="rupi-scientist-glasses">
+            <line x1="59" y1="81" x2="75" y2="83" stroke="#173e30" strokeWidth="2.8" strokeLinecap="round" />
+            <ellipse cx="91" cy="83" rx="15.5" ry="17.5" fill="#d8f3ff" fillOpacity="0.32" stroke="#173e30" strokeWidth="3" />
+            <path d="M81 74 Q87 70 93 73" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.9" />
+            <line x1="106.5" y1="83" x2="112" y2="83" stroke="#173e30" strokeWidth="2.5" strokeLinecap="round" />
+          </g>
+
+          {/* Matraz Erlenmeyer con líquido y burbujas */}
+          <g transform="translate(105, 102) rotate(10)">
+            {/* Líquido */}
+            <path
+              d="M7 22 L21 22 L26 33 Q27 37 22 37 L6 37 Q1 37 2 33 Z"
+              fill="#2ec4b6"
+            />
+            {/* Contorno de vidrio */}
+            <path
+              d="M10 6 L10 15 L2 33 Q1 37 6 37 L22 37 Q27 37 26 33 L18 15 L18 6"
+              fill="#ffffff"
+              fillOpacity="0.22"
+              stroke="#173e30"
+              strokeWidth="2.3"
+              strokeLinejoin="round"
+            />
+            <rect x="8" y="3" width="12" height="3.5" rx="1.5" fill="#edf5f0" stroke="#173e30" strokeWidth="2" />
+            {/* Burbujas */}
+            <circle className="flask-bubble b1" cx="11" cy="29" r="2" fill="#d8f3dc" />
+            <circle className="flask-bubble b2" cx="17" cy="26" r="1.6" fill="#ffffff" />
+            <circle className="flask-bubble b3" cx="14" cy="18" r="1.4" fill="#2ec4b6" />
+          </g>
+        </g>
+      )}
 
       {/* =================================================================== */}
       {/* CAPA 2: SOMBREROS Y TOCADOS EN CABEZA                               */}

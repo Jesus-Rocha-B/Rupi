@@ -27,10 +27,11 @@ public class ClassroomLeaderboardController {
     @GetMapping
     public ClassroomLeaderboardService.ClassroomLeaderboard getLeaderboard(
             Principal principal,
-            @RequestParam(name = "sort", defaultValue = "XP") String sort
+            @RequestParam(name = "sort", defaultValue = "XP") String sort,
+            @RequestParam(name = "board", required = false) String board
     ) {
         String studentId = studentIdFrom(principal);
-        return leaderboardService.getLeaderboard(studentId, sort);
+        return leaderboardService.getLeaderboard(studentId, sort, board);
     }
 
     @GetMapping("/privacy")

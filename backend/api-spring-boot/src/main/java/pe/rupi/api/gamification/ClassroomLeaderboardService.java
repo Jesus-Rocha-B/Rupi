@@ -53,6 +53,12 @@ public class ClassroomLeaderboardService {
             String mostrarComo // "NOMBRE" | "ALIAS"
     ) {}
 
+    public record LeaderboardBoardOption(
+            String id,
+            String label,
+            String type // "RUPI" | "COMUNIDAD"
+    ) {}
+
     public record ClassroomLeaderboard(
             String classroomId,
             String classroomName,
@@ -61,7 +67,9 @@ public class ClassroomLeaderboardService {
             int myRank,
             int totalStudents,
             List<LeaderboardEntry> entries,
-            PrivacySettings myPrivacy
+            PrivacySettings myPrivacy,
+            String activeBoardId,
+            List<LeaderboardBoardOption> availableBoards
     ) {}
 
     private final NamedParameterJdbcTemplate db;
@@ -73,96 +81,136 @@ public class ClassroomLeaderboardService {
     }
 
     /**
-     * Obtiene la tabla de posiciones del aula en la que está inscrito el estudiante.
+     * Obtiene el Top de Logros global de RUPI (por defecto) o de un roadmap de comunidad.
+     */
+    public ClassroomLeaderboard getLeaderboard(String studentId, String sortBy) {
+        return getLeaderboard(studentId, sortBy, "RUPI");
+    }
+
+    /**
+     * Obtiene el Top de Logros global de RUPI ("RUPI") o de un roadmap de comunidad específico.
      *
      * @param studentId ID del estudiante autenticado.
      * @param sortBy Criterio de ordenación: "XP" (por experiencia total) o "RACHA" (por constancia diaria).
+     * @param boardId "RUPI" para el Top global o el versionRouteId de un roadmap de comunidad.
      */
-    public ClassroomLeaderboard getLeaderboard(String studentId, String sortBy) {
+    public ClassroomLeaderboard getLeaderboard(String studentId, String sortBy, String boardId) {
         final String effectiveSort = "RACHA".equalsIgnoreCase(sortBy) ? "RACHA" : "XP";
 
-        // 1. Identificar el aula activa del estudiante
-        var classroomParams = new MapSqlParameterSource("studentId", studentId);
-        var classroomRows = db.query("""
-                SELECT a.id AS aula_id, a.nombre AS aula_nombre, g.numero_grado
-                FROM escuela_membresia_aula ma
-                JOIN escuela_aula a ON a.id = ma.aula_id AND a.activa = TRUE
-                JOIN curriculo_grado g ON g.id = a.grado_id
-                WHERE ma.usuario_id = :studentId AND ma.estado = 'ACTIVO' AND ma.rol = 'ESTUDIANTE'
-                ORDER BY ma.ingreso_en DESC
-                LIMIT 1
-                """, classroomParams, (rs, i) -> Map.of(
-                "aulaId", rs.getString("aula_id"),
-                "aulaNombre", rs.getString("aula_nombre"),
-                "grado", rs.getInt("numero_grado")
-        ));
+        // 1. Construir la lista de tableros disponibles: Rupi (global) + Roadmaps de Comunidad a los que está unido
+        List<LeaderboardBoardOption> availableBoards = new ArrayList<>();
+        availableBoards.add(new LeaderboardBoardOption("RUPI", "Rupi", "RUPI"));
+        availableBoards.addAll(fetchCommunityBoards(studentId));
 
-        if (classroomRows.isEmpty()) {
-            // Estudiante sin aula formal activa: devolver vista individual amigable
-            var selfPrivacy = getPrivacy(studentId);
-            return new ClassroomLeaderboard(
-                    "",
-                    "Mi Espacio de Aprendizaje",
-                    0,
-                    effectiveSort,
-                    1,
-                    1,
-                    List.of(new LeaderboardEntry(
-                            1,
-                            studentId,
-                            selfPrivacy.mostrarComo().equals("NOMBRE") ? "Tú" : (selfPrivacy.aliasPublico() != null ? selfPrivacy.aliasPublico() : "Tú"),
-                            selfPrivacy.aliasPublico(),
-                            true,
-                            calculateStudentXp(studentId),
-                            streakService.current(studentId).days(),
-                            streakService.current(studentId).activeToday(),
-                            new EquippedSummary(null, null, null)
-                    )),
-                    selfPrivacy
-            );
+        LeaderboardBoardOption selectedBoard = availableBoards.get(0);
+        if (boardId != null && !boardId.isBlank()) {
+            for (LeaderboardBoardOption option : availableBoards) {
+                if (option.id().equals(boardId)) {
+                    selectedBoard = option;
+                    break;
+                }
+            }
         }
 
-        var classroom = classroomRows.get(0);
-        String classroomId = (String) classroom.get("aulaId");
-        String classroomName = (String) classroom.get("aulaNombre");
-        int gradeNumber = (int) classroom.get("grado");
-
+        final String activeBoardId = selectedBoard.id();
+        final String boardTitle = "RUPI".equals(activeBoardId) ? "Top Global RUPI" : selectedBoard.label();
         var myPrivacy = getPrivacy(studentId);
 
-        // 2. Obtener todos los compañeros matriculados en esa misma aula
-        var membersParams = new MapSqlParameterSource("classroomId", classroomId);
-        var rawMembers = db.query("""
-                SELECT 
-                    u.id AS usuario_id,
-                    u.nombre_usuario,
-                    p.nombre,
-                    p.apellido,
-                    p.nombre_preferido,
-                    p.alias_publico,
-                    COALESCE(p.mostrar_como, 'ALIAS') AS mostrar_como,
-                    COALESCE(p.mostrar_en_clasificacion, 1) AS mostrar_en_clasificacion,
-                    COALESCE((
-                        SELECT SUM(xp.cantidad) 
-                        FROM gamificacion_movimiento_experiencia xp 
-                        WHERE xp.usuario_id = u.id
-                    ), 0) AS total_xp
-                FROM escuela_membresia_aula ma
-                JOIN identidad_cuenta_usuario u ON u.id = ma.usuario_id
-                LEFT JOIN identidad_perfil_usuario p ON p.usuario_id = u.id
-                WHERE ma.aula_id = :classroomId AND ma.estado = 'ACTIVO' AND ma.rol = 'ESTUDIANTE'
-                """, membersParams, (rs, i) -> new RawMember(
-                rs.getString("usuario_id"),
-                rs.getString("nombre_usuario"),
-                rs.getString("nombre"),
-                rs.getString("nombre_preferido"),
-                rs.getString("alias_publico"),
-                rs.getString("mostrar_como"),
-                rs.getInt("mostrar_en_clasificacion") == 1,
-                rs.getInt("total_xp")
-        ));
+        // 2. Obtener los estudiantes del tablero seleccionado
+        List<RawMember> rawMembers;
+        if ("RUPI".equals(activeBoardId)) {
+            rawMembers = db.query("""
+                    SELECT
+                        u.id AS usuario_id,
+                        u.nombre_usuario,
+                        p.nombre,
+                        p.apellido,
+                        p.nombre_preferido,
+                        p.alias_publico,
+                        COALESCE(p.mostrar_como, 'ALIAS') AS mostrar_como,
+                        COALESCE(p.mostrar_en_clasificacion, 1) AS mostrar_en_clasificacion,
+                        COALESCE((
+                            SELECT SUM(xp.cantidad)
+                            FROM gamificacion_movimiento_experiencia xp
+                            WHERE xp.usuario_id = u.id
+                        ), 0) AS total_xp
+                    FROM identidad_cuenta_usuario u
+                    JOIN identidad_usuario_rol ur ON ur.usuario_id = u.id
+                    JOIN identidad_rol r ON r.id = ur.rol_id AND r.codigo = 'ESTUDIANTE'
+                    LEFT JOIN identidad_perfil_usuario p ON p.usuario_id = u.id
+                    WHERE u.estado = 'ACTIVO'
+                    """, new MapSqlParameterSource(), (rs, i) -> new RawMember(
+                    rs.getString("usuario_id"),
+                    rs.getString("nombre_usuario"),
+                    rs.getString("nombre"),
+                    rs.getString("nombre_preferido"),
+                    rs.getString("alias_publico"),
+                    rs.getString("mostrar_como"),
+                    rs.getInt("mostrar_en_clasificacion") == 1,
+                    rs.getInt("total_xp")
+            ));
+        } else {
+            var boardParams = new MapSqlParameterSource("boardId", activeBoardId);
+            rawMembers = db.query("""
+                    SELECT DISTINCT
+                        u.id AS usuario_id,
+                        u.nombre_usuario,
+                        p.nombre,
+                        p.apellido,
+                        p.nombre_preferido,
+                        p.alias_publico,
+                        COALESCE(p.mostrar_como, 'ALIAS') AS mostrar_como,
+                        COALESCE(p.mostrar_en_clasificacion, 1) AS mostrar_en_clasificacion,
+                        COALESCE((
+                            SELECT SUM(xp.cantidad)
+                            FROM gamificacion_movimiento_experiencia xp
+                            WHERE xp.usuario_id = u.id
+                        ), 0) AS total_xp
+                    FROM aprendizaje_inscripcion_ruta i
+                    JOIN identidad_cuenta_usuario u ON u.id = i.estudiante_id AND u.estado = 'ACTIVO'
+                    JOIN identidad_usuario_rol ur ON ur.usuario_id = u.id
+                    JOIN identidad_rol r ON r.id = ur.rol_id AND r.codigo = 'ESTUDIANTE'
+                    LEFT JOIN identidad_perfil_usuario p ON p.usuario_id = u.id
+                    WHERE i.version_ruta_id = :boardId
+                      AND i.estado IN ('ACTIVO', 'COMPLETADO')
+                    """, boardParams, (rs, i) -> new RawMember(
+                    rs.getString("usuario_id"),
+                    rs.getString("nombre_usuario"),
+                    rs.getString("nombre"),
+                    rs.getString("nombre_preferido"),
+                    rs.getString("alias_publico"),
+                    rs.getString("mostrar_como"),
+                    rs.getInt("mostrar_en_clasificacion") == 1,
+                    rs.getInt("total_xp")
+            ));
+        }
 
         if (rawMembers.isEmpty()) {
-            return new ClassroomLeaderboard(classroomId, classroomName, gradeNumber, effectiveSort, 1, 0, List.of(), myPrivacy);
+            if ("RUPI".equals(activeBoardId)) {
+                return new ClassroomLeaderboard(
+                        activeBoardId,
+                        boardTitle,
+                        0,
+                        effectiveSort,
+                        1,
+                        1,
+                        List.of(new LeaderboardEntry(
+                                1,
+                                studentId,
+                                myPrivacy.mostrarComo().equals("NOMBRE") ? "Tú" : (myPrivacy.aliasPublico() != null ? myPrivacy.aliasPublico() : "Tú"),
+                                myPrivacy.aliasPublico(),
+                                true,
+                                calculateStudentXp(studentId),
+                                streakService.current(studentId).days(),
+                                streakService.current(studentId).activeToday(),
+                                new EquippedSummary(null, null, null)
+                        )),
+                        myPrivacy,
+                        activeBoardId,
+                        availableBoards
+                );
+            }
+            return new ClassroomLeaderboard(activeBoardId, boardTitle, 0, effectiveSort, 0, 0, List.of(), myPrivacy, activeBoardId, availableBoards);
         }
 
         // 3. Consultar accesorios equipados de todos los miembros del aula en una sola consulta batch
@@ -265,15 +313,36 @@ public class ClassroomLeaderboardService {
         }
 
         return new ClassroomLeaderboard(
-                classroomId,
-                classroomName,
-                gradeNumber,
+                activeBoardId,
+                boardTitle,
+                0,
                 effectiveSort,
                 myRank,
                 finalEntries.size(),
                 finalEntries,
-                myPrivacy
+                myPrivacy,
+                activeBoardId,
+                availableBoards
         );
+    }
+
+    private List<LeaderboardBoardOption> fetchCommunityBoards(String studentId) {
+        var params = new MapSqlParameterSource("studentId", studentId);
+        return db.query("""
+                SELECT DISTINCT v.id, r.titulo
+                FROM aprendizaje_inscripcion_ruta i
+                JOIN aprendizaje_version_ruta v ON v.id = i.version_ruta_id AND v.estado = 'PUBLICADO'
+                JOIN aprendizaje_ruta r ON r.id = v.ruta_id
+                LEFT JOIN identidad_cuenta_usuario prof_u ON prof_u.id = r.propietario_id
+                WHERE i.estudiante_id = :studentId
+                  AND i.estado IN ('ACTIVO', 'COMPLETADO')
+                  AND (r.codigo LIKE 'RO-DOC-%' OR prof_u.nombre_usuario LIKE 'profesor%')
+                ORDER BY r.titulo
+                """, params, (rs, i) -> new LeaderboardBoardOption(
+                rs.getString("id"),
+                rs.getString("titulo"),
+                "COMUNIDAD"
+        ));
     }
 
     /**

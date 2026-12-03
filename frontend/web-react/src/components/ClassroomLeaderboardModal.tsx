@@ -12,6 +12,8 @@ import {
   Eye,
   EyeOff,
   Sparkles,
+  Globe,
+  Users,
 } from 'lucide-react'
 import {
   fetchClassroomLeaderboard,
@@ -29,6 +31,7 @@ interface Props {
 
 export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const [sortBy, setSortBy] = useState<'XP' | 'RACHA'>('XP')
+  const [selectedBoard, setSelectedBoard] = useState<string>('RUPI')
   const [data, setData] = useState<ClassroomLeaderboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -46,22 +49,23 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
   // Volver a pedir la tabla sin recargar la página (botón Reintentar).
   const [reloadKey, setReloadKey] = useState(0)
 
-  const refreshLeaderboard = (criteria: 'XP' | 'RACHA') => {
-    fetchClassroomLeaderboard(criteria)
+  const refreshLeaderboard = (criteria: 'XP' | 'RACHA', boardId = selectedBoard) => {
+    fetchClassroomLeaderboard(criteria, boardId)
       .then((board) => {
         setData(board)
         setPrivacyDraft(board.myPrivacy)
         setError(null)
       })
       .catch((err: unknown) => {
-        setError(friendlyErrorMessage(err, 'No pudimos cargar la tabla de logros.'))
+        setError(friendlyErrorMessage(err, 'No pudimos cargar el top de logros.'))
       })
   }
 
   useEffect(() => {
     if (!isOpen) return
     const controller = new AbortController()
-    fetchClassroomLeaderboard(sortBy, controller.signal)
+    if (!data) setLoading(true)
+    fetchClassroomLeaderboard(sortBy, selectedBoard, controller.signal)
       .then((board) => {
         setData(board)
         setPrivacyDraft(board.myPrivacy)
@@ -71,13 +75,13 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
       .catch((err: unknown) => {
         // Una cancelación (cerrar el modal, cambiar de orden) no es un error que mostrar.
         if (controller.signal.aborted) return
-        setError(friendlyErrorMessage(err, 'No pudimos cargar la tabla de logros.'))
+        setError(friendlyErrorMessage(err, 'No pudimos cargar el top de logros.'))
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [isOpen, sortBy, reloadKey])
+  }, [isOpen, sortBy, selectedBoard, reloadKey])
 
   const retryLeaderboard = () => {
     setError(null)
@@ -115,6 +119,10 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
     }
   }
 
+  const boards = data?.availableBoards?.length
+    ? data.availableBoards
+    : [{ id: 'RUPI', label: 'Rupi', type: 'RUPI' as const }]
+
   const entries = data?.entries || []
   const top1 = entries[0]
   const top2 = entries[1]
@@ -140,10 +148,12 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
             </span>
             <div>
               <h2 id="leaderboard-title" className="leaderboard-title">
-                Tabla de Logros del Aula
+                Top de Logros
               </h2>
               <p className="leaderboard-subtitle">
-                {data?.classroomName || 'Tu aula escolar'} · Superación y constancia sana con tus compañeros
+                {selectedBoard === 'RUPI'
+                  ? 'Top global de estudiantes en RUPI · Superación y constancia sana'
+                  : `${data?.classroomName || 'Roadmap de Comunidad'} · Superación y constancia sana`}
               </p>
             </div>
           </div>
@@ -160,8 +170,8 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
               type="button"
               className={`leaderboard-privacy-toggle-btn ${showPrivacyPanel ? 'active' : ''}`}
               onClick={() => setShowPrivacyPanel(!showPrivacyPanel)}
-              title="Configurar privacidad y seudónimo"
-              aria-label="Configurar privacidad y seudónimo"
+              title="Configurar privacidad"
+              aria-label="Configurar privacidad"
             >
               <Shield size={16} aria-hidden="true" />
               <span>Privacidad</span>
@@ -171,28 +181,18 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
               type="button"
               className="leaderboard-close-btn"
               onClick={onClose}
-              title="Cerrar tabla de logros (Esc)"
-              aria-label="Cerrar tabla de logros"
+              title="Cerrar Top de Logros (Esc)"
+              aria-label="Cerrar Top de Logros"
             >
               <X size={20} />
             </button>
           </div>
         </header>
 
-        {/* Panel Desplegable de Privacidad Escolar */}
+        {/* Panel Desplegable de Privacidad */}
         {showPrivacyPanel && (
-          <section className="leaderboard-privacy-panel" aria-label="Ajustes de privacidad y seudónimo">
+          <section className="leaderboard-privacy-panel" aria-label="Ajustes de privacidad">
             <form onSubmit={handleSavePrivacy} className="privacy-form">
-              <div className="privacy-header-row">
-                <div className="privacy-title-wrap">
-                  <Shield size={18} className="shield-icon" aria-hidden="true" />
-                  <strong>Privacidad y Nombre Escolar</strong>
-                </div>
-                <small className="privacy-hint">
-                  En RUPI cuidamos tu seguridad. Puedes competir usando un seudónimo amigable o tu nombre de pila.
-                </small>
-              </div>
-
               {privacyMsg && (
                 <div className={`privacy-alert-box ${privacyMsg.type}`} role="alert">
                   {privacyMsg.type === 'success' ? <Check size={16} /> : <X size={16} />}
@@ -201,27 +201,9 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
               )}
 
               <div className="privacy-options-grid">
-                {/* 1. Visibilidad en el ranking */}
-                <label className="privacy-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={privacyDraft.mostrarEnClasificacion}
-                    onChange={(e) =>
-                      setPrivacyDraft((prev) => ({ ...prev, mostrarEnClasificacion: e.target.checked }))
-                    }
-                  />
-                  <span>
-                    {privacyDraft.mostrarEnClasificacion ? (
-                      <span className="vis-tag visible"><Eye size={14} /> Visible en la tabla del aula</span>
-                    ) : (
-                      <span className="vis-tag hidden"><EyeOff size={14} /> Modo incógnito (no apareces en la lista de otros)</span>
-                    )}
-                  </span>
-                </label>
-
-                {/* 2. Nombre vs Seudónimo */}
+                {/* 1. Nombre vs Alias */}
                 <div className="privacy-radio-group">
-                  <span className="radio-group-title">¿Cómo quieres que te vean tus compañeros?</span>
+                  <span className="radio-group-title">¿Cómo quieres que te vean?</span>
                   <div className="radio-pills">
                     <label className={`radio-pill ${privacyDraft.mostrarComo === 'ALIAS' ? 'selected' : ''}`}>
                       <input
@@ -231,7 +213,7 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
                         checked={privacyDraft.mostrarComo === 'ALIAS'}
                         onChange={() => setPrivacyDraft((prev) => ({ ...prev, mostrarComo: 'ALIAS' }))}
                       />
-                      <span>Usar mi Seudónimo (Recomendado)</span>
+                      <span>Usar mi alias</span>
                     </label>
 
                     <label className={`radio-pill ${privacyDraft.mostrarComo === 'NOMBRE' ? 'selected' : ''}`}>
@@ -242,28 +224,9 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
                         checked={privacyDraft.mostrarComo === 'NOMBRE'}
                         onChange={() => setPrivacyDraft((prev) => ({ ...prev, mostrarComo: 'NOMBRE' }))}
                       />
-                      <span>Usar mi Nombre escolar</span>
+                      <span>Usar mi nombre</span>
                     </label>
-                  </div>
-                </div>
 
-                {/* 3. Input de Seudónimo */}
-                <div className="privacy-alias-row">
-                  <label htmlFor="input-alias" className="alias-label">
-                    Tu seudónimo escolar:
-                  </label>
-                  <div className="alias-input-wrapper">
-                    <input
-                      id="input-alias"
-                      type="text"
-                      maxLength={30}
-                      value={privacyDraft.aliasPublico || ''}
-                      onChange={(e) =>
-                        setPrivacyDraft((prev) => ({ ...prev, aliasPublico: e.target.value }))
-                      }
-                      placeholder="Ej. chaski_3a, puma_lector"
-                      className="privacy-alias-input"
-                    />
                     <button
                       type="submit"
                       disabled={privacySaving}
@@ -274,6 +237,24 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
                     </button>
                   </div>
                 </div>
+
+                {/* 2. Visibilidad en el ranking / Modo incógnito */}
+                <label className="privacy-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={privacyDraft.mostrarEnClasificacion}
+                    onChange={(e) =>
+                      setPrivacyDraft((prev) => ({ ...prev, mostrarEnClasificacion: e.target.checked }))
+                    }
+                  />
+                  <span>
+                    {privacyDraft.mostrarEnClasificacion ? (
+                      <span className="vis-tag visible"><Eye size={14} /> Visible en el Top de Logros</span>
+                    ) : (
+                      <span className="vis-tag hidden"><EyeOff size={14} /> Modo incógnito (no apareces en la lista de otros)</span>
+                    )}
+                  </span>
+                </label>
               </div>
             </form>
           </section>
@@ -320,19 +301,46 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
           </div>
         </div>
 
+        {/* Chips para cambiar entre Rupi y Roadmaps de Comunidad a los que estás unido */}
+        <div className="leaderboard-boards-row" role="tablist" aria-label="Tableros por roadmap">
+          {boards.map((board) => {
+            const active = (data?.activeBoardId || selectedBoard) === board.id
+            return (
+              <button
+                key={board.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`leaderboard-board-chip ${active ? 'active' : ''}`}
+                onClick={() => setSelectedBoard(board.id)}
+              >
+                {board.type === 'RUPI' ? (
+                  <Globe size={14} aria-hidden="true" />
+                ) : (
+                  <Users size={14} aria-hidden="true" />
+                )}
+                <span>{board.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
         {/* Contenido principal */}
         <div className="leaderboard-content-body">
           {loading ? (
             <div className="leaderboard-loading">
               <RotateCcw className="spinning-icon" size={24} />
-              <span>Cargando tabla de logros del salón…</span>
+              <span>Cargando top de logros…</span>
             </div>
           ) : entries.length === 0 ? (
             <div className="leaderboard-empty">
-              <p>Aún no hay compañeros en esta tabla. ¡Sé el primero en completar actividades hoy!</p>
+              <p>Aún no hay estudiantes en este top. ¡Sé el primero en completar actividades!</p>
             </div>
           ) : (
-            <>
+            <div
+              key={`${sortBy}-${data?.activeBoardId || selectedBoard}`}
+              className="leaderboard-board-transition"
+            >
               {/* Podio de los 3 Primeros Puestos */}
               <section className="podium-section" aria-label="Podio de los tres primeros lugares">
                 {/* 2.° Lugar (Plata) */}
@@ -482,7 +490,7 @@ export const ClassroomLeaderboardModal: React.FC<Props> = ({ isOpen, onClose }) 
                   </div>
                 </section>
               )}
-            </>
+            </div>
           )}
         </div>
 

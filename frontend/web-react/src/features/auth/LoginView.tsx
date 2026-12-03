@@ -3,16 +3,10 @@ import { useState, useEffect, type FormEvent, type KeyboardEvent } from 'react'
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Calculator,
   Eye,
   EyeOff,
-  FlaskConical,
   GraduationCap,
-  HelpCircle,
   KeyRound,
-  Lock,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -72,12 +66,11 @@ const RUPI_COURSES: RupiCourseCharacter[] = [
 ]
 
 export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, serviceError, sessionNotice }: Props) {
-  const [registering, setRegistering] = useState(() => new URLSearchParams(window.location.search).get('registro') === '1')
+  const [registering, setRegistering] = useState(
+    () => window.location.pathname === '/register' || new URLSearchParams(window.location.search).get('registro') === '1'
+  )
   function changeForm(register: boolean) {
-    const url = new URL(window.location.href)
-    if (register) url.searchParams.set('registro', '1')
-    else url.searchParams.delete('registro')
-    window.history.replaceState(null, '', url)
+    window.history.replaceState(null, '', register ? '/register' : '/login')
     setFeedback(null)
     setRegistering(register)
   }
@@ -115,11 +108,11 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
   const welcomeMessage =
     '¡Hola, explorador! Ingresa a tu aula virtual en Rupi para descubrir tus rutas de aprendizaje por el Perú.'
 
-  // Las animaciones de Rupi se van intercalando cada 10 segundos
+  // Las animaciones de Rupi se van intercalando cada 8 segundos
   useEffect(() => {
     const timer = setInterval(() => {
       setCourseIndex(prev => (prev + 1) % RUPI_COURSES.length)
-    }, 10000)
+    }, 8000)
     return () => clearInterval(timer)
   }, [])
 
@@ -129,17 +122,7 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
     }
   }
 
-  function handleSelectCourseCharacter(index: number) {
-    setCourseIndex(index)
-  }
-
   function handleRupiCheer() {
-    setRupiJumping(true)
-    speakText(currentCourse.phrase)
-    setTimeout(() => setRupiJumping(false), 1200)
-  }
-
-  function handleListenCurrentSpeech() {
     setRupiJumping(true)
     speakText(currentCourse.phrase)
     setTimeout(() => setRupiJumping(false), 1200)
@@ -357,43 +340,12 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
             <span className="brand-region-tag">APRENDIZAJE ESCOLAR · PERÚ</span>
           </header>
 
-          {/* Escenario central de Rupi con animación viva e insignias flotantes */}
+          {/* Escenario central de Rupi con animación viva (cambia de traje cada 8s) */}
           <div className="brand-character-stage">
-            {/* Selector interactivo de cursos: Lector, Matemático, Científico (intercalado cada 10s) */}
-            <div className="rupi-course-switcher" role="tablist" aria-label="Cursos y personajes de Rupi">
-              {RUPI_COURSES.map((course, idx) => (
-                <button
-                  key={course.role}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === courseIndex}
-                  className={`course-role-chip ${idx === courseIndex ? `active role-${course.role}` : ''}`}
-                  onClick={() => handleSelectCourseCharacter(idx)}
-                  title={`Ver a ${course.title} (${course.area})`}
-                >
-                  {course.role === 'reader' && <BookOpen size={14} aria-hidden="true" />}
-                  {course.role === 'mathematician' && <Calculator size={14} aria-hidden="true" />}
-                  {course.role === 'scientist' && <FlaskConical size={14} aria-hidden="true" />}
-                  <span>{course.area}</span>
-                  {idx === courseIndex && <div className="chip-timer-bar" aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-
             {/* Burbuja de diálogo cálida de Rupi con la frase del curso actual */}
             <div className="rupi-speech-balloon" role="region" aria-label={`Mensaje de ${currentCourse.title}`}>
               <div className="speech-balloon-header">
                 <span className="speech-balloon-pill">{currentCourse.title} · {currentCourse.area}</span>
-                <button
-                  type="button"
-                  className="speech-audio-btn"
-                  onClick={handleListenCurrentSpeech}
-                  aria-label={`Escuchar mensaje de ${currentCourse.title}`}
-                  title="Escuchar a Rupi"
-                >
-                  <Volume2 size={16} aria-hidden="true" />
-                  <span>Escuchar a Rupi</span>
-                </button>
               </div>
               <p className="speech-balloon-text">
                 {currentCourse.phrase}
@@ -438,28 +390,6 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
                   ¡Toca a {currentCourse.title}!
                 </span>
               </button>
-
-              {/* Insignias de los tres cursos con microanimación 3D */}
-              <div className="floating-badge badge-math" aria-hidden="true">
-                <div className="badge-icon-box">
-                  <Calculator size={15} />
-                </div>
-                <span>Matemática activa</span>
-              </div>
-
-              <div className="floating-badge badge-routes" aria-hidden="true">
-                <div className="badge-icon-box">
-                  <BookOpen size={15} />
-                </div>
-                <span>Comunicación lectora</span>
-              </div>
-
-              <div className="floating-badge badge-cheer" aria-hidden="true">
-                <div className="badge-icon-box">
-                  <FlaskConical size={15} />
-                </div>
-                <span>Ciencia y Tecnología</span>
-              </div>
             </div>
           </div>
 
@@ -477,7 +407,8 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
       {/* 2. Panel del formulario escolar (Derecha en escritorio, principal en móvil) */}
       <section className="login-form-panel" aria-labelledby="form-greeting-title">
         <div className="form-panel-inner">
-          <header className="form-panel-header">
+          <div key={registering ? 'register' : 'login'} className="auth-form-transition">
+            <header className="form-panel-header">
             <div className="greeting-row">
               <h1 id="form-greeting-title" className="greeting-heading">
                 {registering ? 'Crea tu cuenta' : '¡Hola, explorador!'}
@@ -640,16 +571,15 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
                 type="submit"
                 className="primary-login-btn"
                 disabled={sessionBusy || twoFactorBusy}
-                aria-label="Entrar a mi aula"
+                aria-label="Ingresar"
               >
                 <span>
                   {sessionBusy || twoFactorBusy
-                    ? 'Entrando a tu aula…'
+                    ? 'Ingresando…'
                     : twoFactorStep === 'token'
                     ? 'Confirmar código 2FA'
-                    : 'Entrar a mi aula'}
+                    : 'Ingresar'}
                 </span>
-                <ArrowRight size={20} aria-hidden="true" />
               </button>
 
               {twoFactorStep === 'token' && (
@@ -670,18 +600,20 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
               )}
 
               {twoFactorStep === 'none' && (
-                <button type="button" className="dev-demo-trigger-btn" onClick={() => changeForm(true)}>
-                  Crear cuenta de estudiante
-                </button>
+                <div className="login-register-prompt">
+                  <span className="login-register-prompt-text">¿No tienes una cuenta?</span>
+                  <button
+                    type="button"
+                    className="login-register-prompt-btn"
+                    onClick={() => changeForm(true)}
+                  >
+                    Regístrate
+                  </button>
+                </div>
               )}
-
-              {/* Ayuda escolar en línea */}
-              <div className="school-help-line">
-                <HelpCircle size={16} aria-hidden="true" />
-                <span>¿Olvidaste tu contraseña? Pide ayuda a tu profe.</span>
-              </div>
             </form>
           )}
+          </div>
 
           {/* Acceso técnico de prueba local: solo en desarrollo y sin datos personales */}
           {!registering && import.meta.env.DEV && demoAvailable && twoFactorStep === 'none' && (
@@ -708,11 +640,6 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
               </button>
             </div>
           )}
-
-          <footer className="form-panel-footer">
-            <Lock size={15} aria-hidden="true" />
-            <span>Acceso seguro para colegios de primaria · Perú</span>
-          </footer>
         </div>
       </section>
     </div>

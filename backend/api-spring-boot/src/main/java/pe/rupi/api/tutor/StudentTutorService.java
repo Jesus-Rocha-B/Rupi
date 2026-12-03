@@ -105,9 +105,6 @@ public class StudentTutorService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Tu pregunta es muy larga. Cuéntamela en menos de " + MAX_MESSAGE + " letras.");
         }
-        if (consent != null) {
-            consent.requireConsent(studentId);
-        }
         allow(studentId.toString());
 
         Map<String, Object> context = new LinkedHashMap<>();

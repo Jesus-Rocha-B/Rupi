@@ -31,6 +31,12 @@ export interface PrivacySettings {
   mostrarComo: 'NOMBRE' | 'ALIAS'
 }
 
+export interface LeaderboardBoardOption {
+  id: string
+  label: string
+  type: 'RUPI' | 'COMUNIDAD'
+}
+
 export interface ClassroomLeaderboard {
   classroomId: string
   classroomName: string
@@ -40,13 +46,18 @@ export interface ClassroomLeaderboard {
   totalStudents: number
   entries: LeaderboardEntry[]
   myPrivacy: PrivacySettings
+  activeBoardId?: string
+  availableBoards?: LeaderboardBoardOption[]
 }
 
 export async function fetchClassroomLeaderboard(
   sortBy: 'XP' | 'RACHA' = 'XP',
+  boardId = 'RUPI',
   signal?: AbortSignal
 ): Promise<ClassroomLeaderboard> {
-  const res = await fetchWithRetry(`${BASE_URL}/student/leaderboard?sort=${sortBy}`, {
+  const params = new URLSearchParams({ sort: sortBy })
+  if (boardId) params.set('board', boardId)
+  const res = await fetchWithRetry(`${BASE_URL}/student/leaderboard?${params.toString()}`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
