@@ -507,6 +507,7 @@ fun renderCaminoRoadmap(
 	routeDetailState: RouteDetailUiState,
 	activeRoute: LearningRouteSummary?,
 	onOpenRoadmaps: (community: Boolean) -> Unit,
+	onStartOfficial: (LearningRouteSummary) -> Unit,
 	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onBlockedNode: () -> Unit,
 	extras: RouteExtras? = null
@@ -517,13 +518,18 @@ fun renderCaminoRoadmap(
 
 	scaffold.into(routesContainer) {
 		if (activeRoute == null) {
-			button("Cambiar roadmap", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) {
-				onOpenRoadmaps(false)
-			}
 			card {
 				text("¡Aprende jugando${StudentIdentity.greetingSuffix()}!", 19)
-				muted("Todavía no estás en ningún roadmap. Pídele a tu profe el código de clase o explora Roadmaps RUPI.")
+				muted("Elige una ruta oficial de Rupi y empieza tu primera parada.")
 			}
+            topicsState.catalog.orEmpty().firstOrNull()?.let { route ->
+                card {
+                    text(route.title, 20)
+                    muted(route.subtitleText())
+                    button("Empezar roadmap", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_play) { onStartOfficial(route) }
+                }
+            }
+            button("Explorar Roadmaps RUPI", kind = RupiUi.Kind.QUIET, iconRes = R.drawable.ic_compass) { onOpenRoadmaps(false) }
 			return@into
 		}
 

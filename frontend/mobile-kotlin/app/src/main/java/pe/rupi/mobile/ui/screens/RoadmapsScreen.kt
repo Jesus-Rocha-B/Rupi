@@ -19,6 +19,9 @@ import pe.rupi.mobile.ui.components.ScreenScaffold
 fun renderRoadmapsBody(
  scaffold: ScreenScaffold,
  routes: List<LearningRouteSummary>?,
+ catalog: List<LearningRouteSummary>?,
+ catalogError: String?,
+ retryCatalog: () -> Unit,
  community: Boolean,
  onBack: () -> Unit,
  onSection: (community: Boolean) -> Unit,
@@ -29,7 +32,8 @@ fun renderRoadmapsBody(
  scaffold.rebuildBody(preserveScroll = true) {
   val context = currentContainer().context
 
-  val mine = routes?.filter { it.isCommunity == community }.orEmpty()
+  val enrolled = routes.orEmpty().filter { it.isCommunity == community }
+  val mine = if (community) enrolled else (enrolled + catalog.orEmpty()).distinctBy { it.versionRouteId }
   val others = routes?.count { it.isCommunity != community } ?: 0
 
   heroCard {
@@ -47,13 +51,20 @@ fun renderRoadmapsBody(
   sectionTabs(community, onSection)
   button("Explorar más roadmaps", kind = RupiUi.Kind.SKY, iconRes = R.drawable.ic_compass) { onExplore() }
 
+  if (!community && catalogError != null) {
+   card {
+    muted(catalogError)
+    button("Volver a cargar las rutas") { retryCatalog() }
+   }
+  }
   when {
-   routes == null -> card { muted("Un momento, estamos abriendo tu mapa…") }
+   routes == null || (!community && catalog == null && catalogError == null && mine.isEmpty()) -> card { muted("Un momento, estamos abriendo tu mapa…") }
+   mine.isEmpty() && !community && catalogError != null -> Unit
    mine.isEmpty() -> card {
-    text(if (community) "Aún no tienes roadmaps de Comunidad / Profesores" else "Todavía no estás en ningún roadmap", 18)
+    text(if (community) "Aún no tienes roadmaps de Comunidad / Profesores" else "Aún no hay rutas oficiales disponibles", 18)
     muted(
      if (community) "Rutas de tus docentes a las que te has unido con código."
-     else "Pídele a tu profe el código de clase para unirte."
+     else "Las rutas oficiales aparecerán aquí cuando estén publicadas."
     )
     if (others > 0) button(if (community) "Ver Roadmaps RUPI ($others)" else "Ver Comunidad / Profesores ($others)", kind = RupiUi.Kind.QUIET) { onSection(!community) }
    }

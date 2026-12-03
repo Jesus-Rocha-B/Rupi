@@ -396,7 +396,7 @@ class MainActivity : ComponentActivity() {
         scaffold.updateNotice(state.notice)
         val containerLayout = topicsRoutesContainer
         if (containerLayout != null &&
-         (lastRenderedRoutesLoaded != state.routesLoaded || lastRenderedRoutes != state.routes)
+         (lastRenderedRoutesLoaded != state.routesLoaded || lastRenderedRoutes != state.routes || state.routes.isEmpty())
         ) {
          lastRenderedRoutesLoaded = state.routesLoaded
          lastRenderedRoutes = state.routes
@@ -1250,6 +1250,7 @@ class MainActivity : ComponentActivity() {
    routeDetailState = detailState,
    activeRoute = activeRoute,
    onOpenRoadmaps = { community -> openRoadmaps(community) },
+   onStartOfficial = { route -> topicsVm.openOfficial(route, ::selectActiveRoute) },
    onOpenNode = { route, node: pe.rupi.mobile.data.model.RouteNode ->
     routeLessonVm.openLesson(route, node, force = true)
     navigationVm.navigateTo(NavDestination.Lesson(route, node))
@@ -1489,19 +1490,28 @@ class MainActivity : ComponentActivity() {
 
  private fun openRoadmaps(community: Boolean) {
   roadmapsCommunity = community
+  topicsVm.loadCatalog()
   topicsVm.loadRoutes()
   navigationVm.navigateTo(NavDestination.Roadmaps)
  }
 
  private fun showRoadmaps() {
   val state = topicsVm.uiState.value
+  scaffold.isBusy = state.isLoading
+  scaffold.updateNotice(state.notice)
   renderRoadmapsBody(
+   catalog = state.catalog,
+   catalogError = state.catalogError,
+   retryCatalog = { topicsVm.loadCatalog(); topicsVm.loadRoutes() },
    scaffold = scaffold,
    routes = if (state.routesLoaded) state.routes else null,
    community = roadmapsCommunity,
    onBack = { navigationVm.navigateUp() },
    onSection = { community -> roadmapsCommunity = community; showRoadmaps() },
-   onOpenRoute = { route -> selectActiveRoute(route) },
+   onOpenRoute = { route ->
+    if (state.routes.any { it.versionRouteId == route.versionRouteId }) selectActiveRoute(route)
+    else topicsVm.openOfficial(route, ::selectActiveRoute)
+   },
    onExplore = { navigationVm.navigateTo(NavDestination.Explore) },
    onOpenDiploma = { route -> openDiploma(route) }
   )

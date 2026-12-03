@@ -198,6 +198,31 @@ def crear(datos, actor):
     rol_codigo = datos.get('rol')
     if rol_codigo not in ROLES_DE_ALTA:
         raise ErrorDePeticion('Elige si la cuenta es de estudiante o de docente.')
+    clave_temporal = claves.generar_clave_temporal()
+    cuenta = _crear_identidad(usuario, correo, nombre, apellido, preferido, rol_codigo, clave_temporal, actor.id)
+    resultado = detalle(cuenta.id, ve_datos(actor))
+    resultado['claveTemporal'] = clave_temporal
+    return resultado
+
+
+@transaction.atomic
+def registrar_estudiante(datos):
+    alias = normalizar_usuario(_texto(datos, 'alias', 40, obligatorio=True))
+    nombre = _texto(datos, 'nombres', 100, obligatorio=True)
+    correo = normalizar_correo(datos.get('correo'))
+    if not correo:
+        raise ErrorDePeticion('Escribe tu correo.')
+    clave = datos.get('clave')
+    if not isinstance(clave, str) or clave != datos.get('confirmacion'):
+        raise ErrorDePeticion('Las contraseñas deben coincidir.')
+    problema = claves.problema_clave_nueva(clave, alias)
+    if problema:
+        raise ErrorDePeticion(problema)
+    cuenta = _crear_identidad(alias, correo, nombre, None, None, 'ESTUDIANTE', clave, None, alias)
+    return {'usuario': cuenta.nombre_usuario}
+
+
+def _crear_identidad(usuario, correo, nombre, apellido, preferido, rol_codigo, clave, actor_id, alias=None):
     if _ocupado('nombre_usuario', usuario):
         raise ErrorDePeticion('Ese usuario ya existe. Prueba con otro.', 409)
     if correo and _ocupado('correo', correo):
@@ -207,19 +232,17 @@ def crear(datos, actor):
         raise ErrorDePeticion('El rol no está configurado en la base. Aplica las migraciones.', 409)
 
     ahora = timezone.now()
-    clave_temporal = claves.generar_clave_temporal()
     try:
         cuenta = CuentaUsuario.objects.create(nombre_usuario=usuario, correo=correo,
-                                              hash_clave=claves.cifrar(clave_temporal), estado='ACTIVO',
+                                              hash_clave=claves.cifrar(clave), estado='ACTIVO',
                                               clave_cambiada_en=ahora, creado_en=ahora, actualizado_en=ahora)
     except IntegrityError:
         raise ErrorDePeticion('El usuario o el correo ya están en uso.', 409)
-    PerfilUsuario.objects.create(usuario=cuenta, nombre=nombre, apellido=apellido, nombre_preferido=preferido)
-    UsuarioRol.objects.create(usuario=cuenta, rol=rol, asignado_por_id=actor.id, asignado_en=ahora)
-    auditoria.registrar(actor.id, 'CUENTA_CREADA', cuenta.id)
-    resultado = detalle(cuenta.id, ve_datos(actor))
-    resultado['claveTemporal'] = clave_temporal
-    return resultado
+    PerfilUsuario.objects.create(usuario=cuenta, nombre=nombre, apellido=apellido, nombre_preferido=preferido,
+                                 alias_publico=alias)
+    UsuarioRol.objects.create(usuario=cuenta, rol=rol, asignado_por_id=actor_id, asignado_en=ahora)
+    auditoria.registrar(actor_id or cuenta.id, 'CUENTA_CREADA', cuenta.id)
+    return cuenta
 
 
 @transaction.atomic

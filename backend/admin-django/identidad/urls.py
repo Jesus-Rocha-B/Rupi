@@ -17,6 +17,7 @@ class UuidTexto:
 register_converter(UuidTexto, 'uuid36')
 
 urlpatterns = [
+    path('registro-estudiante', vistas.registro_estudiante),
     path('sesion', vistas.sesion_actual),
     path('sesion/2fa', vistas.sesion_2fa),
     path('2fa/docente/iniciar', vistas.docente_2fa_iniciar),

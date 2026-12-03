@@ -18,6 +18,7 @@ class TopicsViewModel(
 ) : ViewModel() {
 
  private var activeJob: Job? = null
+ private var catalogJob: Job? = null
  private var tutorJob: Job? = null
  private var consentJob: Job? = null
 
@@ -34,7 +35,32 @@ class TopicsViewModel(
    onError = { msg -> _uiState.value = _uiState.value.copy(isLoading = false, notice = errorNotice(msg)) }
   ) {
    val items = learningRepository.getLearningRoutes()
-   _uiState.value = TopicsUiState(isLoading = false, routes = items, routesLoaded = true, notice = null)
+   _uiState.value = _uiState.value.copy(isLoading = false, routes = items, routesLoaded = true, notice = null)
+   if (items.isEmpty()) loadCatalog()
+  }
+ }
+
+ fun loadCatalog() {
+  if (_uiState.value.catalog != null || catalogJob?.isActive == true) return
+  _uiState.value = _uiState.value.copy(catalogError = null)
+  catalogJob = launchSessionAware(authRepository, onError = { message ->
+   _uiState.value = _uiState.value.copy(catalogError = message)
+  }) {
+   val catalog = learningRepository.getOfficialCatalog()
+   _uiState.value = _uiState.value.copy(catalog = catalog)
+  }
+ }
+
+ fun openOfficial(route: pe.rupi.mobile.data.model.LearningRouteSummary, onOpened: (pe.rupi.mobile.data.model.LearningRouteSummary) -> Unit) {
+  if (_uiState.value.isLoading) return
+  _uiState.value = _uiState.value.copy(isLoading = true, notice = loadingNotice())
+  activeJob = launchSessionAware(authRepository, onError = { message ->
+   _uiState.value = _uiState.value.copy(isLoading = false, notice = errorNotice(message))
+  }) {
+   val enrolled = learningRepository.enrollOfficialRoute(route.versionRouteId).route
+   val state = _uiState.value
+   _uiState.value = state.copy(isLoading = false, routes = (state.routes + enrolled).distinctBy { it.versionRouteId }, notice = null)
+   onOpened(enrolled)
   }
  }
 
@@ -116,6 +142,8 @@ class TopicsViewModel(
  }
 
  fun clear() {
+  catalogJob?.cancel()
+  catalogJob = null
   activeJob?.cancel()
   activeJob = null
   tutorJob?.cancel()

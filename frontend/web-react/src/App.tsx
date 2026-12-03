@@ -587,6 +587,7 @@ function App() {
     } else if (pathname !== LOGIN_PATH) {
       saveReturnPath(`${pathname}${search}${hash}`)
     }
+    if (pathname === LOGIN_PATH && search === '?registro=1' && !hash) return
     if (pathname !== LOGIN_PATH || search || hash) {
       window.history.replaceState(null, '', LOGIN_PATH)
     }
@@ -734,9 +735,9 @@ function App() {
   }
 
   // Tras iniciar sesión: vuelve a la ruta protegida que se quiso abrir (guardada en sessionStorage) o a /inicio.
-  function enterAfterLogin() {
+  function enterAfterLogin(officialCatalog = false) {
     const saved = takeReturnPath()
-    const target = saved ?? buildAppPath('inicio')
+    const target = saved ?? buildAppPath(officialCatalog ? 'explorar' : 'inicio')
     const parsed = parseAppPath(new URL(target, window.location.origin).pathname)
     window.history.replaceState(null, '', target)
     setPendingNode(null)
@@ -838,7 +839,7 @@ function App() {
       setStudent(current)
       setTeacherViewMode('authoring')
       setRoutes([]); setSelectedGrade(null); setSelectedCourse(null)
-      enterAfterLogin()
+      enterAfterLogin(current.role === 'ESTUDIANTE' && !current.schoolName && !current.institutionName)
       setReloadKey(value => value + 1)
     } catch (error) {
       setLoading(false)
@@ -926,7 +927,7 @@ function App() {
           setTeacherViewMode('reports')
         }}
         teacherName={student.name}
-        schoolName={student.schoolName || student.institutionName || 'I.E. 38001 Mariscal Sucre'}
+        schoolName={student.schoolName || student.institutionName || 'Aprendo por mi cuenta'}
         onLogout={handleLogout}
         onSwitchToStudentView={(targetRouteId, gradeNum, areaCode) => {
           setTeacherViewMode('student_preview')
@@ -1578,7 +1579,7 @@ function App() {
       {badgesModalOpen && (
         <StudentBadgesModal
           studentName={student?.name || 'Estudiante'}
-          schoolName={student?.schoolName || 'I.E. 38001 Mariscal Sucre'}
+          schoolName={student?.schoolName || 'Aprendo por mi cuenta'}
           gradeName={`${selectedGrade || 2}.° de primaria`}
           earnedBadges={badges}
           totalXp={ledgerXp ?? routes.reduce((acc, r) => acc + (r.completedNodes * 50), 0) + (badges.some(b => b.code === 'GRAN_TUNQUI_ORO') ? 100 : 0)}

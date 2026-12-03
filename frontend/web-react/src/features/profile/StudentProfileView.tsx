@@ -271,7 +271,7 @@ export function StudentProfileView({
             <div className="dashboard-school-info-row">
               <span className="school-name">
                 <School size={16} aria-hidden="true" />
-                <span>{data?.student?.schoolName || student.schoolName || student.institutionName || 'I.E. 38001 Mariscal Sucre'}</span>
+                <span>{data?.student?.schoolName || student.schoolName || student.institutionName || 'Aprendo por mi cuenta'}</span>
               </span>
               <span className="grade-badge-tag">
                 <GraduationCap size={15} aria-hidden="true" />
@@ -502,7 +502,7 @@ export function StudentProfileView({
       {showBadgesModal && (
         <StudentBadgesModal
           studentName={student.name}
-          schoolName={data?.student?.schoolName || student.schoolName || student.institutionName || 'I.E. 38001 Mariscal Sucre'}
+          schoolName={data?.student?.schoolName || student.schoolName || student.institutionName || 'Aprendo por mi cuenta'}
           gradeName={data?.student?.gradeName || (enrolledGrade ? `${enrolledGrade}.° de primaria` : 'Primaria')}
           earnedBadges={earnedBadges}
           totalXp={metrics.totalXp}

@@ -26,6 +26,8 @@ import pe.rupi.mobile.data.remote.RupiRemoteDataSource
  * Repositorio para rutas de aprendizaje, código de clase, lecciones y evaluación de paradas.
  */
 interface LearningRepository {
+ suspend fun getOfficialCatalog(): List<LearningRouteSummary>
+ suspend fun enrollOfficialRoute(routeId: String): RouteDetail
  suspend fun getLearningRoutes(): List<LearningRouteSummary>
  suspend fun joinRouteByCode(rawCode: String): JoinRouteResult
  suspend fun getRouteDetail(routeId: String): RouteDetail
@@ -54,6 +56,9 @@ interface LearningRepository {
 class DefaultLearningRepository(
  private val remote: RupiRemoteDataSource
 ) : LearningRepository {
+
+ override suspend fun getOfficialCatalog() = remote.getOfficialCatalog()
+ override suspend fun enrollOfficialRoute(routeId: String) = remote.enrollOfficialRoute(routeId)
 
  override suspend fun getLearningRoutes(): List<LearningRouteSummary> =
   remote.getLearningRoutes()

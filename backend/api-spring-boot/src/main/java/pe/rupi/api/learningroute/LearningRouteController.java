@@ -49,6 +49,11 @@ public class LearningRouteController {
         return service.enroll(studentId, service.resolveVersionRouteId(versionRouteRef));
     }
 
+    @GetMapping("/official")
+    public List<LearningRouteDtos.RouteSearchResult> official(Principal principal) {
+        return service.officialCatalog(studentIdFrom(principal));
+    }
+
     @GetMapping("/search")
     public LearningRouteDtos.SearchAutocompleteResponse search(
             @org.springframework.web.bind.annotation.RequestParam(value = "q", required = false, defaultValue = "") String query,

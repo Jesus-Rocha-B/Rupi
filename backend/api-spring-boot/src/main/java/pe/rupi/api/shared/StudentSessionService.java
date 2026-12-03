@@ -58,7 +58,7 @@ public class StudentSessionService {
                 WHERE ma.usuario_id = u.id AND ma.estado = 'ACTIVO' 
                 ORDER BY ma.ingreso_en DESC, ma.aula_id 
                 LIMIT 1
-            ), 'I.E. 38001 Mariscal Sucre') AS school_name,
+            ), '') AS school_name,
             COALESCE((
                 SELECT rr.codigo 
                 FROM identidad_usuario_rol ur 
@@ -123,7 +123,7 @@ public class StudentSessionService {
         }
 
         public Student(String id, String name) {
-            this(id, name, "I.E. 38001 Mariscal Sucre", "ESTUDIANTE", 2, "2.° de primaria");
+            this(id, name, "", "ESTUDIANTE", 2, "2.° de primaria");
         }
 
         public Student(String id, String name, String schoolName) {
@@ -345,7 +345,11 @@ public class StudentSessionService {
             return AuthenticationResult.badCredentials();
         }
 
-        String username = rawUsername.trim();
+        String identifier = rawUsername.trim();
+        String username = identifier.contains("@")
+                ? jdbc.queryForList("SELECT nombre_usuario FROM identidad_cuenta_usuario WHERE correo = ?",
+                        String.class, identifier).stream().findFirst().orElse(identifier)
+                : identifier;
         byte[] idHash = sha256(username.toLowerCase());
         byte[] originHash = clientIp != null && !clientIp.isBlank() ? sha256(clientIp) : null;
 

@@ -22,6 +22,10 @@ public class LearningRouteService {
         this.repository = repository;
     }
 
+    public List<RouteSearchResult> officialCatalog(UUID studentId) {
+        return repository.officialCatalog(studentId);
+    }
+
     public List<RouteSummary> listForStudent(UUID studentId) {
         return repository.findRoutesForStudent(studentId);
     }

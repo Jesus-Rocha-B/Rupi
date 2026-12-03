@@ -4,6 +4,11 @@ from .respuestas import ErrorDePeticion, api, json_error, json_ok, leer_json
 from .sesion import PERMISO_CONSOLA, requiere_permiso
 
 
+@api({'POST'})
+def registro_estudiante(request):
+    return json_ok(cuentas.registrar_estudiante(leer_json(request)), 201)
+
+
 def _administrador(admin):
     return {'id': admin.id, 'usuario': admin.usuario, 'nombre': admin.nombre, 'permisos': sorted(admin.permisos)}
 

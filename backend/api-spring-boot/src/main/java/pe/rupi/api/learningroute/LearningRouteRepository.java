@@ -361,6 +361,15 @@ public class LearningRouteRepository {
             List<String> areaCodes,
             int limit
     ) {
+        return searchCatalog(studentId, query, gradeNumbers, areaCodes, limit, false);
+    }
+
+    public List<RouteSearchResult> officialCatalog(UUID studentId) {
+        return searchCatalog(studentId, "", List.of(), List.of(), 0, true);
+    }
+
+    private List<RouteSearchResult> searchCatalog(UUID studentId, String query, List<Integer> gradeNumbers,
+                                                 List<String> areaCodes, int limit, boolean officialOnly) {
         String cleanQuery = (query == null) ? "" : query.trim();
         int maxResults = (limit <= 0 || limit > 50) ? 20 : limit;
 
@@ -474,6 +483,11 @@ public class LearningRouteRepository {
         sql.append("""
                 GROUP BY vr.id, r.titulo, r.descripcion, r.codigo, prof_u.nombre_usuario, prof_p.nombre, prof_p.apellido,
                          g.numero_grado, g.nombre, a.codigo, a.nombre
+                """);
+        if (officialOnly) {
+            sql.append(" HAVING category = 'OFICIAL' AND total_nodes > 0 ");
+        }
+        sql.append("""
                 ORDER BY
                   CASE
                     WHEN LOWER(a.nombre) = LOWER(:cleanQuery) THEN 1
@@ -484,8 +498,10 @@ public class LearningRouteRepository {
                   g.numero_grado ASC,
                   a.nombre ASC,
                   r.titulo ASC
-                LIMIT :limit
                 """);
+        if (!officialOnly) {
+            sql.append(" LIMIT :limit");
+        }
 
         return jdbc.query(sql.toString(), params, (rs, rowNum) -> new RouteSearchResult(
                 uuid(rs, "version_route_id"),

@@ -51,6 +51,8 @@ data class LoginUiState(
 )
 
 data class TopicsUiState(
+ val catalog: List<LearningRouteSummary>? = null,
+ val catalogError: String? = null,
  val isLoading: Boolean = false,
  val routes: List<LearningRouteSummary> = emptyList(),
  val routesLoaded: Boolean = false,

@@ -63,7 +63,7 @@ const PRIMARY_BADGES_CATALOG: CatalogBadge[] = [
 
 export function StudentBadgesModal({
   studentName,
-  schoolName = 'I.E. 38001 Mariscal Sucre',
+  schoolName = 'Aprendo por mi cuenta',
   gradeName = '2.° de primaria',
   earnedBadges = [],
   totalXp = 0,

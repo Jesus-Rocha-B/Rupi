@@ -79,6 +79,8 @@ open class FakeRupiRemoteDataSource : RupiRemoteDataSource {
   demoLogins++
   return RupiApi(serverUrl)
  }
+ override suspend fun getOfficialCatalog(): List<LearningRouteSummary> = emptyList()
+ override suspend fun enrollOfficialRoute(routeId: String): RouteDetail = getRouteDetail(routeId)
  override suspend fun getLearningRoutes(): List<LearningRouteSummary> = routes
  override suspend fun joinRouteByCode(code: String): JoinRouteResult {
   joinCodeReceived = code

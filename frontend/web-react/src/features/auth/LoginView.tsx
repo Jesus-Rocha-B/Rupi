@@ -1,3 +1,4 @@
+import { StudentRegistrationForm } from './StudentRegistrationForm'
 import { useState, useEffect, type FormEvent, type KeyboardEvent } from 'react'
 import {
   AlertCircle,
@@ -71,6 +72,16 @@ const RUPI_COURSES: RupiCourseCharacter[] = [
 ]
 
 export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, serviceError, sessionNotice }: Props) {
+  const [registering, setRegistering] = useState(() => new URLSearchParams(window.location.search).get('registro') === '1')
+  function changeForm(register: boolean) {
+    const url = new URL(window.location.href)
+    if (register) url.searchParams.set('registro', '1')
+    else url.searchParams.delete('registro')
+    window.history.replaceState(null, '', url)
+    setFeedback(null)
+    setRegistering(register)
+  }
+
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -89,6 +100,15 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
     otpauthUri: string
     secretBase32: string
   } | null>(null)
+
+  function returnToLogin(alias: string) {
+    changeForm(false)
+    setUsername(alias)
+    setPassword('')
+    setShowPassword(false)
+    setFeedbackType('info')
+    setFeedback('¡Cuenta creada! Escribe tu contraseña para entrar a Rupi.')
+  }
 
   const currentCourse = RUPI_COURSES[courseIndex]
 
@@ -460,7 +480,7 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
           <header className="form-panel-header">
             <div className="greeting-row">
               <h1 id="form-greeting-title" className="greeting-heading">
-                ¡Hola, explorador!
+                {registering ? 'Crea tu cuenta' : '¡Hola, explorador!'}
               </h1>
               <button
                 type="button"
@@ -473,11 +493,13 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
               </button>
             </div>
             <p className="greeting-instruction">
-              Ingresa tus datos para entrar a tu aula de aprendizaje.
+              {registering ? 'Empieza a aprender con las rutas de Rupi.' : 'Ingresa tus datos para entrar a tu aula de aprendizaje.'}
             </p>
           </header>
 
-          {twoFactorStep === 'setup' && teacherSetup ? (
+          {registering ? (
+            <StudentRegistrationForm onRegistered={returnToLogin} onBack={() => changeForm(false)} />
+          ) : twoFactorStep === 'setup' && teacherSetup ? (
             <div style={{ background: '#ffffff', padding: 18, borderRadius: 18, border: '2px solid #dfd7c5' }}>
               <TwoFactorSetupCard
                 username={teacherSetup.username}
@@ -534,7 +556,7 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
                   <div className="form-group">
                     <label htmlFor="student-username" className="field-label">
                       <User size={18} aria-hidden="true" />
-                      <span>Usuario escolar</span>
+                      <span>Alias o correo</span>
                     </label>
                     <div className="input-shell">
                       <input
@@ -647,6 +669,12 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
                 </button>
               )}
 
+              {twoFactorStep === 'none' && (
+                <button type="button" className="dev-demo-trigger-btn" onClick={() => changeForm(true)}>
+                  Crear cuenta de estudiante
+                </button>
+              )}
+
               {/* Ayuda escolar en línea */}
               <div className="school-help-line">
                 <HelpCircle size={16} aria-hidden="true" />
@@ -656,7 +684,7 @@ export function LoginView({ onLogin, onLoginDemo, sessionBusy, demoAvailable, se
           )}
 
           {/* Acceso técnico de prueba local: solo en desarrollo y sin datos personales */}
-          {import.meta.env.DEV && demoAvailable && twoFactorStep === 'none' && (
+          {!registering && import.meta.env.DEV && demoAvailable && twoFactorStep === 'none' && (
             <div className="dev-demo-wrapper">
               <button
                 type="button"

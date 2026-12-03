@@ -40,6 +40,8 @@ interface RupiRemoteDataSource {
  suspend fun isDemoAvailable(serverUrl: String): Boolean
  suspend fun loginDemo(serverUrl: String): RupiApi
  suspend fun logout()
+ suspend fun getOfficialCatalog(): List<LearningRouteSummary>
+ suspend fun enrollOfficialRoute(routeId: String): RouteDetail
  suspend fun getLearningRoutes(): List<LearningRouteSummary>
  suspend fun joinRouteByCode(code: String): JoinRouteResult
  suspend fun getRouteDetail(routeId: String): RouteDetail
@@ -154,6 +156,25 @@ class DefaultRupiRemoteDataSource(
     sessionHolder.clear()
    }
   }
+ }
+
+ override suspend fun getOfficialCatalog(): List<LearningRouteSummary> = withContext(ioDispatcher) {
+  val entries = JSONArray(sessionHolder.require().request("/api/v1/student/learning-routes/official"))
+  List(entries.length()) { index ->
+   val item = entries.getJSONObject(index)
+   LearningRouteSummary(
+    versionRouteId = item.getString("versionRouteId"),
+    title = item.getString("routeTitle"),
+    gradeName = item.optString("gradeName"),
+    areaName = item.optString("areaName"),
+    totalNodes = item.getInt("totalNodes")
+   )
+  }
+ }
+
+ override suspend fun enrollOfficialRoute(routeId: String): RouteDetail = withContext(ioDispatcher) {
+  val response = sessionHolder.require().request("/api/v1/student/learning-routes/${safePathSegment(routeId)}/enroll", "POST")
+  RupiJsonMapper.parseRouteDetail(JSONObject(response))
  }
 
  override suspend fun getLearningRoutes(): List<LearningRouteSummary> = withContext(ioDispatcher) {
