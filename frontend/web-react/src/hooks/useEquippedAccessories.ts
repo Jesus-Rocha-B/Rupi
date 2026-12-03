@@ -9,6 +9,7 @@ function normalizeAccessories(data: Record<string, string>): EquippedAccessories
     sombrero: data.sombrero ?? data.SOMBRERO ?? null,
     vestimenta: data.vestimenta ?? data.VESTIMENTA ?? null,
     fondo: data.fondo ?? data.FONDO ?? null,
+    skin: data.skin ?? data.SKIN ?? null,
   }
 }
 

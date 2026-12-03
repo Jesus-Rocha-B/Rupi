@@ -1,9 +1,18 @@
+import { useId } from 'react'
+
 export type RupiRole = 'default' | 'scientist' | 'mathematician' | 'reader' | 'matematica'
 
 export interface EquippedAccessories {
   sombrero?: string | null
   vestimenta?: string | null
   fondo?: string | null
+  /** Skin completa ganada en un evento (por ahora RUPI_INCA): reemplaza al Rupi dibujado. */
+  skin?: string | null
+}
+
+/** Ilustración de cada skin de evento (la misma que usa Android). */
+const SKIN_IMAGES: Record<string, string> = {
+  RUPI_INCA: '/images/eventos/reto-de-los-incas/inca_skin.webp',
 }
 
 type Props = {
@@ -20,6 +29,29 @@ export function RupiCharacter({
   accessories,
 }: Props) {
   const resolvedRole = role === 'matematica' ? 'mathematician' : role
+  const clipId = `rupi-skin-${useId().replace(/:/g, '')}`
+  const skinImage = accessories?.skin ? SKIN_IMAGES[accessories.skin] : undefined
+
+  // Con una skin de evento, Rupi se muestra con su ilustración recortada en círculo (como en Android),
+  // dentro del mismo SVG para que tamaños, clases y animaciones de cada pantalla sigan igual.
+  if (skinImage) {
+    return (
+      <svg
+        className={`rupi-character rupi-character--skin mood-${mood} role-${resolvedRole} ${className}`}
+        viewBox="0 0 160 170"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <clipPath id={clipId}>
+            <circle cx="80" cy="88" r="74" />
+          </clipPath>
+        </defs>
+        <circle cx="80" cy="88" r="76" fill="#fff8eb" stroke="#173e30" strokeWidth="3" />
+        <image href={skinImage} x="4" y="12" width="152" height="152" clipPath={`url(#${clipId})`} preserveAspectRatio="xMidYMid slice" />
+      </svg>
+    )
+  }
 
   // Los accesorios equipados tienen prioridad visual sobre el rol predeterminado
   const activeSombrero = accessories?.sombrero || null

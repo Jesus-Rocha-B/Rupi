@@ -22,6 +22,7 @@ import { DailyGoalRing } from '../../components/DailyGoalRing'
 import { ScoreComparison } from '../../components/ScoreComparison'
 import { StudyInbox } from './StudyInbox'
 import { RupiCustomizerModal } from '../../components/RupiCustomizerModal'
+import { EventsSection } from '../events/EventsSection'
 import { ClassroomLeaderboardModal } from '../../components/ClassroomLeaderboardModal'
 import { StudentBadgesModal } from '../../components/StudentBadgesModal'
 import { speakText } from '../../utils/speech'
@@ -40,6 +41,8 @@ export interface StudentProfileViewProps {
   onOpenJoinModal?: () => void
   onOpenLeaderboard?: () => void
   onOpenBadges?: () => void
+  /** Abre un evento de Rupi (/eventos/<codigo>). */
+  onOpenEvent?: (codigo: string) => void
   onLogout?: () => void
 }
 
@@ -102,6 +105,8 @@ function parseEquippedAccessories(codes: string[]): EquippedAccessories {
       acc.vestimenta = c
     } else if (c.includes('FONDO')) {
       acc.fondo = c
+    } else if (c === 'RUPI_INCA') {
+      acc.skin = c
     }
   }
   return acc
@@ -114,6 +119,7 @@ export function StudentProfileView({
   refreshTrigger = 0,
   onOpenLeaderboard,
   onOpenBadges,
+  onOpenEvent,
 }: StudentProfileViewProps) {
   const [data, setData] = useState<DashboardSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -198,7 +204,7 @@ export function StudentProfileView({
   const equipped = parseEquippedAccessories(
     data?.student?.equippedAccessories && data.student.equippedAccessories.length > 0
       ? data.student.equippedAccessories
-      : [equippedFallback.sombrero, equippedFallback.vestimenta, equippedFallback.fondo].filter(Boolean) as string[]
+      : [equippedFallback.sombrero, equippedFallback.vestimenta, equippedFallback.fondo, equippedFallback.skin].filter(Boolean) as string[]
   )
 
   // Catálogo de insignias
@@ -458,6 +464,9 @@ export function StudentProfileView({
         <DailyGoalRing refreshTrigger={refreshTrigger} />
         <ScoreComparison refreshTrigger={refreshTrigger} />
       </section>
+
+      {/* Eventos de Rupi: mismo avance que la pestaña Misiones de Android */}
+      {onOpenEvent && <EventsSection onOpen={onOpenEvent} refreshTrigger={refreshTrigger} />}
 
       {/* Avisos del docente y de la racha (HU-28) */}
       <StudyInbox />

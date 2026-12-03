@@ -8,6 +8,7 @@
  *   /mi-camino/:routeId/parada/:nodeId  → lección de esa parada
  *   /perfil/:alias                      → perfil del usuario (alias = nombre de usuario normalizado)
  *   /inicio, /explorar, /perfil, /repaso, /reto-diario → pantallas sueltas
+ *   /eventos/:codigo                    → un evento de Rupi (p. ej. /eventos/reto-de-los-incas); /eventos los lista
  *   /login                              → inicio de sesión (sin sesión, cualquier otra ruta termina aquí)
  *   /panel-docente                      → panel de autoría del docente
  *   /:slugDelRoadmap/edit               → edición de un roadmap del docente (slug, o routeId si el slug está reservado)
@@ -20,7 +21,7 @@
  */
 
 export type AppPathView =
-  | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'login' | 'register'
+  | 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'eventos' | 'login' | 'register'
   | 'panel-docente' | 'editar-roadmap'
 
 export interface ParsedAppPath {
@@ -33,6 +34,8 @@ export interface ParsedAppPath {
   date?: string
   /** Solo en el repaso: el slug de la parada ('' en /repaso). */
   slug?: string
+  /** Solo en eventos: el código del evento ('' en /eventos, la lista). */
+  event?: string
 }
 
 const MAX_ALIAS_LENGTH = 30
@@ -108,6 +111,7 @@ const STANDALONE_VIEWS: Record<string, AppPathView> = {
   perfil: 'perfil',
   repaso: 'repaso',
   'reto-diario': 'reto-diario',
+  eventos: 'eventos',
   login: 'login',
   register: 'register',
   'panel-docente': 'panel-docente',
@@ -171,6 +175,12 @@ export function parseAppPath(pathname: string): ParsedAppPath | null {
     return null
   }
 
+  if (first === 'eventos') {
+    if (rest.length === 0) return { view: 'eventos', routeId: '', nodeId: '', event: '' }
+    if (rest.length === 1 && rest[0]) return { view: 'eventos', routeId: '', nodeId: '', event: rest[0] }
+    return null
+  }
+
   if (rest.length === 0 && STANDALONE_VIEWS[first]) {
     return { view: STANDALONE_VIEWS[first], routeId: '', nodeId: '' }
   }
@@ -192,6 +202,8 @@ export function buildAppPath(view: AppPathView, routeId = '', nodeId = ''): stri
   // En el reto diario el segundo argumento es la fecha (D-M-YYYY) y en el repaso, el slug de la parada.
   if (view === 'reto-diario') return routeId ? `/reto-diario/${encodeURIComponent(routeId)}` : '/reto-diario'
   if (view === 'repaso') return routeId ? `/repaso/${encodeURIComponent(routeId)}` : '/repaso'
+  // En eventos el segundo argumento es el código del evento; sin él, la lista.
+  if (view === 'eventos') return routeId ? `/eventos/${encodeURIComponent(routeId)}` : '/eventos'
   // Edición del docente: el segundo argumento es el slug (o routeId) del roadmap; sin él, el panel.
   if (view === 'editar-roadmap') return routeId ? `/${encodeURIComponent(routeId)}/${EDIT_SEGMENT}` : '/panel-docente'
   if (view === 'camino') return routeId ? `/${CAMINO_ROOT}/${encodeURIComponent(routeId)}` : `/${CAMINO_ROOT}`

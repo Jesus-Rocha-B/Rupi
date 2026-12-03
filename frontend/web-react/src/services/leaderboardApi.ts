@@ -11,6 +11,8 @@ export interface EquippedSummary {
   sombrero: string | null
   vestimenta: string | null
   fondo: string | null
+  /** Skin de evento equipada (RUPI_INCA) o null con el Rupi clásico. */
+  skin?: string | null
 }
 
 export interface LeaderboardEntry {

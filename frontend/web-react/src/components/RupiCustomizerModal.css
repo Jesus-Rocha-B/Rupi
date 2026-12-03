@@ -414,6 +414,13 @@
   border-color: #a3d9b4;
 }
 
+/* Premio de evento (Rupi Inca): no se compra con XP. */
+.accessory-cost-badge.event {
+  color: #ffffff;
+  background-color: #246a91;
+  border-color: #173e30;
+}
+
 .accessory-card-body {
   margin: 4px 0 10px;
 }

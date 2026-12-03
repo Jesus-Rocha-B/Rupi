@@ -26,7 +26,7 @@ interface Props {
   onEquippedChange?: (equipped: EquippedAccessories) => void
 }
 
-type FilterCategory = 'TODOS' | 'SOMBRERO' | 'VESTIMENTA' | 'FONDO'
+type FilterCategory = 'TODOS' | 'SOMBRERO' | 'VESTIMENTA' | 'FONDO' | 'SKIN'
 
 const WARDROBE_ERROR = 'No pudimos cargar el armario de Rupi. Revisa tu conexión e inténtalo de nuevo.'
 
@@ -139,6 +139,7 @@ export const RupiCustomizerModal: React.FC<Props> = ({
         if (item.tipo === 'SOMBRERO') next.sombrero = shouldEquip ? item.codigo : null
         if (item.tipo === 'VESTIMENTA') next.vestimenta = shouldEquip ? item.codigo : null
         if (item.tipo === 'FONDO') next.fondo = shouldEquip ? item.codigo : null
+        if (item.tipo === 'SKIN') next.skin = shouldEquip ? item.codigo : null
         onEquippedChangeRef.current?.(next)
         return next
       })
@@ -299,6 +300,17 @@ export const RupiCustomizerModal: React.FC<Props> = ({
               >
                 Efectos ({items.filter((i) => i.tipo === 'FONDO').length})
               </button>
+              {items.some((i) => i.tipo === 'SKIN') && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === 'SKIN'}
+                  className={`customizer-tab ${filter === 'SKIN' ? 'active' : ''}`}
+                  onClick={() => setFilter('SKIN')}
+                >
+                  Skins ({items.filter((i) => i.tipo === 'SKIN').length})
+                </button>
+              )}
             </div>
 
             {/* Cuadrícula de tarjetas */}
@@ -323,10 +335,12 @@ export const RupiCustomizerModal: React.FC<Props> = ({
                     >
                       <div className="accessory-card-header">
                         <span className="accessory-type-badge">
-                          {item.tipo === 'SOMBRERO' ? 'Sombrero' : item.tipo === 'VESTIMENTA' ? 'Ropa' : 'Efecto'}
+                          {item.tipo === 'SOMBRERO' ? 'Sombrero' : item.tipo === 'VESTIMENTA' ? 'Ropa' : item.tipo === 'SKIN' ? 'Skin' : 'Efecto'}
                         </span>
-                        <span className={`accessory-cost-badge ${item.costoExperiencia === 0 ? 'free' : ''}`}>
-                          {item.costoExperiencia === 0 ? (
+                        <span className={`accessory-cost-badge ${item.soloEvento ? 'event' : item.costoExperiencia === 0 ? 'free' : ''}`}>
+                          {item.soloEvento ? (
+                            item.desbloqueado ? 'Ganado en evento' : 'Evento'
+                          ) : item.costoExperiencia === 0 ? (
                             'Gratis'
                           ) : (
                             <>
@@ -361,6 +375,11 @@ export const RupiCustomizerModal: React.FC<Props> = ({
                             onClick={() => handleToggleEquip(item)}
                           >
                             <span>Equipar</span>
+                          </button>
+                        ) : item.soloEvento ? (
+                          <button type="button" className="acc-btn locked" disabled>
+                            <Lock size={13} />
+                            <span>Gánala en el evento</span>
                           </button>
                         ) : canAfford ? (
                           <button

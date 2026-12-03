@@ -1,5 +1,7 @@
 import { ReviewLibrary } from './features/roadmap/ReviewLibrary'
 import { DailyChallengeCard } from './features/dashboard/DailyChallengeCard'
+import { EventView } from './features/events/EventView'
+import { EventsSection } from './features/events/EventsSection'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -72,7 +74,7 @@ import { NotFoundPanel } from './components/NotFoundPanel'
 import { createLatestGate, decideCaminoRef, isAbortError } from './routing/caminoRef'
 import { useDelayedVisibility } from './hooks/useDelayedVisibility'
 
-export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario'
+export type AppView = 'inicio' | 'camino' | 'explorar' | 'perfil' | 'leccion' | 'repaso' | 'reto-diario' | 'eventos'
 
 // Ruta con la que se abrió la app (ver src/routing/appPaths.ts). Se lee una sola vez al cargar.
 const INITIAL_PATH = typeof window !== 'undefined' ? parseAppPath(window.location.pathname) : null
@@ -200,6 +202,8 @@ function App() {
   const [retoLoadedDate, setRetoLoadedDate] = useState('')
   // Repaso: slug de la parada abierta (/repaso/<slug>); '' es la lista de temas.
   const [repasoSlug, setRepasoSlug] = useState(INITIAL_PATH?.view === 'repaso' ? INITIAL_PATH.slug ?? '' : '')
+  // Eventos: código del evento abierto (/eventos/<codigo>); '' es la lista de eventos.
+  const [eventoCodigo, setEventoCodigo] = useState(INITIAL_PATH?.view === 'eventos' ? INITIAL_PATH.event ?? '' : '')
   // Panel docente: roadmap que se edita según la URL (/<slug>/edit); '' es /panel-docente.
   const [teacherEdit, setTeacherEdit] = useState(INITIAL_PATH?.view === 'editar-roadmap' ? INITIAL_PATH.routeId : '')
   // Con el reto cargado la URL lleva su fecha (normaliza 02-12-2026 → 2-12-2026); una fecha sin reto se deja tal cual.
@@ -696,7 +700,9 @@ function App() {
           ? buildAppPath('reto-diario', retoPathDate)
           : currentView === 'repaso'
             ? buildAppPath('repaso', repasoSlug)
-            : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
+            : currentView === 'eventos'
+              ? buildAppPath('eventos', eventoCodigo)
+              : buildAppPath(currentView, currentView === 'camino' ? routeRef : '')
 
     const params = new URLSearchParams(window.location.search)
     params.delete('route')
@@ -707,7 +713,7 @@ function App() {
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
 
     // Abrir o cerrar un repaso cuenta como cambio de pantalla: atrás vuelve a la lista de temas.
-    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : ''}`
+    const key = `${currentView}|${currentView === 'leccion' ? selectedNode?.id ?? '' : currentView === 'repaso' ? repasoSlug : currentView === 'eventos' ? eventoCodigo : ''}`
     if (next !== current) {
       if (key !== lastSyncedKey.current) {
         window.history.pushState(null, '', next)
@@ -716,7 +722,7 @@ function App() {
       }
     }
     lastSyncedKey.current = key
-  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, errorType, student, teacherViewMode, teacherEdit])
+  }, [currentView, routeId, selectedRoute, selectedNode, pendingNode, profileAlias, myAlias, showLogin, loading, retoPathDate, repasoSlug, eventoCodigo, errorType, student, teacherViewMode, teacherEdit])
 
   // Botón atrás o adelante: la URL manda sobre la pantalla.
   useEffect(() => {
@@ -751,6 +757,7 @@ function App() {
       if (parsed.view === 'perfil') setProfileAlias(parsed.alias ?? '')
       if (parsed.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
       if (parsed.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+      if (parsed.view === 'eventos') setEventoCodigo(parsed.event ?? '')
       // Atrás/adelante en el panel docente: abre o cierra el roadmap en edición (si es estudiante, no aplica).
       if (parsed.view === 'panel-docente' || parsed.view === 'editar-roadmap') {
         setTeacherEdit(parsed.view === 'editar-roadmap' ? parsed.routeId : '')
@@ -800,6 +807,7 @@ function App() {
     if (parsed?.view === 'perfil') setProfileAlias(parsed.alias ?? '')
     if (parsed?.view === 'reto-diario') setRetoUrlDate(parsed.date ?? '')
     if (parsed?.view === 'repaso') setRepasoSlug(parsed.slug ?? '')
+    if (parsed?.view === 'eventos') setEventoCodigo(parsed.event ?? '')
     setTeacherEdit(parsed?.view === 'editar-roadmap' ? parsed.routeId : '')
     setCurrentView(parsed ? toAppView(parsed.view) : 'inicio')
   }
@@ -814,6 +822,12 @@ function App() {
   function openDailyChallenge() {
     setRetoUrlDate('')
     setCurrentView('reto-diario')
+  }
+
+  // Eventos de Rupi: /eventos (la lista) o /eventos/<codigo> (el evento). El avance vive en el servidor.
+  function openEvent(codigo = '') {
+    setEventoCodigo(codigo)
+    setCurrentView('eventos')
   }
 
   // Mi perfil: la URL pasa a /perfil/<mi alias> (o /perfil si la sesión no trae nombre de usuario).
@@ -1201,8 +1215,30 @@ function App() {
             }}
             onOpenJoinModal={() => setJoinModalOpen(true)}
             onOpenLeaderboard={() => setShowLeaderboard(true)}
+            onOpenEvent={openEvent}
             onLogout={() => void handleLogout()}
           />
+          </div>
+        )}
+
+        {currentView === 'eventos' && (
+          <div className="view-stage route-enter">
+            {eventoCodigo ? (
+              <EventView
+                key={`${student.id}|${eventoCodigo}`}
+                codigo={eventoCodigo}
+                onBack={() => setEventoCodigo('')}
+                onProgress={() => setDailyGoalRefreshKey(n => n + 1)}
+              />
+            ) : (
+              <div className="event-page">
+                <button type="button" className="event-back" onClick={() => setCurrentView('camino')}>
+                  <ArrowLeft size={20} aria-hidden="true" />
+                  <span>Volver a Mi Camino</span>
+                </button>
+                <EventsSection key={student.id} onOpen={openEvent} refreshTrigger={dailyGoalRefreshKey} />
+              </div>
+            )}
           </div>
         )}
 
@@ -1379,6 +1415,14 @@ function App() {
                       >
                         <Puzzle size={18} aria-hidden="true" />
                         <span>Reto diario</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={() => openEvent()}
+                      >
+                        <Sparkles size={18} aria-hidden="true" />
+                        <span>Eventos</span>
                       </button>
                       <button
                         type="button"

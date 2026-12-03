@@ -5,10 +5,12 @@ export interface AccessoryItem {
   codigo: string
   nombre: string
   descripcion: string
-  tipo: 'SOMBRERO' | 'VESTIMENTA' | 'FONDO' | 'MARCO' | 'ANIMACION'
+  tipo: 'SOMBRERO' | 'VESTIMENTA' | 'FONDO' | 'MARCO' | 'ANIMACION' | 'SKIN'
   costoExperiencia: number
   desbloqueado: boolean
   equipado: boolean
+  /** Solo se gana en un evento (Rupi Inca): no se desbloquea con XP. */
+  soloEvento?: boolean
 }
 
 export interface StudentWardrobe {

@@ -201,3 +201,11 @@ test('una lección sin ruta o sin parada cae al mapa', () => {
   assert.equal(buildAppPath('leccion', '', 'n1'), '/mi-camino')
   assert.equal(buildAppPath('leccion', 'r1', ''), '/mi-camino/r1')
 })
+
+test('/eventos y /eventos/:codigo abren los eventos de Rupi', () => {
+  assert.deepEqual(parseAppPath('/eventos'), { view: 'eventos', routeId: '', nodeId: '', event: '' })
+  assert.deepEqual(parseAppPath('/eventos/reto-de-los-incas'), { view: 'eventos', routeId: '', nodeId: '', event: 'reto-de-los-incas' })
+  assert.equal(parseAppPath('/eventos/reto-de-los-incas/extra'), null)
+  assert.equal(buildAppPath('eventos', 'reto-de-los-incas'), '/eventos/reto-de-los-incas')
+  assert.equal(buildAppPath('eventos'), '/eventos')
+})
