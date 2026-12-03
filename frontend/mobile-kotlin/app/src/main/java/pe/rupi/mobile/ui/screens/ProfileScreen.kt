@@ -344,12 +344,15 @@ fun renderProfileActions(
  * textos de saludo, el tutor y el agrupado de rutas lo usan en vez de valores escritos a mano.
  */
 internal object StudentIdentity {
+ var schoolName: String? = null
+  private set
  var firstName: String? = null
   private set
  var gradeName: String? = null
   private set
 
  fun update(summary: ProfileSummary?) {
+  schoolName = summary?.schoolName
   firstName = summary?.studentName?.trim()?.split(" ")?.firstOrNull()?.takeIf { it.isNotBlank() }
   gradeName = summary?.gradeName?.takeIf { it.isNotBlank() }
  }

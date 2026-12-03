@@ -619,6 +619,8 @@ class MainActivity : ComponentActivity() {
     launch {
      gamificationVm.profileState.collect { state ->
       // Nombre y grado reales del estudiante: saludos, tutor y agrupado de rutas dependen de ellos.
+      val nameBefore = StudentIdentity.firstName
+      val schoolBefore = StudentIdentity.schoolName
       val gradeBefore = StudentIdentity.gradeName
       state.summary?.let { StudentIdentity.update(it) }
       if (navigationVm.current is NavDestination.Topics) {
@@ -627,7 +629,7 @@ class MainActivity : ComponentActivity() {
        state.summary?.let { scaffold.updateShellStats(it.streakDays, it.totalXp) }
        if (state.summary != null) {
         refreshStudentGreetings()
-        if (gradeBefore != StudentIdentity.gradeName) renderTopicsRoutes()
+        if (gradeBefore != StudentIdentity.gradeName || schoolBefore != StudentIdentity.schoolName || nameBefore != StudentIdentity.firstName) renderTopicsRoutes()
        }
       }
      }
@@ -1251,6 +1253,7 @@ class MainActivity : ComponentActivity() {
    routeDetailState = detailState,
    activeRoute = activeRoute,
    onOpenRoadmaps = { community -> openRoadmaps(community) },
+   onRetryCatalog = { topicsVm.loadCatalog() },
    onStartOfficial = { route -> topicsVm.openOfficial(route, ::selectActiveRoute) },
    onOpenNode = { route, node: pe.rupi.mobile.data.model.RouteNode ->
     routeLessonVm.openLesson(route, node, force = true)

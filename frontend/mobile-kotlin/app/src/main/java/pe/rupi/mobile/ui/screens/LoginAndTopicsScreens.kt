@@ -489,6 +489,7 @@ fun renderCaminoRoadmap(
 	activeRoute: LearningRouteSummary?,
 	onOpenRoadmaps: (community: Boolean) -> Unit,
 	onStartOfficial: (LearningRouteSummary) -> Unit,
+	onRetryCatalog: () -> Unit,
 	onOpenNode: (LearningRouteSummary, RouteNode) -> Unit,
 	onBlockedNode: () -> Unit,
 	extras: RouteExtras? = null
@@ -498,6 +499,47 @@ fun renderCaminoRoadmap(
 	val context = routesContainer.context
 
 	scaffold.into(routesContainer) {
+		if (activeRoute == null && StudentIdentity.schoolName == "" && topicsState.routes.none { it.isCommunity }) {
+            andeanWelcomeBanner(
+                "CAMINO RUPI", "¡Hola${StudentIdentity.greetingSuffix()}!",
+                "Elige una aventura y aprende a tu ritmo.", compact = true
+            )
+            val suggested = topicsState.catalog.orEmpty().firstOrNull()
+            if (suggested != null) {
+                stickerCard {
+                    val cover = ImageView(context).apply {
+                        setImageResource(routeIllustration(suggested.title, suggested.areaName))
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = RupiUi.rounded(RupiUi.PAPER, dp(14).toFloat())
+                        clipToOutline = true
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                    val height = (context.resources.configuration.screenWidthDp * 0.37f).toInt().coerceIn(108, 175)
+                    addView(cover, LinearLayout.LayoutParams(-1, dp(height)).apply { bottomMargin = dp(8) })
+                    chip(suggested.areaName.ifBlank { "Ruta oficial" }, RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST)
+                    text(suggested.title.removePrefix(suggested.areaName + ": ").ifBlank { suggested.title }, 22)
+                    muted(listOf(suggested.gradeName, "${suggested.totalNodes} paradas").filter { it.isNotBlank() }.joinToString(" · "))
+                    button("Empezar mi primera ruta", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) {
+                        onStartOfficial(suggested)
+                    }
+                }
+            } else {
+                card {
+                    when {
+                        topicsState.catalogError != null -> {
+                            muted(topicsState.catalogError)
+                            button("Reintentar", kind = RupiUi.Kind.QUIET) { onRetryCatalog() }
+                        }
+                        topicsState.catalog == null -> muted("Buscando tu primera aventura…")
+                        else -> muted("Aún no hay rutas oficiales publicadas.")
+                    }
+                }
+            }
+            button("Explorar todas las rutas", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_compass) {
+                onOpenRoadmaps(false)
+            }
+            return@into
+        }
 		if (activeRoute == null) {
 			card {
 				text("¡Aprende jugando${StudentIdentity.greetingSuffix()}!", 19)
