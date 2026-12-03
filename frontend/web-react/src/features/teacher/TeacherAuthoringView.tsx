@@ -254,7 +254,7 @@ function toDatetimeLocal(iso: string | null | undefined): string {
 
 
 
-export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwitchToStudentView, onOpenReports, editRef = '', onEditRefChange }: Props) {
+export function TeacherAuthoringView({ teacherName, onLogout, onSwitchToStudentView, onOpenReports, editRef = '', onEditRefChange }: Props) {
 
   const [routes, setRoutes] = useState<TeacherRouteSummary[]>([])
 
@@ -1668,8 +1668,6 @@ export function TeacherAuthoringView({ teacherName, schoolName, onLogout, onSwit
             <span className="profile-text-col">
 
               <b className="profile-student-name">{teacherName}</b>
-
-              <small className="profile-school-name">{schoolName}</small>
 
             </span>
 

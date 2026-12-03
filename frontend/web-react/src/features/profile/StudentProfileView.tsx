@@ -5,7 +5,6 @@ import {
   Flame,
   GraduationCap,
   MapPin,
-  School,
   Shirt,
   Star,
   Trophy,
@@ -37,7 +36,7 @@ export interface StudentProfileViewProps {
   earnedBadges?: BadgeDto[]
   enrolledRoutes?: RouteSummary[]
   refreshTrigger?: number
-  onChangeGrade: () => void
+  onChangeGrade?: () => void
   onOpenJoinModal?: () => void
   onOpenLeaderboard?: () => void
   onOpenBadges?: () => void
@@ -113,7 +112,6 @@ export function StudentProfileView({
   enrolledGrade,
   earnedBadges = [],
   refreshTrigger = 0,
-  onChangeGrade,
   onOpenLeaderboard,
   onOpenBadges,
 }: StudentProfileViewProps) {
@@ -268,23 +266,10 @@ export function StudentProfileView({
             </div>
 
             <div className="dashboard-school-info-row">
-              <span className="school-name">
-                <School size={16} aria-hidden="true" />
-                <span>{data?.student?.schoolName || student.schoolName || student.institutionName || 'Aprendo por mi cuenta'}</span>
-              </span>
               <span className="grade-badge-tag">
                 <GraduationCap size={15} aria-hidden="true" />
                 <span>{data?.student?.gradeName || (enrolledGrade ? `${enrolledGrade}.° de Primaria` : 'Primaria')}</span>
               </span>
-              <button
-                type="button"
-                className="btn-change-grade-pill"
-                onClick={onChangeGrade}
-                title="Cambiar mi grado escolar oficial"
-                aria-label="Cambiar mi grado escolar oficial"
-              >
-                Cambiar de grado
-              </button>
             </div>
 
             <div className="dashboard-hero-actions">

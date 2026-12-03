@@ -63,7 +63,6 @@ const PRIMARY_BADGES_CATALOG: CatalogBadge[] = [
 
 export function StudentBadgesModal({
   studentName,
-  schoolName = 'Aprendo por mi cuenta',
   gradeName = '2.° de primaria',
   earnedBadges = [],
   totalXp = 0,
@@ -129,7 +128,7 @@ export function StudentBadgesModal({
             <div className="badges-header-text">
               <h2 id="badges-modal-title">Mis Insignias Escolares</h2>
               <p className="badges-header-sub">
-                {studentName} · {gradeName} · {schoolName}
+                {studentName} · {gradeName}
               </p>
             </div>
           </div>

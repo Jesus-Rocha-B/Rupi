@@ -176,7 +176,7 @@ export const StudentDashboardView: React.FC<Props> = ({
               ¡Hola, <span className="greeting-name">{studentName}</span>! 👋
             </h1>
             <p className="dashboard-school-info">
-              {data?.student?.gradeName || 'Primaria'} · {data?.student?.schoolName || 'I.E. Escolar'}
+              {data?.student?.gradeName || 'Primaria'}
             </p>
 
             <div className="dashboard-speech-bubble" role="note">

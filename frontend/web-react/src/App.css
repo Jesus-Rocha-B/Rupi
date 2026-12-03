@@ -5656,3 +5656,98 @@ body, button, input, select, textarea {
   .profile-logout-btn { min-width: 48px; min-height: 48px; justify-content: center; padding-inline: 0; }
   .profile-logout-btn span { display: none; }
 }
+
+/* Desplegable de 5 cursos exclusivo para 2.° de Primaria */
+.course-switch-tab.active.soc {
+  background-color: #d97706;
+  border-color: #173e30;
+  color: #ffffff;
+}
+
+.course-switch-tab.active.art {
+  background-color: #c026d3;
+  border-color: #173e30;
+  color: #ffffff;
+}
+
+.grade2-course-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.grade2-dropdown-chevron {
+  margin-left: 2px;
+  transition: transform 0.18s ease;
+}
+
+.grade2-course-dropdown.is-open .grade2-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.grade2-course-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 245px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #ffffff;
+  border: 2px solid #173e30;
+  border-radius: 16px;
+  box-shadow: 0 5px 0 #173e30, 0 12px 24px rgba(23, 62, 48, 0.16);
+  display: grid;
+  gap: 4px;
+  z-index: 90;
+  animation: grade2MenuPop 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes grade2MenuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.grade2-course-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #173e30;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.grade2-course-option:hover:not(.is-selected) {
+  background: #eef7f0;
+}
+
+.grade2-course-option.is-selected {
+  background: #fff3dc;
+  border-color: #e5a93c;
+  color: #7c4a03;
+  font-weight: 800;
+}
+
+.grade2-option-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.grade2-option-check {
+  flex: none;
+  color: #b45309;
+}

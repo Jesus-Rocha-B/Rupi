@@ -7,6 +7,8 @@ import {
   ArrowRight,
   BookOpen,
   Calculator,
+  Check,
+  ChevronDown,
   Compass,
   FlaskConical,
   Gamepad2,
@@ -15,11 +17,13 @@ import {
   House,
   KeyRound,
   LogOut,
+  Palette,
   Puzzle,
   RefreshCw,
   Sparkles,
   Star,
   Trophy,
+  Users,
   Volume2,
 } from 'lucide-react'
 import { Roadmap } from './features/roadmap/Roadmap'
@@ -101,7 +105,25 @@ function getCourseLabel(courseCode: string | null) {
   if (courseCode === 'COMUNICACION') return 'Comunicación'
   if (courseCode === 'MATEMATICA') return 'Matemática'
   if (courseCode === 'CYT') return 'Ciencia y Tecnología'
+  if (courseCode === 'SOC') return 'Personal Social'
+  if (courseCode === 'ART') return 'Arte y Cultura'
   return 'Aventura escolar'
+}
+
+const GRADE2_COURSES = [
+  { code: 'COMUNICACION', area: 'COM', label: 'Comunicación', cls: 'comunicacion', routeId: 'b0000000-0000-4000-8000-000000000002' },
+  { code: 'MATEMATICA', area: 'MAT', label: 'Matemática', cls: 'matematica', routeId: 'b0000000-0000-4000-8000-000000000001' },
+  { code: 'CYT', area: 'CYT', label: 'Ciencia y Tecnología', cls: 'cyt', routeId: 'b0000000-0000-4000-8000-000000000003' },
+  { code: 'SOC', area: 'SOC', label: 'Personal Social', cls: 'soc', routeId: 'b0000000-0000-4000-8000-000000000004' },
+  { code: 'ART', area: 'ART', label: 'Arte y Cultura', cls: 'art', routeId: 'b0000000-0000-4000-8000-000000000005' },
+] as const
+
+function renderCourseIcon(code: string) {
+  if (code === 'COMUNICACION') return <BookOpen size={18} aria-hidden="true" />
+  if (code === 'MATEMATICA') return <Calculator size={18} aria-hidden="true" />
+  if (code === 'CYT') return <FlaskConical size={18} aria-hidden="true" />
+  if (code === 'SOC') return <Users size={18} aria-hidden="true" />
+  return <Palette size={18} aria-hidden="true" />
 }
 
 // Preferencias de navegación de esta pestaña. El grado escolar del alumno lo decide siempre el servidor.
@@ -202,6 +224,26 @@ function App() {
   const [badgesModalOpen, setBadgesModalOpen] = useState(false)
   const [highlightBadge, setHighlightBadge] = useState<BadgeDto | null>(null)
   const [joinModalOpen, setJoinModalOpen] = useState(false)
+  const [grade2MenuOpen, setGrade2MenuOpen] = useState(false)
+  const grade2MenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!grade2MenuOpen) return
+    function handleOutside(e: MouseEvent) {
+      if (grade2MenuRef.current && !grade2MenuRef.current.contains(e.target as Node)) {
+        setGrade2MenuOpen(false)
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') setGrade2MenuOpen(false)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [grade2MenuOpen])
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const [loading, setLoading] = useState(true)
   // Turno de la carga de ruta vigente (ver la carga en el efecto de abajo).
@@ -1234,38 +1276,97 @@ function App() {
             {/* Barra interactiva única para todas las rutas (RUPI y Comunidad): materias + Reto diario + Repasar y jugar + Cambiar roadmap */}
             {errorType !== 'NOT_FOUND' && (
               <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
-                <button
-                  type="button"
-                  className={`course-switch-tab ${selectedCourse === 'COMUNICACION' ? 'active comunicacion' : ''}`}
-                  onClick={() => handleSelectGradeAndCourse(selectedGrade, 'COMUNICACION')}
-                  aria-pressed={selectedCourse === 'COMUNICACION'}
-                  title="Ver ruta de Comunicación"
-                >
-                  <BookOpen size={18} aria-hidden="true" />
-                  <span>Comunicación</span>
-                </button>
+                {selectedGrade === 2 ? (() => {
+                  const activeGrade2 = GRADE2_COURSES.find((c) => c.code === selectedCourse) ?? GRADE2_COURSES[0]
+                  return (
+                    <div className={`grade2-course-dropdown ${grade2MenuOpen ? 'is-open' : ''}`} ref={grade2MenuRef}>
+                      <button
+                        type="button"
+                        className={`course-switch-tab active ${activeGrade2.cls} grade2-dropdown-trigger`}
+                        aria-haspopup="listbox"
+                        aria-expanded={grade2MenuOpen}
+                        onClick={() => setGrade2MenuOpen((prev) => !prev)}
+                        title="Elegir curso de 2.° de Primaria"
+                      >
+                        {renderCourseIcon(activeGrade2.code)}
+                        <span>{activeGrade2.label}</span>
+                        <ChevronDown size={16} className="grade2-dropdown-chevron" aria-hidden="true" />
+                      </button>
 
-                <button
-                  type="button"
-                  className={`course-switch-tab ${selectedCourse === 'MATEMATICA' ? 'active matematica' : ''}`}
-                  onClick={() => handleSelectGradeAndCourse(selectedGrade, 'MATEMATICA')}
-                  aria-pressed={selectedCourse === 'MATEMATICA'}
-                  title="Ver ruta de Matemática"
-                >
-                  <Calculator size={18} aria-hidden="true" />
-                  <span>Matemática</span>
-                </button>
+                      {grade2MenuOpen && (
+                        <ul className="grade2-course-menu" role="listbox" aria-label="Cursos de 2.° de Primaria">
+                          {GRADE2_COURSES.map((course) => {
+                            const isActive = activeGrade2.code === course.code
+                            return (
+                              <li key={course.code} role="option" aria-selected={isActive}>
+                                <button
+                                  type="button"
+                                  className={`grade2-course-option ${isActive ? 'is-selected' : ''}`}
+                                  onClick={() => {
+                                    setGrade2MenuOpen(false)
+                                    const enrolled = routes.some(
+                                      (r) => r.grade.number === 2 && r.area.code.toUpperCase() === course.area
+                                    )
+                                    if (enrolled) {
+                                      handleSelectGradeAndCourse(2, course.code)
+                                    } else {
+                                      setSelectedGrade(2)
+                                      setSelectedCourse(course.code)
+                                      setRouteId(course.routeId)
+                                      setCurrentView('camino')
+                                      resetView()
+                                      writeStorage('rupi_selected_grade', '2')
+                                      writeStorage('rupi_selected_course', course.code)
+                                    }
+                                  }}
+                                >
+                                  {renderCourseIcon(course.code)}
+                                  <span className="grade2-option-label">{course.label}</span>
+                                  {isActive && <Check size={16} className="grade2-option-check" aria-hidden="true" />}
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )
+                })() : (
+                  <>
+                    <button
+                      type="button"
+                      className={`course-switch-tab ${selectedCourse === 'COMUNICACION' ? 'active comunicacion' : ''}`}
+                      onClick={() => handleSelectGradeAndCourse(selectedGrade, 'COMUNICACION')}
+                      aria-pressed={selectedCourse === 'COMUNICACION'}
+                      title="Ver ruta de Comunicación"
+                    >
+                      <BookOpen size={18} aria-hidden="true" />
+                      <span>Comunicación</span>
+                    </button>
 
-                <button
-                  type="button"
-                  className={`course-switch-tab ${selectedCourse === 'CYT' ? 'active cyt' : ''}`}
-                  onClick={() => handleSelectGradeAndCourse(selectedGrade, 'CYT')}
-                  aria-pressed={selectedCourse === 'CYT'}
-                  title="Ver ruta de Ciencia y Tecnología"
-                >
-                  <FlaskConical size={18} aria-hidden="true" />
-                  <span>Ciencia y Tecnología</span>
-                </button>
+                    <button
+                      type="button"
+                      className={`course-switch-tab ${selectedCourse === 'MATEMATICA' ? 'active matematica' : ''}`}
+                      onClick={() => handleSelectGradeAndCourse(selectedGrade, 'MATEMATICA')}
+                      aria-pressed={selectedCourse === 'MATEMATICA'}
+                      title="Ver ruta de Matemática"
+                    >
+                      <Calculator size={18} aria-hidden="true" />
+                      <span>Matemática</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`course-switch-tab ${selectedCourse === 'CYT' ? 'active cyt' : ''}`}
+                      onClick={() => handleSelectGradeAndCourse(selectedGrade, 'CYT')}
+                      aria-pressed={selectedCourse === 'CYT'}
+                      title="Ver ruta de Ciencia y Tecnología"
+                    >
+                      <FlaskConical size={18} aria-hidden="true" />
+                      <span>Ciencia y Tecnología</span>
+                    </button>
+                  </>
+                )}
 
                 {/* Mismos botones que el encabezado de las rutas de comunidad (course-switch-tab review-nav + change-grade-btn). */}
                 <div className="course-heading-meta route-switch-actions">
