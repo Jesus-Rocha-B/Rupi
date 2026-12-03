@@ -1,92 +1,173 @@
 # RUPI
 
-RUPI es una plataforma de aprendizaje digital para estudiantes de primaria de colegios públicos del Perú. El gallito de las rocas guía una experiencia con rutas interactivas y actividades relacionadas con el currículo y el contexto peruano.
+RUPI es una plataforma web y móvil de aprendizaje para estudiantes de primaria (6 a 12 años) de colegios públicos del Perú. El gallito de las rocas (*Rupicola peruvianus*) guía a cada niño por rutas de aprendizaje en forma de mapa, alineadas con las unidades del Currículo Nacional (MINEDU) y con el contexto cultural peruano. Los docentes diseñan sus propias rutas y siguen el avance de su aula. Los administradores mantienen el catálogo curricular, las cuentas y la seguridad de la plataforma.
 
-## Estructura del monorepo
+## Guías
+
+| Quiero… | Dónde empezar |
+|---|---|
+| Ejecutar el proyecto en mi PC con Windows | [Desarrollo local en Windows](LEEME-LOCAL.md) |
+| Ejecutar el proyecto en Linux | [Desarrollo local en Linux](LEEME-LOCAL-LINUX.md) |
+| Conectarme a la base de datos compartida del equipo | [Base de datos compartida](docs/BASE-DE-DATOS-COMPARTIDA.md) |
+| Saber qué historias de usuario están terminadas | [Estado de las historias de usuario](docs/ESTADO-HISTORIAS-DE-USUARIO.md) |
+| Consultar las rutas de la API, reglas y pruebas | [API Spring Boot](backend/api-spring-boot/README.md) · [Administración Django](backend/admin-django/README.md) · [Servicio de IA](backend/service-ia/README.md) |
+| Compilar la app Android | [App móvil](frontend/mobile-kotlin/README.md) |
+| Entender el modelo de datos | [MySQL: modelo y propiedad de tablas](database/mysql/README.md) |
+| Ejecutar las pruebas de la API con JMeter | [Pruebas funcionales y de carga](pruebas/jmeter/README.md) |
+| Ubicar un archivo del código | [Mapa de código](docs/registro/MAPA-DE-CODIGO.md) |
+
+## Funcionalidades
+
+- **Estudiante (web y Android).**
+  - Mapa interactivo de la ruta, agrupado por unidades MINEDU; retoma la última parada visitada.
+  - Lecciones con preguntas y retroalimentación de Rupi.
+  - Búsqueda y filtros de rutas por grado y materia; unirse a una ruta con el código de clase.
+  - Descarga de unidades para estudiar sin conexión.
+  - Repaso con cuestionarios, tarjetas de memoria y resúmenes visuales generados con IA.
+  - Tutor IA con pistas según el nivel y lectura en voz alta.
+  - Retos diarios con contexto peruano.
+  - Gamificación: XP, medallas, rachas, tienda de accesorios para Rupi y tabla de logros del aula.
+  - Meta diaria con avisos a la hora que elija el estudiante.
+- **Docente (web).**
+  - Autoría de roadmaps: crea rutas por grado y área, ordena las paradas arrastrando y adjunta PDF, PPT, enlaces y videos.
+  - Publica o pausa cada ruta y la revisa en una «Vista de estudiante».
+  - Calendario de unidades y evaluaciones con recordatorios automáticos.
+  - Nivel de ayuda del tutor IA para su aula.
+  - Reportes por roadmap: resultados y atención; calificaciones promedio con reglas configurables (escala AD/A/B/C, intento que cuenta, alerta y pesos); refuerzos diferenciados; exportación CSV.
+- **Administración (web, Django).**
+  - Altas, bajas y desbloqueo de cuentas; roles y permisos.
+  - 2FA obligatorio para docentes y administradores.
+  - Catálogo curricular MINEDU (grados, áreas, competencias, metas, estándares y periodos).
+  - Moderación de la IA: reglas de lenguaje, filtro antiacoso, validación contra manipulación e historial de interacciones.
+  - Monitoreo de salud y disponibilidad, alertas de caídas, respaldos automáticos y simulacro de recuperación.
+- **Integraciones.**
+  - Google Gemini para el tutor y los recursos de repaso. Todo pasa por las capas de moderación.
+  - Catálogo de materiales oficiales del MINEDU.
+  - Videos de YouTube elegidos por el docente.
+
+## Arquitectura
+
+La web usa React con Vite. El servidor de desarrollo de Vite reparte las llamadas por prefijo:
+
+- `/api/v1/ia` → servicio de IA (FastAPI);
+- `/api/admin` → Django;
+- todo lo demás de `/api` → Spring Boot.
+
+La app Android, escrita en Kotlin, consume directamente la API REST de Spring Boot. Spring Boot aplica las reglas de negocio del estudiante y del docente. Django administra identidad y currículo. Los dos comparten una base MySQL con **escritor único por dominio**:
+
+- **Spring Boot** escribe `escuela_*`, `aprendizaje_*`, `evaluacion_*` y `gamificacion_*`;
+- **Django** escribe `identidad_*` y `curriculo_*`.
+
+El avance y los porcentajes nunca se guardan duplicados: se calculan al consultar.
 
 ```text
-D:/Rupi
-├── frontend/
-│   ├── web-react/          # Plataforma web (Docentes y Administración)
-│   └── mobile-kotlin/      # Aplicación móvil Android (Estudiantes)
-├── backend/
-│   ├── admin-django/       # Administración de usuarios, roles y catálogo curricular
-│   └── api-spring-boot/    # API de estudiantes, docentes y app móvil
-├── database/mysql/         # Modelo y documentación MySQL
-└── docs/                   # Historias y proceso de implementación
+             ┌──────────── Web React (Vite, 5173) ─────────────┐
+             │   /api/admin        /api            /api/v1/ia  │
+             ▼                     ▼                     ▼
+   Django REST (8082)   Spring Boot (8081)   FastAPI IA (8000) ──► Google Gemini
+             │            ▲     │                     │
+             │            │     │                     └─ moderación vía Django
+             ▼            │     ▼
+        ┌──── MySQL 8.4 (3307 local · TiDB compartido) ────┐
+        └──────────────────────────────────────────────────┘
+                          ▲
+             App Android (Kotlin) ─── API REST de Spring Boot
 ```
 
-React web y Kotlin se conectarán a Spring Boot. La aplicación administrativa React se conectará a Django. Ambos servicios compartirán MySQL con propiedad de escritura por dominio, definida en [`database/mysql/README.md`](database/mysql/README.md). El modelo integral está en [`database/mysql/schema.sql`](database/mysql/schema.sql).
+| Carpeta | Módulo |
+|---|---|
+| [`frontend/web-react`](frontend/web-react) | Interfaz web del estudiante, del docente y de la administración |
+| [`frontend/mobile-kotlin`](frontend/mobile-kotlin) | Aplicación Android del estudiante |
+| [`backend/api-spring-boot`](backend/api-spring-boot) | API REST, lógica de negocio del aula y datos SQL |
+| [`backend/admin-django`](backend/admin-django) | API de administración: identidad, currículo, moderación y operaciones |
+| [`backend/service-ia`](backend/service-ia) | Servicio de IA del tutor y generación de recursos de repaso |
+| [`database/mysql`](database/mysql) | Esquema, migraciones (V04 a V58), semillas y permisos por servicio |
+| [`scripts`](scripts) | Arranque, verificación por historia, respaldos y monitoreo |
+| [`pruebas/jmeter`](pruebas/jmeter) | Pruebas funcionales y de carga de la API |
+| [`docs`](docs) | Historias de usuario, implementación, laboratorios y registro de cambios |
 
-## Base de Datos Compartida
+## Tecnologías y dependencias
 
-El equipo utiliza una base de datos centralizada en la nube (TiDB Cloud Serverless) para compartir usuarios, rutas y actividades escolares en tiempo real.
-Consulta la guía de conexión en [`docs/BASE-DE-DATOS-COMPARTIDA.md`](docs/BASE-DE-DATOS-COMPARTIDA.md).
+| Capa | Tecnología | Dependencias principales |
+|---|---|---|
+| Web | React 19 · TypeScript 6 · Vite 8 | `axios`, `lucide-react` (íconos SVG), `@fontsource/nunito`; ESLint 10 con `react-hooks`; pruebas con `node --test` |
+| API de negocio | Java 21 · Spring Boot 4.1 (Maven) | `spring-boot-starter-webmvc`, `spring-boot-starter-jdbc` (`NamedParameterJdbcTemplate`), `spring-security-crypto` (BCrypt), `mysql-connector-j`, OpenPDF 2.2 (guías PDF); JUnit 5 y Mockito |
+| Administración | Python · Django 5.2 · Django REST Framework 3.16 | `PyMySQL`, `bcrypt` |
+| Inteligencia artificial | Python · FastAPI · Uvicorn | `python-multipart`, `pypdf` y `python-docx` (extraer texto de los archivos del docente); Google Gemini (`gemini-flash-lite-latest`) por HTTP |
+| Móvil | Kotlin 2.3 · Android SDK 36 (mínimo 26, Android 8.0) · JVM 17 | Vistas nativas construidas en Kotlin con arquitectura MVVM; AndroidX `activity-ktx` 1.13, `lifecycle-viewmodel/runtime-ktx` 2.11, `kotlinx-coroutines-android` 1.10 |
+| Base de datos | MySQL 8.4 (portable en local); TiDB Cloud compatible con MySQL para el equipo | IDs UUID `CHAR(36)`, fechas UTC `DATETIME(6)`, migraciones SQL versionadas aplicadas en orden |
+| Pruebas de API | Apache JMeter | 23 casos funcionales y carga escalada de 1k, 3k, 7k y 10k usuarios concurrentes |
 
-## Laboratorio 13 aplicado a Rupi
+## Desarrollo de la aplicación
 
-Requisitos, reglas, arquitectura, rutas y estructura adaptados al sistema educativo: [docs/LABORATORIO-13-RUPI.md](docs/LABORATORIO-13-RUPI.md).
+El proyecto se construyó con **Scrum**, en el curso *Construcción y Pruebas de Software* (Tecsup).
 
-## Implementación por historias
+- **Backlog:** 60 historias de usuario en 15 épicas. Las épicas se agrupan en plataforma web (1 a 5), plataforma móvil (6 a 10) y administración (11 a 15).
+- **Orden de construcción:** primero el núcleo del estudiante (mapa, lecciones, regreso al punto exacto y unidades MINEDU). Después la autoría docente y la búsqueda, el calendario y los reportes, los recursos de IA y la app móvil, y al final la administración, la moderación y la seguridad.
+- **Por cada historia:**
+  1. Un documento en `docs/implementacion/` con criterios de aceptación y tareas.
+  2. Una migración SQL cuando cambia el modelo.
+  3. Pruebas automáticas y un script de verificación de punta a punta.
+- **Estado actual:** 57 de las 60 historias completadas y 3 a medias; avance estimado del 98,8 %. Detalle en [Estado de las historias de usuario](docs/ESTADO-HISTORIAS-DE-USUARIO.md).
 
-El plan detallado de las primeras cuatro historias está en [`docs/implementacion/README.md`](docs/implementacion/README.md). La HU-01, su contrato de API y su seguimiento están en [`docs/implementacion/HU-01-mapa-interactivo.md`](docs/implementacion/HU-01-mapa-interactivo.md).
+### Parámetros usados en el laboratorio de planificación
 
----
+Laboratorio *SCRUM: Fase de Estimación y Planificación* (`GLAB-S06-2026-01`):
 
-## Arquitectura de Componentes y Diseño de Software (Semana 14)
+| Parámetro | Valor |
+|---|---|
+| Duración del sprint | 2 semanas |
+| Equipo | 3 integrantes |
+| Dedicación | 1 h diaria por integrante: 5 h por semana y 10 h por sprint (30 h de capacidad del equipo) |
+| Técnica de estimación | Planning Poker, en puntos de historia (las estimadas: 3, 5 y 8 puntos) |
+| Prioridades | Muy alta, Alta y Media |
+| Primer sprint | Épica 1: historias 1 a 4 (mapa interactivo, iniciar lección, regresar al punto exacto, ruta por unidades MINEDU); historia 1 estimada en 5 puntos |
+| Tareas del primer sprint | Prototipo en Figma, componente React del mapa, endpoints de progreso y de lección, persistencia de la última parada y modelo de unidades MINEDU, con horas estimadas por tarea |
+| Definición de terminado | Criterios de aceptación cumplidos y verificados contra la API, MySQL y la web reales |
 
-### 1. Componentes del Sistema
-- **Base de Datos:** MySQL 8.4 compartido (`database/mysql/schema.sql`) con modelo relacional integral dividido por dominios.
-- **Backend Administrativo:** Django REST Framework (`backend/admin-django/`) con apps desacopladas:
-  - `curriculo`: Catálogo curricular (grados, áreas, competencias) y paradas culturales de las rutas.
-  - `identidad`: Cuentas de usuario, perfiles, roles escolares y políticas de acceso.
-  - `operaciones`: Registro de eventos de auditoría y sincronización.
-- **Backend de Servicio Educativo:** Spring Boot (`backend/api-spring-boot/`) para entrega reactiva del avance y contenido a los estudiantes.
-- **Frontend Web:** React 19 + TypeScript + Vite (`frontend/web-react/`), estructurado en componentes reutilizables (`components/`) y pantallas por dominio (`features/roadmap`, `features/teacher`, `features/calendar`, `features/reports`).
-- **Canal Móvil:** Aplicación Android nativa con Kotlin y Jetpack Compose (`frontend/mobile-kotlin/`).
+### Parámetros de ejecución
 
-### 2. Entidad Principal y Detalle Relacional
-- **Entidad Principal:** `ContextoCultural` (`curriculo_contexto_cultural`), que modela el entorno geográfico y patrimonial peruano vinculado a las rutas pedagógicas.
-- **Entidad de Detalle:** `ContextoCulturalDato` (`curriculo_contexto_cultural_dato`), que almacena los datos curiosos y píldoras formativas por cada parada con `on_delete=models.CASCADE`.
-- **Entidades Maestras de Catálogo:** `VersionCatalogo`, `Grado` (1° a 6° de primaria), `Area` (Matemática, Comunicación) y `Unidad`.
+| Servicio | Puerto local | Variables principales (en `.local/env.sh`, nunca en el repositorio) |
+|---|---|---|
+| Web (Vite) | 5173 | Proxy hacia los tres servicios |
+| Spring Boot | 8081 | `RUPI_DB_URL`, `RUPI_DB_USERNAME`, `RUPI_DB_PASSWORD`, `RUPI_TUTOR_IA_URL`, `RUPI_ADMIN_URL`, `RUPI_MONITOR_TOKEN`, `RUPI_AI_PROVIDER`, `RUPI_AI_MODEL`, `RUPI_AI_KEY` |
+| Django | 8082 | `RUPI_ADMIN_DB_*`, `RUPI_ADMIN_SECRET_KEY`, `RUPI_EMAIL_*`, `RUPI_ALERTA_*`, `RUPI_BACKUP_*` |
+| Servicio IA | 8000 | `GEMINI_API_KEY`, `RUPI_MONITOR_TOKEN` |
+| MySQL | 3307 | Base `rupi`, un usuario por servicio con permisos según su dominio |
 
-### 3. Servicios Externos y Justificación de Ausencia de Pagos
-De acuerdo con la naturaleza del proyecto y la normativa educativa escolar:
-- **Ausencia de micropagos/comercio:** RUPI es una plataforma de software público orientada a estudiantes de primaria (6 a 11 años) y docentes de escuelas públicas. En cumplimiento estricto de las normativas de protección del menor (COPPA y Ley N° 29733 de Protección de Datos Personales del Perú), **la plataforma no incluye módulos de pago, carritos de compra ni micropagos**.
-- **Servicio Externo Integrado (Almacenamiento Multimedia y CDN):**
-  - **Momento de invocación:** Al cargar el mapa interactivo de rutas, reproducir las narraciones orales del gallito Rupi y descargar los paquetes `.zip` de actividades offline en zonas con baja conectividad.
-  - **Datos que viajan al servicio externo:** Solicitudes GET con tokens de acceso seguro para streaming de audio MP3 e imágenes SVG/WebP.
-  - **Datos almacenados en BD:** URL pública segura, hash SHA-256 de integridad y metadatos de autor/licencia cultural.
-  - **Datos que NUNCA se guardan en el cliente:** Llaves secretas de administración del bucket/storage.
+Para levantar todo de una vez: `./iniciar-rupi.sh` (Linux) o `Iniciar-Rupi.cmd` (Windows). Para detenerlo: `./detener-rupi.sh` o `Detener-Rupi.ps1`. Los scripts de PowerShell funcionan con Windows PowerShell 5.1 y con PowerShell 7.
 
-### 4. Mapa de Rutas Principales (API vs React)
+### Verificación
 
-| Recurso | Ruta API Backend | Ruta Frontend Web (React) | Propósito en RUPI |
-| :--- | :--- | :--- | :--- |
-| **Catálogo de Rutas** | `GET /api/v1/curriculo/rutas/` | `/rutas` | Listar las rutas pedagógicas disponibles filtradas por grado y área. |
-| **Detalle de Ruta / Paradas** | `GET /api/v1/curriculo/rutas/{id}/` | `/rutas/:id` | Visualizar el mapa interactivo con las paradas del gallito Rupi y contexto cultural. |
-| **Panel Docente** | `GET /api/v1/aulas/{id}/estudiantes/` | `/docente/aulas/:id` | Monitoreo del progreso y métricas de rendimiento del aula. |
-| **Perfil y Logros** | `GET /api/v1/identidad/perfil/` | `/perfil` | Visualización de insignias ganadas y configuración del alias escolar. |
-
----
-
-## Ejecución y Verificación del Proyecto
-
-### Backend (Django Admin):
 ```bash
-cd backend/admin-django
-python manage.py check
-python manage.py runserver 8000
+# Web
+cd frontend/web-react && npm run lint && npm run build && npm test
+# API Spring Boot
+mvn -f backend/api-spring-boot/pom.xml test
+# Administración Django
+cd backend/admin-django && python manage.py test
+# Android
+cd frontend/mobile-kotlin && ./gradlew assembleDebug
 ```
 
-### Frontend (React Web):
-```bash
-cd frontend/web-react
-npm run lint
-npm run build
-npm run dev
-```
+## Diseño y accesibilidad
 
-## Laboratorio 14
+- **Identidad peruana:** gallito de las rocas, geografía andina y materiales escolares.
+- **Paleta:** verde bosque `#173e30`, verde hoja `#31724b`, naranja Rupi `#f95738`, amarillo maíz `#ffd26a` y azul cielo `#246a91`.
+- **Botones:** con volumen y respuesta táctil.
+- **Accesibilidad para niños:** áreas táctiles de al menos 48 × 48 px, contraste WCAG AA y foco visible con teclado.
 
-[Componentes, materiales educativos, práctica de pedidos y guía de exposición](docs/LABORATORIO-14-RUPI.md). Incluye rutas, migraciones, comandos y descripción del servicio externo de Rupi.
+## Privacidad
+
+RUPI está pensada para menores de edad y sigue la Ley N.° 29733 de Protección de Datos Personales:
+
+- no tiene pagos ni publicidad;
+- las conversaciones con la IA pasan por filtros de moderación y quedan auditadas;
+- las cuentas con privilegios usan 2FA;
+- las claves y los tokens viven solo en variables de entorno locales.
+
+## Laboratorios
+
+- [Laboratorio 13 aplicado a RUPI](docs/LABORATORIO-13-RUPI.md): requisitos, reglas, arquitectura y rutas.
+- [Laboratorio 14](docs/LABORATORIO-14-RUPI.md): componentes, materiales educativos, servicio externo y guía de exposición.
+- [Plan de implementación por historias](docs/implementacion/README.md).
