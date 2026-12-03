@@ -650,10 +650,10 @@ object RupiJsonMapper {
 
  /**
   * `GET /student/accessories/equipped`: tipo → código. Acepta claves en minúscula o mayúscula, como
-  * `normalizeAccessories` de useEquippedAccessories.ts, y devuelve SOMBRERO/VESTIMENTA/FONDO.
+  * `normalizeAccessories` de useEquippedAccessories.ts, y devuelve SOMBRERO/VESTIMENTA/FONDO/SKIN.
   */
  fun parseEquippedAccessories(json: JSONObject): Map<String, String> = buildMap {
-  listOf("SOMBRERO", "VESTIMENTA", "FONDO").forEach { type ->
+  listOf("SOMBRERO", "VESTIMENTA", "FONDO", "SKIN").forEach { type ->
    val code = optNonNullString(json, type.lowercase()) ?: optNonNullString(json, type)
    if (code != null) put(type, code)
   }

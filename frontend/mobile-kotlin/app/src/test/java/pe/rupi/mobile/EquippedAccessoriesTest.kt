@@ -24,6 +24,11 @@ class EquippedAccessoriesTest {
    RupiJsonMapper.parseEquippedAccessories(JSONObject("""{"sombrero":"CHULLO","VESTIMENTA":null,"FONDO":"MACHU_PICCHU"}"""))
   )
   assertEquals(emptyMap<String, String>(), RupiJsonMapper.parseEquippedAccessories(JSONObject("{}")))
+  // La skin del evento viaja con la cuenta: la web y la tabla de aula la leen de la misma clave.
+  assertEquals(
+   mapOf("SKIN" to "RUPI_INCA"),
+   RupiJsonMapper.parseEquippedAccessories(JSONObject("""{"skin":"RUPI_INCA","sombrero":null}"""))
+  )
  }
 
  @Test

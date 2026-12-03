@@ -347,6 +347,38 @@ class MainActivity : ComponentActivity() {
   // Al volver del evento inca, su tarjeta (y la lista de completados) reflejan el resultado.
   incaEventCard?.let { IncaEventCard.bind(this, it) }
   if (navigationVm.current is NavDestination.Completed) showCompleted()
+  syncIncaEvent()
+ }
+
+ /**
+  * Trae el avance del evento desde el servidor (lo mismo que ve la web con esta cuenta) y redibuja la tarjeta
+  * de Misiones, completados y el perfil. Sin sesión o sin red se queda con la última copia conocida.
+  */
+ private var incaSyncJob: kotlinx.coroutines.Job? = null
+ private fun syncIncaEvent() {
+  val container = (application as RupiApplication).container
+  if (container.sessionHolder.get() == null || incaSyncJob?.isActive == true) return
+  incaSyncJob = lifecycleScope.launch {
+   val before = pe.rupi.mobile.ui.screens.IncaSkin.has(this@MainActivity, "equipped")
+   try {
+    pe.rupi.mobile.ui.screens.IncaEventSync.refresh(this@MainActivity, container.eventsRemote)
+   } catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+   } catch (_: Exception) {
+    return@launch
+   }
+   incaEventCard?.let { IncaEventCard.bind(this@MainActivity, it) }
+   if (navigationVm.current is NavDestination.Completed) showCompleted()
+   val now = pe.rupi.mobile.ui.screens.IncaSkin.has(this@MainActivity, "equipped")
+   val known = gamificationVm.equipped.value?.get("SKIN") == pe.rupi.mobile.ui.screens.IncaSkin.REWARD_CODE
+   // Lo equipado en memoria debe coincidir con el servidor; si no, una lectura vieja quitaría la skin.
+   if (gamificationVm.equipped.value != null && known != now) gamificationVm.loadEquipped()
+   if (before != now) {
+    if (navigationVm.current is NavDestination.Topics) {
+     profileSummaryHost?.let { renderProfileSummary(scaffold, it, gamificationVm.profileState.value, ::openWardrobe) }
+    }
+   }
+  }
  }
 
  override fun onDestroy() {
@@ -567,6 +599,7 @@ class MainActivity : ComponentActivity() {
       // Lo que Rupi lleva puesto se dibuja en el perfil aunque el armario no esté abierto; manda
       // `accessories/equipped` y el armario solo cubre mientras esa lectura no ha llegado.
       if (gamificationVm.equipped.value == null) state.wardrobe?.let { EquippedLook.update(it.equippedByType) }
+      state.wardrobe?.let { pe.rupi.mobile.ui.screens.IncaSkin.applyEquipped(this@MainActivity, it.equippedByType) }
       when (navigationVm.current) {
        is NavDestination.Wardrobe -> {
         scaffold.isBusy = state.isLoading || state.busyCode != null
@@ -584,6 +617,7 @@ class MainActivity : ComponentActivity() {
      gamificationVm.equipped.collect { equipped ->
       if (equipped == null) return@collect
       EquippedLook.update(equipped)
+      pe.rupi.mobile.ui.screens.IncaSkin.applyEquipped(this@MainActivity, equipped)
       when (navigationVm.current) {
        is NavDestination.Wardrobe -> showWardrobe()
        is NavDestination.Topics ->
@@ -947,6 +981,7 @@ class MainActivity : ComponentActivity() {
      onQuestsSelected = {
       gamificationVm.loadDailyGoal(force = true)
       gamificationVm.loadDailyChallenge(force = true)
+      syncIncaEvent()
      },
      onChallengeReady = { host ->
       challengeHost = host
@@ -1618,16 +1653,14 @@ class MainActivity : ComponentActivity() {
    scaffold = scaffold,
    state = state,
    tab = wardrobeTab,
-   incaWon = skin.has(this, "won"),
+   incaWon = skin.has(this, "won") || state.wardrobe?.items?.any { it.code == skin.REWARD_CODE && it.unlocked } == true,
    incaEquipped = skin.has(this, "equipped"),
    onBack = { navigationVm.navigateUp() },
    onTab = { wardrobeTab = it; showWardrobe() },
    onUnlock = { code -> gamificationVm.unlockAccessory(code) },
    onEquip = { code, equip -> gamificationVm.equipAccessory(code, equip) },
-   onIncaEquip = { equip ->
-    skin.set(this, "equipped", equip)
-    showWardrobe()
-   },
+   // La skin se equipa en el servidor como cualquier accesorio: así la web y la tabla de aula la ven igual.
+   onIncaEquip = { equip -> gamificationVm.equipAccessory(skin.REWARD_CODE, equip) },
    onRefresh = { gamificationVm.loadWardrobe(force = true) },
    equipped = gamificationVm.equipped.value
   )

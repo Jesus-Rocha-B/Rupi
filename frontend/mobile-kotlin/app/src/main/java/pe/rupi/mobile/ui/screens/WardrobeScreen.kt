@@ -219,5 +219,5 @@ private fun ScreenScaffold.skinCards(incaWon: Boolean, incaEquipped: Boolean, on
    else -> button("Ponérsela a Rupi", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_check) { onIncaEquip(true) }
   }
  }
- muted("Los accesorios viajan con tu cuenta y también se ven en la web. La skin inca se guarda solo en este teléfono.")
+ muted("Los accesorios y la skin inca viajan con tu cuenta y también se ven en la web.")
 }

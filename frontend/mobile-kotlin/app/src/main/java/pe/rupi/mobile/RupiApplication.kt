@@ -26,6 +26,8 @@ class AppContainer(application: Application) {
  private val alertsDataSource = AndroidSessionAlertsDataSource(application)
  private val localSummaryDataSource = FileLocalSummaryDataSource(application.filesDir, Dispatchers.IO)
  private val remoteDataSource = DefaultRupiRemoteDataSource(sessionHolder, Dispatchers.IO)
+ /** Eventos de Rupi: el avance vive en el servidor y se ve igual en la web. */
+ val eventsRemote = pe.rupi.mobile.data.remote.RupiEventsRemote(sessionHolder)
 
  val authRepository: AuthRepository = DefaultAuthRepository(
   remote = remoteDataSource,

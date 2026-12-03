@@ -8,8 +8,31 @@ import android.widget.TextView
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
 
-/** Estado del evento de los incas en esta cuenta y este teléfono, para la tarjeta y la lista de completados. */
-data class IncaEventStatus(val played: Boolean, val completed: Boolean, val bestScore: Int, val equipped: Boolean) {
+/**
+ * Estado del evento de los incas en esta cuenta, para la tarjeta y la lista de completados. Viene del servidor
+ * (la misma cuenta en la web ve lo mismo) a través de la copia local de [IncaSkin].
+ */
+data class IncaEventStatus(
+    val played: Boolean,
+    val completed: Boolean,
+    val bestScore: Int,
+    val equipped: Boolean,
+    /** PROXIMO, ACTIVO o TERMINADO. */
+    val state: String = "ACTIVO",
+    /** Fin del evento en ISO-8601 (UTC), o null si no tiene fecha de cierre. */
+    val endsAt: String? = null
+) {
+    val ended: Boolean get() = state == "TERMINADO"
+
+    /** «Hasta el 31 de enero» o «Terminó el 31 de enero», en hora de Perú (como la web). */
+    val datesText: String? get() = endsAt?.let { iso ->
+        runCatching {
+            val day = java.time.Instant.parse(iso).atZone(java.time.ZoneId.of("America/Lima")).toLocalDate()
+            val month = java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", java.util.Locale.forLanguageTag("es-PE")).format(day)
+            if (ended) "Terminó el $month" else "Hasta el $month"
+        }.getOrNull()
+    }
+
     /** Quien ganó antes de que se guardara el puntaje no tiene uno: no se muestra un 0 inventado. */
     val scoreKnown: Boolean get() = bestScore > 0
     val scoreText: String get() = if (scoreKnown) "$bestScore de $QUESTIONS aciertos" else "Meta lograda ($GOAL o más aciertos)"
@@ -21,7 +44,9 @@ data class IncaEventStatus(val played: Boolean, val completed: Boolean, val best
             played = IncaSkin.has(context, "played") || IncaSkin.has(context, "won"),
             completed = IncaSkin.has(context, "won"),
             bestScore = IncaSkin.bestScore(context),
-            equipped = IncaSkin.has(context, "equipped")
+            equipped = IncaSkin.has(context, "equipped"),
+            state = IncaSkin.state(context),
+            endsAt = IncaSkin.endsAt(context)
         )
     }
 }
@@ -60,8 +85,17 @@ object IncaEventCard {
                 cta.background = OfflineLook.pressable(context, RupiUi.LEAF, RupiUi.LEAF_DARK, RupiUi.LEAF_DARK, 16, 4)
                 ctaInk = Color.WHITE
             }
+            status.ended -> {
+                tag.text = iconText(context, R.drawable.ic_clock, Color.rgb(119, 80, 14), "Evento terminado", 14)
+                description.text = "Este evento ya terminó. ¡Pronto llegarán nuevos retos!"
+                reward.text = iconText(context, R.drawable.ic_target, RupiUi.FOREST,
+                    if (status.played) "Mejor intento: ${status.bestScore} de ${IncaEventStatus.QUESTIONS}" else "Meta: ${IncaEventStatus.GOAL} aciertos", 16)
+                cta.text = "Ver el evento"
+                cta.background = OfflineLook.pressable(context, RupiUi.LEAF, RupiUi.LEAF_DARK, RupiUi.LEAF_DARK, 16, 4)
+                ctaInk = Color.WHITE
+            }
             status.played -> {
-                tag.text = iconText(context, R.drawable.ic_star, Color.rgb(119, 80, 14), "Evento especial", 14)
+                tag.text = iconText(context, R.drawable.ic_star, Color.rgb(119, 80, 14), status.datesText ?: "Evento especial", 14)
                 description.text = "Casi lo logras. ¡Puedes volver a intentarlo!"
                 reward.text = iconText(context, R.drawable.ic_target, RupiUi.FOREST,
                     "Mejor intento: ${status.bestScore} de ${IncaEventStatus.QUESTIONS}  ·  Meta: ${IncaEventStatus.GOAL}", 16)
@@ -70,7 +104,7 @@ object IncaEventCard {
                 ctaInk = Color.WHITE
             }
             else -> {
-                tag.text = iconText(context, R.drawable.ic_star, Color.rgb(119, 80, 14), "Evento especial", 14)
+                tag.text = iconText(context, R.drawable.ic_star, Color.rgb(119, 80, 14), status.datesText ?: "Evento especial", 14)
                 reward.text = iconText(context, R.drawable.ic_gem, RupiUi.FOREST,
                     "${IncaEventStatus.GOAL} aciertos  ·  Gana a Rupi Inca", 16)
                 cta.text = "Entrar al evento"
@@ -81,6 +115,7 @@ object IncaEventCard {
         cta.setTextColor(ctaInk)
         card.contentDescription = when {
             status.completed -> "El reto de los incas. Evento completado. ${status.scoreText}. Rupi Inca ganada. Ver el evento"
+            status.ended -> "El reto de los incas. Evento terminado. Ver el evento"
             status.played -> "El reto de los incas. Mejor intento ${status.bestScore} de ${IncaEventStatus.QUESTIONS}. Intentar otra vez"
             else -> "El reto de los incas. Evento especial. Consigue ${IncaEventStatus.GOAL} aciertos y gana la skin Rupi Inca. Entrar al evento"
         }

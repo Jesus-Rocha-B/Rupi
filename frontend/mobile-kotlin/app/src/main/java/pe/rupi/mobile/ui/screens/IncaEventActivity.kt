@@ -19,6 +19,11 @@ import android.view.View
 import android.widget.*
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import pe.rupi.mobile.data.remote.EventDetailData
+import pe.rupi.mobile.data.remote.NetworkErrors
 
 internal data class QuizOption(val label: String, val illustration: Int)
 private data class Question(val prompt: String, val options: List<QuizOption>, val answer: Int, val recap: String)
@@ -115,7 +120,16 @@ private val questions = listOf(
     )
 )
 
+/**
+ * Copia local del avance del evento en esta cuenta. El dueño del dato es el servidor (`/student/events`):
+ * esta copia solo se escribe con lo que el servidor confirma, para que las pantallas que la leen (perfil,
+ * rutas, Misiones) muestren lo mismo que la web sin esperar la red. Lo que este celular guardó antes de que
+ * el evento viviera en el servidor se le envía una sola vez ([IncaEventSync]).
+ */
 internal object IncaSkin {
+    const val EVENT_CODE = "reto-de-los-incas"
+    const val REWARD_CODE = "RUPI_INCA"
+    private const val WATCHED = "watched-XqSdoecnqQw"
     private fun store(context: Context) = context.getSharedPreferences("inca_event", Context.MODE_PRIVATE)
     fun identify(context: Context, server: String, student: String) {
         store(context).edit().putString("account", server.trimEnd('/') + "|" + student.trim().lowercase()).apply()
@@ -126,11 +140,60 @@ internal object IncaSkin {
         key(context, flag)?.let { store(context).edit().putBoolean(it, value).apply() }
     }
     fun mark(context: Context, flag: String) = set(context, flag, true)
-    /** Mejor puntaje del evento en esta cuenta y este teléfono (0 si todavía no terminó el cuestionario). */
+    fun watched(context: Context) = has(context, WATCHED)
+    /** Mejor puntaje del evento en esta cuenta (0 si todavía no terminó el cuestionario). */
     fun bestScore(context: Context): Int = key(context, "best")?.let { store(context).getInt(it, 0) } ?: 0
-    fun saveScore(context: Context, score: Int) {
-        key(context, "best")?.let { if (score > store(context).getInt(it, 0)) store(context).edit().putInt(it, score).apply() }
-        key(context, "played")?.let { store(context).edit().putBoolean(it, true).apply() }
+    /** PROXIMO, ACTIVO o TERMINADO, según la última respuesta del servidor (ACTIVO si nunca se consultó). */
+    fun state(context: Context): String = key(context, "state")?.let { store(context).getString(it, null) } ?: "ACTIVO"
+    fun endsAt(context: Context): String? = key(context, "endsAt")?.let { store(context).getString(it, null) }
+    fun migrated(context: Context) = has(context, "migrated")
+    fun hasLocalProgress(context: Context) =
+        has(context, "played") || has(context, "won") || has(context, WATCHED) || has(context, "equipped")
+
+    /** Deja la copia local igual a lo que dice el servidor. */
+    fun applyServer(context: Context, summary: pe.rupi.mobile.data.remote.EventSummaryData) {
+        val account = store(context).getString("account", null) ?: return
+        val progress = summary.progress
+        val won = progress.completed || summary.reward?.won == true
+        store(context).edit()
+            .putBoolean("$account:$WATCHED", progress.videoWatched)
+            .putBoolean("$account:played", progress.attempts > 0 || won)
+            .putBoolean("$account:won", won)
+            .putBoolean("$account:equipped", summary.reward?.equipped == true)
+            .putInt("$account:best", progress.bestScore ?: 0)
+            .putString("$account:state", summary.state)
+            .putString("$account:endsAt", summary.endsAt)
+            .putBoolean("$account:migrated", true)
+            .apply()
+    }
+
+    /**
+     * Lo equipado que llega del servidor (vestuario o `/accessories/equipped`) también actualiza la skin. Antes
+     * de importar el avance de este celular no se toca: esa marca local todavía tiene que viajar al servidor.
+     */
+    fun applyEquipped(context: Context, equippedByType: Map<String, String>) {
+        if (!migrated(context) && hasLocalProgress(context)) return
+        set(context, "equipped", equippedByType["SKIN"] == REWARD_CODE)
+    }
+}
+
+/** Trae el evento del servidor y, la primera vez, le pasa lo que este celular había guardado antes. */
+internal object IncaEventSync {
+    suspend fun refresh(context: Context, remote: pe.rupi.mobile.data.remote.RupiEventsRemote): pe.rupi.mobile.data.remote.EventSummaryData? {
+        var summary = remote.list().firstOrNull { it.code == IncaSkin.EVENT_CODE } ?: return null
+        val serverEmpty = summary.progress.attempts == 0 && !summary.progress.videoWatched &&
+            !summary.progress.completed && summary.reward?.won != true
+        if (!IncaSkin.migrated(context) && IncaSkin.hasLocalProgress(context) && serverEmpty) {
+            summary = remote.importLocal(
+                IncaSkin.EVENT_CODE,
+                best = IncaSkin.bestScore(context).takeIf { IncaSkin.has(context, "played") || it > 0 },
+                watched = IncaSkin.watched(context),
+                won = IncaSkin.has(context, "won"),
+                equipped = IncaSkin.has(context, "equipped")
+            )
+        }
+        IncaSkin.applyServer(context, summary)
+        return summary
     }
 }
 
@@ -152,6 +215,14 @@ class IncaEventActivity : Activity() {
     private var loaded = false
     private var video: WebView? = null
     private lateinit var column: LinearLayout
+    // Avance que confirma el servidor (el mismo de la web): preguntas con sus ids, respuestas y calificación.
+    private val scope = MainScope()
+    private val remote get() = (application as pe.rupi.mobile.RupiApplication).container.eventsRemote
+    private var detail: EventDetailData? = null
+    private val answers = LinkedHashMap<String, String>()
+    private var correctIndex = -1
+    private var recap = ""
+    private var busy = false
     private val ink = Color.rgb(21, 61, 35)
     private val cream = Color.rgb(255, 249, 232)
     private val green = Color.rgb(35, 116, 38)
@@ -168,8 +239,68 @@ class IncaEventActivity : Activity() {
         graded = state?.getBoolean("graded") ?: false
         muted = state?.getBoolean("muted") ?: false
         externalVideoOpened = state?.getBoolean("externalVideoOpened") ?: false
-        watched = state?.getBoolean("watched") ?: IncaSkin.has(this, "watched-XqSdoecnqQw")
+        watched = state?.getBoolean("watched") ?: IncaSkin.watched(this)
+        correctIndex = state?.getInt("correctIndex") ?: -1
+        recap = state?.getString("recap").orEmpty()
+        val savedQuestions = state?.getStringArray("answerQuestions")
+        val savedOptions = state?.getStringArray("answerOptions")
+        if (savedQuestions != null && savedOptions != null) savedQuestions.zip(savedOptions).forEach { (q, o) -> answers[q] = o }
+        if (page == Page.QUIZ || page == Page.RESULT) {
+            // Sin las preguntas del servidor no se puede seguir el cuestionario: se vuelve a la presentación.
+            page = Page.INTRO
+        }
         draw()
+        loadEvent()
+    }
+
+    /** Trae el evento del servidor (y, la primera vez, el avance que este celular tenía guardado). */
+    private fun loadEvent(then: (() -> Unit)? = null) {
+        scope.launch {
+            try {
+                val container = (application as pe.rupi.mobile.RupiApplication).container
+                if (container.sessionHolder.get() == null) container.authRepository.restoreInitialSession()
+                IncaEventSync.refresh(this@IncaEventActivity, remote)
+                val loaded = remote.detail(IncaSkin.EVENT_CODE)
+                IncaSkin.applyServer(this@IncaEventActivity, loaded.summary)
+                detail = loaded
+                watched = loaded.summary.progress.videoWatched
+                if (page == Page.INTRO) draw()
+                then?.invoke()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("Necesitas internet para el evento. ${NetworkErrors.friendlyMessage(e)}")
+            }
+        }
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    /** El evento solo se juega mientras está abierto; lo ganado se conserva después. */
+    private fun playable(): Boolean = when (detail?.summary?.state ?: IncaSkin.state(this)) {
+        "TERMINADO" -> { toast("El evento ya terminó. Lo que ganaste sigue siendo tuyo."); false }
+        "PROXIMO" -> { toast("El evento todavía no empieza."); false }
+        else -> true
+    }
+
+    private fun totalQuestions() = detail?.questions?.size ?: IncaEventStatus.QUESTIONS
+
+    private fun equipReward() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                remote.equipReward(IncaSkin.REWARD_CODE, true)
+                IncaSkin.set(this@IncaEventActivity, "equipped", true)
+                draw()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(NetworkErrors.friendlyMessage(e))
+            } finally {
+                busy = false
+            }
+        }
     }
 
     private fun line(label: String, size: Float, bold: Boolean = false) {
@@ -213,10 +344,7 @@ class IncaEventActivity : Activity() {
         disposeVideo()
         if (page == Page.INTRO) {
             showIncaLanding(watched, IncaSkin.has(this, "won"), IncaSkin.has(this, "equipped"),
-                onVideo = ::openVideo, onQuiz = ::startQuiz, onEquip = {
-                    IncaSkin.mark(this, "equipped")
-                    draw()
-                })
+                onVideo = ::openVideo, onQuiz = ::startQuiz, onEquip = ::equipReward)
             syncMusic()
             return
         }
@@ -226,10 +354,7 @@ class IncaEventActivity : Activity() {
             return
         }
         if (page == Page.RESULT && score >= IncaEventStatus.GOAL) {
-            showIncaPrize(score, revealPrize, IncaSkin.has(this, "equipped"), onEquip = {
-                IncaSkin.mark(this, "equipped")
-                draw()
-            }, onMissions = ::finish)
+            showIncaPrize(score, revealPrize, IncaSkin.has(this, "equipped"), onEquip = ::equipReward, onMissions = ::finish)
             syncMusic()
             if (revealPrize && foreground && !muted) {
                 fanfare = MediaPlayer.create(this, R.raw.inca_fanfare)?.apply {
@@ -274,11 +399,11 @@ class IncaEventActivity : Activity() {
         line("¡Buen intento!", 29f, true)
         art(R.drawable.inca_divider, 36, "Sol inca")
         // Aquí solo llega el resultado sin la meta (INTRO, QUIZ y VIDEO se dibujan arriba).
-        line("$score de ${questions.size} aciertos", 24f, true)
+        line("$score de ${totalQuestions()} aciertos", 24f, true)
         if (IncaSkin.has(this, "won")) {
             // Volver a jugar no quita lo ganado: el evento sigue completado y la skin es tuya.
             line("Esta vez no llegaste a ${IncaEventStatus.GOAL}, pero el evento ya lo completaste: Rupi Inca sigue siendo tuyo " +
-                "(mejor intento: ${IncaSkin.bestScore(this)} de ${questions.size}).", 20f)
+                "(mejor intento: ${IncaSkin.bestScore(this)} de ${totalQuestions()}).", 20f)
         } else {
             line("Necesitas ${IncaEventStatus.GOAL} aciertos. Puedes volver a ver el video y probar otra vez.", 20f)
         }
@@ -290,16 +415,30 @@ class IncaEventActivity : Activity() {
 
 
     private fun openVideo() {
+        if (!playable()) return
         page = Page.VIDEO
         externalVideoOpened = false
         draw()
     }
 
+    /** El servidor guarda que se vio el video (así el paso 2 también se abre en la web) y empieza el cuestionario. */
     private fun finishVideo() {
-        if (page != Page.VIDEO) return
-        watched = true
-        IncaSkin.mark(this, "watched-XqSdoecnqQw")
-        startQuiz()
+        if (page != Page.VIDEO || busy) return
+        busy = true
+        scope.launch {
+            try {
+                val summary = remote.markVideoWatched(IncaSkin.EVENT_CODE)
+                IncaSkin.applyServer(this@IncaEventActivity, summary)
+                watched = true
+                busy = false
+                startQuiz()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                busy = false
+                toast("No pudimos guardar que viste el video. ${NetworkErrors.friendlyMessage(e)}")
+            }
+        }
     }
 
     private fun disposeVideo() {
@@ -357,48 +496,94 @@ class IncaEventActivity : Activity() {
         view.loadDataWithBaseURL("https://pe.rupi.mobile/", html, "text/html", "UTF-8", null)
     }
     private fun startQuiz() {
+        if (!playable()) return
+        if (detail == null) {
+            loadEvent { startQuiz() }
+            return
+        }
+        answers.clear(); correctIndex = -1; recap = ""
         page = Page.QUIZ; index = 0; score = 0; choice = -1; graded = false; draw()
     }
     private val timer = android.os.Handler(android.os.Looper.getMainLooper())
     private val advance = Runnable { if (foreground && page == Page.QUIZ && graded) nextQuestion() }
 
     private fun nextQuestion() {
-        if (page != Page.QUIZ || !graded) return
+        if (page != Page.QUIZ || !graded || busy) return
         timer.removeCallbacks(advance)
-        if (index == questions.lastIndex) {
-            revealPrize = score >= IncaEventStatus.GOAL
-            page = Page.RESULT
-            IncaSkin.saveScore(this, score)
-            if (score >= IncaEventStatus.GOAL) IncaSkin.mark(this, "won")
-        } else {
-            index++
-            choice = -1
-            graded = false
+        if (index == totalQuestions() - 1) {
+            // El servidor califica el intento completo y guarda solo lo que mejora el avance.
+            busy = true
+            scope.launch {
+                try {
+                    val result = remote.submit(IncaSkin.EVENT_CODE, answers)
+                    IncaSkin.applyServer(this@IncaEventActivity, result.summary)
+                    score = result.score
+                    revealPrize = result.reachedGoal
+                    page = Page.RESULT
+                    busy = false
+                    draw()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    busy = false
+                    toast("No pudimos guardar tu intento. ${NetworkErrors.friendlyMessage(e)}")
+                }
+            }
+            return
         }
+        index++
+        choice = -1
+        graded = false
+        correctIndex = -1
+        recap = ""
         draw()
     }
 
     private fun scheduleAdvance() {
         timer.removeCallbacks(advance)
-        if (foreground && page == Page.QUIZ && graded && choice == questions[index].answer) {
+        if (foreground && page == Page.QUIZ && graded && choice == correctIndex) {
             timer.postDelayed(advance, 1300L)
         }
     }
 
+    /**
+     * Ilustración de cada opción: el servidor nombra la imagen (`inca_answer_<pregunta>_<opción>`) y la app la
+     * tiene empaquetada en la misma posición del evento; si no la conoce, la opción va sin imagen.
+     */
+    private fun illustration(questionOrder: Int, optionIndex: Int): Int =
+        questions.getOrNull(questionOrder - 1)?.options?.getOrNull(optionIndex)?.illustration ?: 0
+
     private fun quiz(celebrate: Boolean = false) {
-        val q = questions[index]
-        showIncaQuestion(index + 1, questions.size, q.prompt, q.options, q.answer, q.recap,
+        val server = detail?.questions?.getOrNull(index) ?: run { page = Page.INTRO; draw(); return }
+        val options = server.options.mapIndexed { j, o -> QuizOption(o.text, illustration(server.order, j)) }
+        showIncaQuestion(index + 1, totalQuestions(), server.prompt, options, if (graded) correctIndex else -1, recap,
             choice, graded, muted, celebrate,
             onMute = { muted = !muted; syncMusic(); muted },
             onSelect = { choice = it },
             onCheck = {
                 if (graded) {
-                    if (choice != q.answer) nextQuestion()
-                } else if (choice in q.options.indices) {
-                    graded = true
-                    if (choice == q.answer) score++
-                    quiz(celebrate = choice == q.answer)
-                    scheduleAdvance()
+                    if (choice != correctIndex) nextQuestion()
+                } else if (choice in options.indices && !busy) {
+                    val picked = server.options[choice]
+                    busy = true
+                    scope.launch {
+                        try {
+                            val checked = remote.check(IncaSkin.EVENT_CODE, server.id, picked.id)
+                            answers[server.id] = picked.id
+                            correctIndex = server.options.indexOfFirst { it.id == checked.correctOptionId }
+                            recap = checked.explanation
+                            graded = true
+                            if (checked.correct) score++
+                            busy = false
+                            quiz(celebrate = checked.correct)
+                            scheduleAdvance()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            busy = false
+                            toast("No pudimos revisar tu respuesta. ${NetworkErrors.friendlyMessage(e)}")
+                        }
+                    }
                 }
             })
     }
@@ -471,6 +656,9 @@ class IncaEventActivity : Activity() {
         out.putString("page", page.name); out.putInt("index", index); out.putInt("score", score)
         out.putInt("choice", choice); out.putBoolean("graded", graded); out.putBoolean("watched", watched)
         out.putBoolean("muted", muted); out.putBoolean("externalVideoOpened", externalVideoOpened)
+        out.putInt("correctIndex", correctIndex); out.putString("recap", recap)
+        out.putStringArray("answerQuestions", answers.keys.toTypedArray())
+        out.putStringArray("answerOptions", answers.values.toTypedArray())
     }
-    override fun onDestroy() { disposeVideo(); releaseMusic(); super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); disposeVideo(); releaseMusic(); super.onDestroy() }
 }

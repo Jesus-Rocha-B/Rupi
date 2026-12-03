@@ -146,7 +146,7 @@ private fun ScreenScaffold.podiumCard(
   setPadding(dp(10), dp(2), dp(10), dp(3))
  }, LinearLayout.LayoutParams(-2, -2))
  addView(
-  RupiAvatar.image(context, inca = false, equipped = entry.equipped),
+  RupiAvatar.image(context, inca = entry.equipped["SKIN"] == IncaSkin.REWARD_CODE, equipped = entry.equipped),
   LinearLayout.LayoutParams(dp(if (leader) 84 else 64), dp(if (leader) 84 else 64)).apply { topMargin = dp(6); bottomMargin = dp(4) }
  )
  addView(TextView(context).apply {
@@ -224,7 +224,7 @@ private fun ScreenScaffold.positionRow(context: Context, entry: LeaderboardEntry
   setTextColor(RupiUi.MUTED)
   gravity = Gravity.CENTER
  }, LinearLayout.LayoutParams(dp(38), -2))
- addView(RupiAvatar.image(context, inca = false, equipped = entry.equipped), LinearLayout.LayoutParams(dp(44), dp(44)))
+ addView(RupiAvatar.image(context, inca = entry.equipped["SKIN"] == IncaSkin.REWARD_CODE, equipped = entry.equipped), LinearLayout.LayoutParams(dp(44), dp(44)))
  val info = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
  info.addView(TextView(context).apply {
   text = if (self) "${entry.displayName} · ¡Tú!" else entry.displayName
