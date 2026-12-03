@@ -203,7 +203,8 @@ fun buildTutorTab(
  fun showSupport() {
   val key = currentRoute()?.versionRouteId ?: TutorSession.GENERAL
   val support = if (key == TutorSession.GENERAL) null else supportByRoute[key]
-  if (support == null) {
+  // La nota verde de pistas guiadas («Rupi te da pistas…») ya no se muestra: es el modo normal del tutor.
+  if (support == null || !support.isDirect) {
    modeNote.visibility = View.GONE
    return
   }
