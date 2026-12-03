@@ -1048,6 +1048,49 @@ function App() {
   }
 
 
+  const routeSwitchActions = (
+                <div className="course-heading-meta route-switch-actions">
+                  {student.role === 'ESTUDIANTE' && (
+                    <>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={openDailyChallenge}
+                      >
+                        <Puzzle size={18} aria-hidden="true" />
+                        <span>Reto diario</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={() => openEvent()}
+                      >
+                        <Sparkles size={18} aria-hidden="true" />
+                        <span>Eventos</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="course-switch-tab review-nav"
+                        onClick={openReviewLibrary}
+                      >
+                        <Gamepad2 size={18} aria-hidden="true" />
+                        <span>Repasar y jugar</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="change-grade-btn"
+                    onClick={() => setCurrentView('explorar')}
+                    title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
+                    aria-label="Cambiar roadmap"
+                  >
+                    <Compass size={16} aria-hidden="true" />
+                    <span>Cambiar roadmap</span>
+                  </button>
+                </div>
+  )
+
   // 3. Aula escolar con barra de navegación y control de acceso a roadmaps
   return (
     <div className="app-shell">
@@ -1307,13 +1350,13 @@ function App() {
                     {selectedRoute ? selectedRoute.title : 'Mi ruta de aprendizaje'}
                   </h1>
                 </div>
-
+                {isCommunityRoadmap && routeSwitchActions}
               </div>
             </section>
             )}
 
             {/* Barra interactiva única para todas las rutas (RUPI y Comunidad): materias + Reto diario + Repasar y jugar + Cambiar roadmap */}
-            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && (
+            {errorType !== 'NOT_FOUND' && errorType !== 'CODE_REQUIRED' && !isCommunityRoadmap && (
               <nav className="course-switch-bar route-switch-bar" aria-label="Cambiar de materia">
                 {!isCommunityRoadmap && (selectedGrade === 2 ? (() => {
                   const activeGrade2 = GRADE2_COURSES.find((c) => c.code === selectedCourse) ?? GRADE2_COURSES[0]
@@ -1408,46 +1451,7 @@ function App() {
                 ))}
 
                 {/* Mismos botones que el encabezado de las rutas de comunidad (course-switch-tab review-nav + change-grade-btn). */}
-                <div className="course-heading-meta route-switch-actions">
-                  {student.role === 'ESTUDIANTE' && (
-                    <>
-                      <button
-                        type="button"
-                        className="course-switch-tab review-nav"
-                        onClick={openDailyChallenge}
-                      >
-                        <Puzzle size={18} aria-hidden="true" />
-                        <span>Reto diario</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="course-switch-tab review-nav"
-                        onClick={() => openEvent()}
-                      >
-                        <Sparkles size={18} aria-hidden="true" />
-                        <span>Eventos</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="course-switch-tab review-nav"
-                        onClick={openReviewLibrary}
-                      >
-                        <Gamepad2 size={18} aria-hidden="true" />
-                        <span>Repasar y jugar</span>
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="change-grade-btn"
-                    onClick={() => setCurrentView('explorar')}
-                    title="Explorar otros roadmaps de RUPI o Comunidad y Profesores"
-                    aria-label="Cambiar roadmap"
-                  >
-                    <Compass size={16} aria-hidden="true" />
-                    <span>Cambiar roadmap</span>
-                  </button>
-                </div>
+                {!isCommunityRoadmap && routeSwitchActions}
               </nav>
             )}
 
