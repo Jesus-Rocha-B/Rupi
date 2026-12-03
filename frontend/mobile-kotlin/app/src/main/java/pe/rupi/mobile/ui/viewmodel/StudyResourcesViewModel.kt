@@ -131,7 +131,7 @@ class StudyResourcesViewModel(
 
 	fun loadFlashcards(topic: StudyTopic, force: Boolean = false) {
 		val current = _flashcardsState.value
-		if (current.isLoading) return
+		if (current.isLoading && sameTopic(current.topic, topic)) return
 		if (!force && sameTopic(current.topic, topic) && current.deck != null) return
 		_flashcardsState.value = FlashcardsUiState(
 			isLoading = true,

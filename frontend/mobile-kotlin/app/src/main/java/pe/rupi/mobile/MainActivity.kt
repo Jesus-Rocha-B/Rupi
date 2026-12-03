@@ -790,6 +790,7 @@ class MainActivity : ComponentActivity() {
         lastFlashcardsError = flashcardsError
         renderFlashcardsBody(
          scaffold = scaffold,
+         lessonState = routeLessonVm.lessonState.value,
          state = state,
          onBackToTopic = { navigationVm.navigateUp() },
          onRefresh = { topic -> studyResourcesVm.loadFlashcards(topic, force = true) },
@@ -1168,6 +1169,7 @@ class MainActivity : ComponentActivity() {
     lastRenderedFlashcards = state.deck
     renderFlashcardsBody(
      scaffold = scaffold,
+     lessonState = routeLessonVm.lessonState.value,
      state = state,
      onBackToTopic = { navigationVm.navigateUp() },
      onRefresh = { topic -> studyResourcesVm.loadFlashcards(topic, force = true) },
@@ -1433,20 +1435,18 @@ class MainActivity : ComponentActivity() {
     routeLessonVm.openLesson(route, next, force = true)
     navigationVm.replaceTop(NavDestination.Lesson(route, next))
    },
-   onOpenAiPractice = { topic ->
-    studyResourcesVm.loadAiPractice(topic, force = true)
-    navigationVm.navigateTo(NavDestination.AiPractice(topic))
+   onOpenAiPractice = {
+    val route = state.route ?: return@renderLessonBody
+    val node = state.node ?: return@renderLessonBody
+    TutorSession.openStop(route, node, state.lesson)
+    topicsTab = 1
+    navigationVm.resetTo(NavDestination.Topics)
    },
    onOpenFlashcards = { topic ->
     studyResourcesVm.loadFlashcards(topic, force = true)
     navigationVm.navigateTo(NavDestination.Flashcards(topic))
    },
-   onOpenVisualSummary = { topic ->
-    studyResourcesVm.loadVisualSummary(topic, force = true)
-    navigationVm.navigateTo(NavDestination.VisualSummary(topic))
-   },
-   onOpenDiploma = { route -> openDiploma(route) },
-   onOpenReinforcement = { route, node -> openReinforcement(route, node) }
+   onOpenDiploma = { route -> openDiploma(route) }
   )
  }
 

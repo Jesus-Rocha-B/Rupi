@@ -23,6 +23,7 @@ import pe.rupi.mobile.ui.state.NoticeTone
 fun renderFlashcardsBody(
  scaffold: ScreenScaffold,
  state: FlashcardsUiState,
+ lessonState: pe.rupi.mobile.ui.state.LessonUiState,
  onBackToTopic: (StudyTopic) -> Unit,
  onRefresh: (StudyTopic) -> Unit,
  onAction: (StudyTopic, revision: Long, action: String, cardId: String) -> Unit
@@ -32,9 +33,9 @@ fun renderFlashcardsBody(
   val context = currentContainer().context
 
   heroCard {
-   chip("REPASO DE LA PARADA", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_book)
-   text(topic.title, 22)
-   muted("Piensa en la respuesta y voltea la tarjeta. Este repaso no cambia tus notas.")
+   chip("🃏  TARJETAS DE REPASO", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_book)
+   text(topic.title, 24)
+   muted("Toca la tarjeta para descubrir la respuesta.")
   }
 
   val deck = state.deck
@@ -45,10 +46,79 @@ fun renderFlashcardsBody(
     muted("Revisa tu conexión e inténtalo otra vez.")
     button("Recuperar mi repaso", kind = RupiUi.Kind.QUIET) { onRefresh(topic) }
    }
-   deck.cards.isEmpty() -> emptyDeck()
+   deck.cards.isEmpty() -> {
+    val cards = lessonRecallCards(topic, lessonState)
+    if (cards.isEmpty()) emptyDeck() else lessonRecallDeck(cards)
+   }
    else -> deckView(topic, deck, state, onRefresh, onAction)
   }
  }
+}
+
+internal data class RecallCard(val question: String, val answer: String)
+
+internal fun lessonRecallCards(topic: StudyTopic, state: pe.rupi.mobile.ui.state.LessonUiState): List<RecallCard> {
+ if (state.route?.versionRouteId != topic.routeId || state.node?.id != topic.nodeId) return emptyList()
+ return state.lesson?.questions.orEmpty().mapNotNull { question ->
+  val feedback = state.answers[question.id]
+  val answer = question.options.find { it.id == feedback?.correctOptionId }?.text.orEmpty()
+  val explanation = feedback?.explanation.orEmpty().ifBlank { question.explanation }
+  val back = listOf(answer, explanation).filter { it.isNotBlank() }.distinct().joinToString("\n\n")
+  if (back.isBlank()) null else RecallCard(question.statement, back)
+ }
+}
+
+/** El repaso de preguntas es local; solo el mazo del docente guarda revisiones en el servidor. */
+private fun ScreenScaffold.lessonRecallDeck(cards: List<RecallCard>) {
+ val host = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+ addView(host)
+ var index = 0
+ var revealed = false
+ fun draw() {
+  host.removeAllViews()
+  into(host) {
+   val card = cards[index]
+   section("Tarjeta ${index + 1} de ${cards.size}")
+   val face = stickerCard(fill = if (revealed) RupiUi.LEAF_SOFT else Color.rgb(255, 246, 216)) {
+    chip(if (revealed) "RESPUESTA" else "PREGUNTA", RupiUi.PAPER_DEEP, RupiUi.SOFT_LINE, RupiUi.FOREST)
+    text(if (revealed) card.answer else card.question, 22)
+    muted(if (revealed) "Toca para volver a la pregunta" else "Toca para voltear")
+   }
+   stackBehind(face)
+   face.minimumHeight = dp(178)
+   face.isFocusable = true
+   face.contentDescription = if (revealed) "Respuesta. ${card.answer}. Volver a la pregunta" else "Pregunta. ${card.question}. Voltear"
+   face.setOnClickListener { revealed = !revealed; draw() }
+   button("Anterior", enabled = index > 0, kind = RupiUi.Kind.CREAM, iconRes = R.drawable.ic_arrow_left) {
+    index--
+    revealed = false
+    draw()
+   }
+   button(if (index == cards.lastIndex) "Volver a empezar" else "Siguiente tarjeta", kind = RupiUi.Kind.MINT, iconRes = R.drawable.ic_chevron_right) {
+    index = (index + 1) % cards.size
+    revealed = false
+    draw()
+   }
+  }
+ }
+ draw()
+}
+
+private fun ScreenScaffold.stackBehind(face: View) {
+ val parent = face.parent as LinearLayout
+ val index = parent.indexOfChild(face)
+ parent.removeView(face)
+ val stack = android.widget.FrameLayout(context)
+ val layers = listOf(RupiUi.SKY to -2f, RupiUi.SUN to 2f)
+ for ((color, tilt) in layers) {
+  stack.addView(View(context).apply {
+   rotation = tilt
+   background = RupiUi.rounded(color, dp(16).toFloat())
+   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+  }, android.widget.FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+ }
+ stack.addView(face, android.widget.FrameLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(14), dp(10), dp(14)) })
+ parent.addView(stack, index, LinearLayout.LayoutParams(-1, -2))
 }
 
 private fun ScreenScaffold.emptyDeck() {
@@ -63,7 +133,7 @@ private fun ScreenScaffold.emptyDeck() {
   importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
  }, LinearLayout.LayoutParams(dp(52), dp(56)).apply { rightMargin = dp(12) })
  row.addView(
-  label(context, "Todavía no hay tarjetas revisadas para esta actividad. Puedes continuar tu lección.", 15f, RupiUi.FOREST),
+  label(context, "Esta parada todavía no tiene tarjetas ni preguntas con respuesta para repasar.", 15f, RupiUi.FOREST),
   LinearLayout.LayoutParams(0, -2, 1f)
  )
  currentContainer().addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
@@ -134,6 +204,7 @@ private fun ScreenScaffold.deckView(
   LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(14) }
  )
  currentContainer().addView(face, LinearLayout.LayoutParams(-1, -2))
+ stackBehind(face)
  // Entrada de la tarjeta: se "voltea" al ver la respuesta y se desliza al cambiar de tarjeta.
  face.cameraDistance = 9000f * context.resources.displayMetrics.density
  if (revealed) {

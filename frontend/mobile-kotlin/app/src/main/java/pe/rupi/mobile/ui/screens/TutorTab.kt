@@ -13,6 +13,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import pe.rupi.mobile.R
 import pe.rupi.mobile.RupiUi
+import pe.rupi.mobile.data.model.LessonDetail
+import pe.rupi.mobile.data.model.RouteNode
 import pe.rupi.mobile.data.model.LearningRouteSummary
 import pe.rupi.mobile.data.model.TutorConsent
 import pe.rupi.mobile.data.model.TutorSupport
@@ -24,6 +26,27 @@ import pe.rupi.mobile.ui.components.ScreenScaffold
  * borran al cerrar sesión (una tableta escolar puede compartirse; no se guardan en el disco).
  */
 internal object TutorSession {
+ data class Stop(val route: LearningRouteSummary, val node: RouteNode, val material: String) {
+  val key = "stop:${route.versionRouteId}:${node.id}"
+  val contextTurn = "Repasemos la parada ${node.sequence}, «${node.title}», de la ruta «${route.title}». " +
+   "Materia: ${route.areaName}. Grado: ${route.gradeName}. Material de esta lección: $material"
+ }
+ var stop: Stop? = null
+  private set
+
+ fun openStop(route: LearningRouteSummary, node: RouteNode, lesson: LessonDetail?) {
+  val material = (listOfNotNull(lesson?.instructions?.take(700)) +
+   lesson?.blocks.orEmpty().mapNotNull { it.text?.take(350) }.take(4) +
+   lesson?.questions.orEmpty().map { it.statement.take(180) }.take(4))
+   .filter(String::isNotBlank).distinct().joinToString(" ")
+  stop = Stop(route, node, material).also { selectedKey = it.key }
+ }
+
+ fun requestHistory(key: String): List<Pair<String, String>> {
+  val stopContext = stop?.takeIf { it.key == key } ?: return history(key).takeLast(10)
+  return listOf("user" to stopContext.contextTurn.take(4000)) + history(key).takeLast(9)
+ }
+
  const val GENERAL = "general"
  private const val MAX_MESSAGES = 40
 
@@ -45,6 +68,7 @@ internal object TutorSession {
  }
 
  fun clear() {
+  stop = null
   chats.clear()
   selectedKey = null
  }
@@ -102,16 +126,19 @@ fun buildTutorTab(
 
  fun currentKey(): String {
   val selected = TutorSession.selectedKey
+  if (selected != null && selected == TutorSession.stop?.key) return selected
   if (selected == TutorSession.GENERAL) return TutorSession.GENERAL
   if (selected != null && routes.any { it.versionRouteId == selected }) return selected
   return defaultRoute(routes)?.versionRouteId ?: TutorSession.GENERAL
  }
 
- fun currentRoute(): LearningRouteSummary? = routes.firstOrNull { it.versionRouteId == currentKey() }
+ fun activeStop() = TutorSession.stop?.takeIf { it.key == currentKey() }
+ fun currentRoute(): LearningRouteSummary? = activeStop()?.route ?: routes.firstOrNull { it.versionRouteId == currentKey() }
 
  fun greeting(): String {
   val route = currentRoute()
   val who = StudentIdentity.greetingSuffix()
+  activeStop()?.let { return "¡Hola$who! Acabas de completar «${it.node.title}». ¿Te doy una pista o practicamos con otro ejemplo?" }
   return if (route == null) "¡Hola$who! Soy Rupi. ¿Qué practicamos hoy?"
   else "¡Hola$who! Estamos en «${route.title}». ¿Qué duda tienes?"
  }
@@ -120,6 +147,7 @@ fun buildTutorTab(
   val route = currentRoute()
   statusText.text = when {
    degraded -> "Rupi descansa · te doy ayuda básica"
+   activeStop() != null -> "Parada: ${activeStop()?.node?.title}"
    route != null -> "Hablemos de: ${route.title}"
    else -> "Ayuda general"
   }
@@ -173,7 +201,7 @@ fun buildTutorTab(
   accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
  }
  fun showSupport() {
-  val key = currentKey()
+  val key = currentRoute()?.versionRouteId ?: TutorSession.GENERAL
   val support = if (key == TutorSession.GENERAL) null else supportByRoute[key]
   if (support == null) {
    modeNote.visibility = View.GONE
@@ -188,12 +216,12 @@ fun buildTutorTab(
   modeNote.visibility = View.VISIBLE
  }
  fun loadSupport() {
-  val key = currentKey()
+  val key = currentRoute()?.versionRouteId ?: TutorSession.GENERAL
   showSupport()
   if (key == TutorSession.GENERAL || !TutorSupport.canAsk(key)) return
   onLoadSupport(key) { support ->
    supportByRoute[key] = support
-   if (currentKey() == key) showSupport()
+   if (currentRoute()?.versionRouteId == key) showSupport()
   }
  }
 
@@ -245,7 +273,9 @@ fun buildTutorTab(
   return bubble.getChildAt(0) as TextView
  }
 
+ var refreshSuggestions: () -> Unit = {}
  fun renderConversation() {
+  refreshSuggestions()
   chatHistoryLayout.removeAllViews()
   greetingView = appendMessage(greeting(), isUser = false)
   TutorSession.history(currentKey()).forEach { (role, content) -> appendMessage(content, role == "user") }
@@ -282,6 +312,7 @@ fun buildTutorTab(
     LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) }
    )
   }
+  TutorSession.stop?.let { chip(it.key, it.node.title) }
   routes.forEach { chip(it.versionRouteId, it.title) }
   chip(TutorSession.GENERAL, "Ayuda general")
  }
@@ -317,9 +348,9 @@ fun buildTutorTab(
   val question = qText.trim()
   if (question.isEmpty() || pending || TutorConsentStore.blocked) return@ask
   val key = currentKey()
-  val routeId = if (key == TutorSession.GENERAL) null else key
+  val routeId = currentRoute()?.versionRouteId
   // El historial va sin la pregunta nueva; el servidor la agrega al final.
-  val before = TutorSession.history(key).takeLast(10)
+  val before = TutorSession.requestHistory(key)
   appendMessage(question, isUser = true)
   TutorSession.add(key, "user", question)
 
@@ -375,6 +406,8 @@ fun buildTutorTab(
   "¿Quiénes fueron los Incas en el Perú?",
   "Dame un consejo para mi meta de hoy"
  )
+ val stopPrompts = listOf("Dame una pista sobre esta parada.", "Explícame un ejemplo de esta lección.", "Hazme una pregunta sobre este tema.", "Ayúdame a repasar lo más importante.")
+ val stopLabels = listOf("Una pista", "Un ejemplo", "Una pregunta", "Lo importante")
  val quickButtons = mutableListOf<Button>()
  val labels = listOf("½  Fracciones", "☘  Fotosíntesis", "⌂  Los incas", "◎  Mi meta de hoy")
  suggestions.chunked(2).forEachIndexed { rowIndex, prompts ->
@@ -391,12 +424,16 @@ fun buildTutorTab(
      background = RupiUi.rounded(Color.rgb(242, 249, 223), dp(12).toFloat(), dp(1), RupiUi.LEAF)
      setTextColor(RupiUi.FOREST)
      setPadding(dp(12), dp(6), dp(12), dp(6))
-     setOnClickListener { askQuestion(prompt) }
+     setOnClickListener { askQuestion(if (activeStop() != null) stopPrompts[rowIndex * 2 + column] else prompt) }
      quickButtons.add(this)
     },
     LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
    )
   }
+ }
+ refreshSuggestions = {
+  val choices = if (activeStop() != null) stopLabels else labels
+  quickButtons.forEachIndexed { i, button -> button.text = choices[i] }
  }
  chatBox.addView(suggestionsContainer)
 
