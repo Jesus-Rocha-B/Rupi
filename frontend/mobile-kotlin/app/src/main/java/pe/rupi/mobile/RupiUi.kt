@@ -75,6 +75,8 @@ object RupiUi {
   LOGIN_ORANGE(Color.rgb(255, 139, 0), Color.rgb(23, 62, 48), Color.rgb(143, 65, 0), Color.WHITE),
   TANGERINE(Color.rgb(255, 157, 31), Color.rgb(224, 116, 18), Color.rgb(161, 73, 8), FOREST),
   LEAF(RupiUi.LEAF, LEAF_DARK, LEAF_DARK, Color.WHITE),
+  MINT(Color.rgb(175, 236, 143), Color.rgb(102, 169, 85), Color.rgb(72, 129, 63), FOREST),
+  CREAM(Color.rgb(255, 245, 197), Color.rgb(232, 190, 101), Color.rgb(178, 135, 61), FOREST),
   SKY(RupiUi.SKY, SKY_DARK, SKY_DARK, Color.WHITE),
   SUN(RupiUi.SUN, FOREST, FOREST, FOREST),
   LISTEN(Color.rgb(255, 248, 230), RupiUi.SUN, Color.rgb(220, 163, 49), Color.rgb(122, 78, 5)),

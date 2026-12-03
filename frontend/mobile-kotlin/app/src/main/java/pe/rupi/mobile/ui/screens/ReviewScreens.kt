@@ -1,5 +1,9 @@
 package pe.rupi.mobile.ui.screens
 
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.inputmethod.EditorInfo
@@ -19,6 +23,7 @@ import pe.rupi.mobile.ui.viewmodel.LoadState
 class ReviewLibraryViews(
  val search: EditText,
  val host: LinearLayout,
+ val resume: LinearLayout,
  val onOpen: (ReviewTopic) -> Unit,
  val onRetry: () -> Unit
 ) {
@@ -33,22 +38,26 @@ fun mountReviewLibrary(
  onOpen: (ReviewTopic) -> Unit,
  onRetry: () -> Unit
 ): ReviewLibraryViews {
- scaffold.mountPage("Repasar y jugar")
+ scaffold.mountPage("Mi repaso")
  lateinit var search: EditText
  val host = LinearLayout(scaffold.context).apply { orientation = LinearLayout.VERTICAL }
+ val resume = LinearLayout(scaffold.context)
  lateinit var views: ReviewLibraryViews
  with(scaffold) {
-  heroCard {
-   chip("REPASO", RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST, iconRes = R.drawable.ic_book)
-   text("¡Repasar y jugar!", 22)
-   muted("Practica los temas que ya estudiaste. No cambia tus notas ni suma puntos.")
-  }
-  search = input(label = "Buscar tema o ruta", hintText = "Buscar tema o ruta…", imeAction = EditorInfo.IME_ACTION_SEARCH).apply {
+  addView(label(context, "Mi repaso", 30f, RupiUi.FOREST, title = true))
+  addView(label(context, "Practica lo que ya aprendiste.", 16f, RupiUi.FOREST).apply {
+   typeface = RupiUi.fontBold(context)
+  })
+  addView(resume, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+  section("Mis temas estudiados")
+  search = input(label = "", hintText = "Buscar tema o ruta", imeAction = EditorInfo.IME_ACTION_SEARCH).apply {
+   typeface = RupiUi.fontBold(context)
+   setHintTextColor(RupiUi.MUTED)
    contentDescription = "Buscar tema o ruta para repasar"
   }
   addView(host, LinearLayout.LayoutParams(-1, -2))
  }
- views = ReviewLibraryViews(search, host, onOpen, onRetry)
+ views = ReviewLibraryViews(search, host, resume, onOpen, onRetry)
  search.addTextChangedListener(object : TextWatcher {
   override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
   override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -63,6 +72,10 @@ fun renderReviewLibrary(scaffold: ScreenScaffold, views: ReviewLibraryViews, sta
  val onOpen = views.onOpen
  val onRetry = views.onRetry
  views.host.removeAllViews()
+ views.resume.removeAllViews()
+ if (state.error == null) state.data?.firstOrNull()?.let { first ->
+  scaffold.into(views.resume) { reviewResume(first, onOpen) }
+ }
  scaffold.into(views.host) {
   val topics = state.data
   when {
@@ -73,15 +86,7 @@ fun renderReviewLibrary(scaffold: ScreenScaffold, views: ReviewLibraryViews, sta
    topics == null -> card { muted("Buscando los temas que ya estudiaste…") }
    else -> {
     val visible = ReviewSubjects.filter(topics, views.subject, views.search.text.toString())
-    visible.firstOrNull()?.let { first ->
-     accentCard(RupiUi.SUN) {
-      text("¡Sigue repasando…", 17)
-      muted("${first.node.title} · ${first.route.areaName}")
-      button("¡Repasar!", kind = RupiUi.Kind.TANGERINE, iconRes = R.drawable.ic_play) { onOpen(first) }
-     }
-    }
-    section("Mis temas estudiados")
-    chipRow(ReviewSubjects.SUBJECTS.map { it.second to (it.first == views.subject) }) { index ->
+    chipRow(ReviewSubjects.SUBJECTS.map { (if (it.first == "CYT") "Ciencia" else it.second) to (it.first == views.subject) }) { index ->
      val code = ReviewSubjects.SUBJECTS[index].first
      views.subject = if (views.subject == code) null else code
      renderReviewLibrary(scaffold, views, state)
@@ -94,16 +99,87 @@ fun renderReviewLibrary(scaffold: ScreenScaffold, views: ReviewLibraryViews, sta
       )
      }
     }
-    visible.forEach { topic ->
-     card {
-      chip(topic.route.areaName.ifBlank { "Repaso" }, RupiUi.LEAF_SOFT, RupiUi.SOFT_LINE, RupiUi.FOREST)
-      text(topic.node.title, 18)
-      muted(topic.route.title)
-      button("Repasar", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_book) { onOpen(topic) }
+    visible.groupBy { it.route.versionRouteId }.values.forEach { group ->
+     addView(label(context, "⌖  " + group.first().route.title, 16f, RupiUi.FOREST, title = true).apply {
+      setPadding(0, dp(8), 0, dp(6))
+     })
+     val list = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      background = RupiUi.rounded(Color.WHITE, dp(14).toFloat(), dp(1), RupiUi.SOFT_LINE)
+      clipToOutline = true
      }
+     group.forEachIndexed { index, topic ->
+      if (index > 0) list.addView(View(context).apply { setBackgroundColor(RupiUi.SOFT_LINE) },
+       LinearLayout.LayoutParams(-1, dp(1)))
+      list.addView(reviewRow(topic, onOpen))
+     }
+     addView(list)
     }
    }
   }
+ }
+}
+
+private fun ScreenScaffold.reviewResume(topic: ReviewTopic, open: (ReviewTopic) -> Unit) {
+ val row = LinearLayout(context).apply {
+  gravity = Gravity.CENTER_VERTICAL
+  background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(16).toFloat())
+  setPadding(dp(10), dp(8), dp(10), dp(8))
+ }
+ row.addView(ImageView(context).apply {
+  setImageResource(R.drawable.rupi_explorer)
+  importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+ }, LinearLayout.LayoutParams(dp(48), dp(48)))
+ val titles = LinearLayout(context).apply {
+  orientation = LinearLayout.VERTICAL
+  addView(label(context, "Sigue repasando", 14f, RupiUi.FOREST).apply { typeface = RupiUi.fontBold(context) })
+  addView(label(context, topic.node.title, 17f, RupiUi.FOREST, title = true))
+ }
+ row.addView(titles, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(6), 0, dp(6), 0) })
+ row.addView(label(context, "Continuar", 15f, RupiUi.FOREST, title = true).apply {
+  gravity = Gravity.CENTER
+  minHeight = dp(48)
+  setPadding(dp(10), 0, dp(10), dp(4))
+  background = RupiUi.tactile(context, RupiUi.Kind.MINT)
+  isFocusable = true
+  setOnClickListener { open(topic) }
+ })
+ addView(row, LinearLayout.LayoutParams(-1, -2))
+}
+
+private fun ScreenScaffold.reviewRow(topic: ReviewTopic, open: (ReviewTopic) -> Unit): View {
+ val title = ReviewSubjects.normalize(topic.node.title)
+ val glyph = when {
+  "resta" in title -> "➖"
+  "mercado" in title || "compra" in title -> "🧺"
+  "tejido" in title || "patron" in title -> "🧶"
+  "medid" in title || "medimos" in title || "forma" in title -> "📏"
+  "retablo" in title -> "🎨"
+  "numero" in title -> "🔢"
+  else -> when (ReviewSubjects.subjectOf(topic.route.areaName)) {
+   "MATEMATICA" -> "🧮"
+   "CYT" -> "🔬"
+   else -> "📚"
+  }
+ }
+ return LinearLayout(context).apply {
+  gravity = Gravity.CENTER_VERTICAL
+  minimumHeight = dp(54)
+  setPadding(dp(10), dp(5), dp(12), dp(5))
+  val ripple = android.util.TypedValue()
+  if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
+   foreground = context.getDrawable(ripple.resourceId)
+  }
+  addView(label(context, glyph, 22f, RupiUi.FOREST).apply {
+   gravity = Gravity.CENTER
+   background = RupiUi.rounded(RupiUi.LEAF_SOFT, dp(10).toFloat())
+  }, LinearLayout.LayoutParams(dp(40), dp(40)))
+  addView(label(context, topic.node.title, 17f, RupiUi.FOREST, title = true),
+   LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+  addView(label(context, "›", 25f, RupiUi.LEAF, title = true))
+  isFocusable = true
+  contentDescription = "Repasar ${topic.node.title}"
+  setOnClickListener { open(topic) }
  }
 }
 

@@ -1,6 +1,11 @@
 package pe.rupi.mobile.ui.screens
 
+import android.animation.ObjectAnimator
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.widget.TextView
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -10,21 +15,50 @@ import pe.rupi.mobile.RupiUi
 import pe.rupi.mobile.ui.components.ScreenScaffold
 import pe.rupi.mobile.ui.state.DailyGoalUiState
 
-internal fun ScreenScaffold.questsHeader(onReview: (() -> Unit)?) {
+internal fun ScreenScaffold.questsHeader(onReview: (() -> Unit)?): ObjectAnimator {
  val context = currentContainer().context
- for ((title, size) in listOf("rupi." to 22f, "Misiones" to 34f)) {
-  addView(label(context, title, size, RupiUi.FOREST, title = true).apply {
-   gravity = Gravity.CENTER
-  }, LinearLayout.LayoutParams(-1, -2))
+ val logo = object : TextView(context) {
+  private val ink = Rect()
+  private val gold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+   color = Color.rgb(255, 183, 0)
+   strokeCap = Paint.Cap.ROUND
+  }
+  override fun onDraw(canvas: Canvas) {
+   super.onDraw(canvas)
+   paint.getTextBounds("rupi.", 0, 5, ink)
+   val left = (width - paint.measureText("rupi.")) / 2f
+   val x = left + paint.measureText("rup") + paint.measureText("i") / 2f
+   val y = baseline + ink.top - textSize * 0.07f
+   gold.strokeWidth = textSize * 0.1f
+   for (direction in -1..1) {
+    canvas.drawLine(x + direction * textSize * 0.12f, y,
+     x + direction * textSize * 0.21f, y - textSize * (if (direction == 0) 0.18f else 0.1f), gold)
+   }
+  }
+ }.apply {
+  text = "rupi."
+  textSize = 27f
+  typeface = RupiUi.fontTitle(context)
+  paint.isFakeBoldText = true
+  setTextColor(RupiUi.FOREST)
+  gravity = Gravity.CENTER
+  setPadding(0, dp(9), 0, 0)
  }
+ addView(logo, LinearLayout.LayoutParams(-1, -2))
+ addView(label(context, "Misiones", 40f, RupiUi.FOREST, title = true).apply {
+  gravity = Gravity.CENTER
+  paint.isFakeBoldText = true
+  includeFontPadding = false
+ }, LinearLayout.LayoutParams(-1, -2))
  val row = LinearLayout(context)
- fun tab(title: String, icon: Int, kind: RupiUi.Kind, action: (() -> Unit)?) {
+ fun tab(title: String, icon: Int?, kind: RupiUi.Kind, action: (() -> Unit)?) {
   val item = label(context, title, 16f, kind.text, title = true).apply {
    gravity = Gravity.CENTER
+   paint.isFakeBoldText = true
    minHeight = dp(48)
    setPadding(dp(8), dp(4), dp(8), dp(6))
    background = RupiUi.tactile(context, kind, radiusDp = 16)
-   val symbol = context.getDrawable(icon)?.mutate()?.apply {
+   val symbol = icon?.let { context.getDrawable(it) }?.mutate()?.apply {
     setTint(kind.text)
     setBounds(0, 0, dp(20), dp(20))
    }
@@ -32,6 +66,7 @@ internal fun ScreenScaffold.questsHeader(onReview: (() -> Unit)?) {
    compoundDrawablePadding = dp(3)
    isSelected = action == null
    if (action != null) {
+    contentDescription = "Mi repaso"
     isFocusable = true
     setOnClickListener { action() }
    }
@@ -40,11 +75,14 @@ internal fun ScreenScaffold.questsHeader(onReview: (() -> Unit)?) {
    if (row.childCount > 0) marginStart = dp(5)
   })
  }
- tab("Misiones de hoy", R.drawable.ic_star, RupiUi.Kind.LEAF, null)
- if (onReview != null) tab("Mi repaso", R.drawable.ic_book, RupiUi.Kind.STICKER, onReview)
+ tab("Misiones de hoy", R.drawable.ic_star, RupiUi.Kind.MINT, null)
+ if (onReview != null) tab("📖  Mi repaso", null, RupiUi.Kind.CREAM, onReview)
  addView(row, LinearLayout.LayoutParams(-1, -2).apply {
   setMargins(dp(8), dp(6), dp(8), dp(8))
  })
+ return ObjectAnimator.ofFloat(logo, View.TRANSLATION_Y, 0f, -dp(6).toFloat(), 0f, -dp(2).toFloat(), 0f).apply {
+  duration = 540L
+ }
 }
 
 /**
@@ -119,7 +157,7 @@ fun renderQuestsLive(
    }
    row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(14) })
    addView(row)
-   button("Ver meta de hoy", kind = RupiUi.Kind.LEAF, iconRes = R.drawable.ic_check) { onOpenGoal() }
+   button("Ver meta de hoy", kind = RupiUi.Kind.MINT, iconRes = R.drawable.ic_check) { onOpenGoal() }
   }
  }
 }

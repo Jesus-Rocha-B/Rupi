@@ -281,13 +281,17 @@ fun mountTopicsScreen(
 	lateinit var routesSection: LinearLayout
 	lateinit var tutorSection: LinearLayout
 	lateinit var questsSection: LinearLayout
+	lateinit var questsLogoJump: android.animation.ObjectAnimator
 	lateinit var achievementsSection: LinearLayout
 	lateinit var profileSection: LinearLayout
 
 	fun applyTab(index: Int) {
 		routesSection.visibility = if (index == 0) View.VISIBLE else View.GONE
 		tutorSection.visibility = if (index == 1) View.VISIBLE else View.GONE
+		val enteringQuests = index == 2 && questsSection.visibility != View.VISIBLE
 		questsSection.visibility = if (index == 2) View.VISIBLE else View.GONE
+		if (enteringQuests && android.animation.ValueAnimator.areAnimatorsEnabled()) questsLogoJump.start()
+		if (index != 2 && questsLogoJump.isStarted) questsLogoJump.end()
 		achievementsSection.visibility = if (index == 3) View.VISIBLE else View.GONE
 		profileSection.visibility = if (index == 4) View.VISIBLE else View.GONE
 	}
@@ -376,7 +380,7 @@ fun mountTopicsScreen(
 				}
 				addView(panel, LinearLayout.LayoutParams(-1, -2))
 			}
-			questsHeader(onOpenReviewLibrary)
+			questsLogoJump = questsHeader(onOpenReviewLibrary)
 			val liveHost = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 			addView(liveHost, LinearLayout.LayoutParams(-1, -2))
 			onQuestsReady(liveHost)
