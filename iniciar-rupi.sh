@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arranca Rupi en Linux: MySQL 8.4 portable (3307), API Spring Boot (8081), API Django (8082) y web Vite (5173).
+# Arranca Rupi en Linux: MySQL 8.4 portable (3307), API Spring Boot (8081), API Django (8082), IA del tutor (8000) y web Vite (5173).
 # Equivalente a Iniciar-Rupi.ps1. Uso: ./iniciar-rupi.sh [--recompilar]
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
@@ -53,6 +53,21 @@ if ! puerto_abierto 8082; then
     esperar 8082
   else
     echo "Sin entorno de Django: la consola /admin no estará disponible (ver backend/admin-django/README.md)." >&2
+  fi
+fi
+
+# Servicio de IA del Tutor Rupi (FastAPI, 8000), como en Iniciar-Rupi.ps1. Usa GEMINI_API_KEY de env.sh y el
+# token del monitor para la moderación de Django. Requiere backend/service-ia/.venv (ver su README).
+IA_PY="$ROOT/backend/service-ia/.venv/bin/python"
+if ! puerto_abierto 8000; then
+  if [ -x "$IA_PY" ]; then
+    (cd "$ROOT/backend/service-ia" || exit 1
+     nohup "$IA_PY" -m uvicorn main:app --host 127.0.0.1 --port 8000 \
+       >"$L/ia.log" 2>"$L/ia-error.log" &
+     echo $! >"$L/ia.pid")
+    esperar 8000
+  else
+    echo "Sin entorno de Python para la IA: el Tutor IA no responderá (ver backend/service-ia/README.md)." >&2
   fi
 fi
 
