@@ -28,4 +28,16 @@ public class FlashcardController {
  public void retire(@PathVariable UUID id,@RequestParam UUID classroomId,@RequestParam UUID routeId,Principal p,HttpServletRequest req){
   SessionController.checkOrigin(req);service.retire(user(p),classroomId.toString(),routeId.toString(),id.toString());
  }
+ @GetMapping("/api/v1/teacher/routes/{route}/nodes/{node}/flashcards")
+ public List<FlashcardService.Card> listForNode(@PathVariable UUID route,@PathVariable UUID node,Principal p){
+  return service.teacherNodeCards(user(p),route.toString(),node.toString());
+ }
+ @PostMapping("/api/v1/teacher/routes/{route}/nodes/{node}/flashcards")
+ public FlashcardService.Card createForNode(@PathVariable UUID route,@PathVariable UUID node,@RequestBody FlashcardService.CreateNodeCard body,Principal p,HttpServletRequest req){
+  SessionController.checkOrigin(req);return service.createForNode(user(p),route.toString(),node.toString(),body);
+ }
+ @DeleteMapping("/api/v1/teacher/routes/{route}/nodes/{node}/flashcards/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void retireForNode(@PathVariable UUID route,@PathVariable UUID node,@PathVariable UUID id,Principal p,HttpServletRequest req){
+  SessionController.checkOrigin(req);service.retireForNode(user(p),route.toString(),node.toString(),id.toString());
+ }
 }

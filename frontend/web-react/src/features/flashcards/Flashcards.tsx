@@ -45,13 +45,12 @@ export function Flashcards({ routeId, nodeId, fallback }: { routeId: string; nod
  }
  if (deck?.cards.length === 0 && fallback) return <>{fallback}</>
  return <section className="assigned-tasks flashcards" aria-label="Repasar con tarjetas" aria-busy={busy}>
-  <h2>Repasar con tarjetas</h2><p>Piensa en la respuesta y voltea la tarjeta. Este repaso no cambia tus notas.</p>
   {error && <div role="alert"><p>{error}</p><button disabled={busy} onClick={() => setReload(n => n + 1)}>Recuperar mi repaso</button>
    {hasPending && <button disabled={busy} onClick={() => void action('RETRY')}>Reintentar guardado</button>}</div>}
   {!deck && !error && <p role="status">Preparando tus tarjetas…</p>}
   {deck?.cards.length === 0 && <p>Todavía no hay tarjetas revisadas para esta actividad. Puedes continuar tu lección.</p>}
   {card && deck && <>
-   <p aria-live="polite">Tarjeta {index + 1} de {deck.cards.length} · {card.state === 'PRACTICAR' ? 'Necesito practicar' : card.state === 'RECUERDO' ? 'Lo recuerdo' : 'Por descubrir'}</p>
+   <p className="recall-meta-line" aria-live="polite">Tarjeta {index + 1} de {deck.cards.length}</p>
    <div className="memory-deck-row">
     <button
      type="button"
@@ -93,16 +92,15 @@ export function Flashcards({ routeId, nodeId, fallback }: { routeId: string; nod
    </div>
    <div className="memory-actions">
     <ListenButton subject={deck.revealed ? 'la respuesta de la tarjeta' : 'la pregunta de la tarjeta'} text={deck.revealed ? card.answer : card.question} />
-    <button disabled={busy || !!error} onClick={() => void action(deck.revealed ? 'NAVIGATE' : 'REVEAL')}>{deck.revealed ? 'Ver pregunta' : 'Ver respuesta'}</button>
+    <button
+     type="button"
+     className={`memory-toggle-btn ${deck.revealed ? 'is-revealed' : ''}`}
+     disabled={busy || !!error}
+     onClick={() => void action(deck.revealed ? 'NAVIGATE' : 'REVEAL')}
+    >
+     {deck.revealed ? 'Ver pregunta' : 'Ver respuesta'}
+    </button>
    </div>
-   {deck.revealed && <div className="memory-actions" aria-label="Cómo te fue">
-    <button disabled={busy || !!error} onClick={() => void action('REMEMBER')}>Lo recuerdo</button>
-    <button disabled={busy || !!error} onClick={() => void action('PRACTICE')}>Necesito practicar</button>
-   </div>}
-   <p className="assigned-note">Fuente indicada por tu docente: {card.source}</p>
-   <p>Primero repasamos lo que necesita práctica, después las tarjetas nuevas y al final lo que recuerdas.</p>
-   {deck.cards.every(c => c.state === 'RECUERDO') && <p role="status">¡Repasaste todos estos conceptos! Puedes volver a revisarlos cuando quieras.</p>}
-   <button disabled={busy || !!error} onClick={() => void action('RESTART')}>Volver a repasar</button>
   </>}
  </section>
 }

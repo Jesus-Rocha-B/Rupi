@@ -12,8 +12,10 @@
 .memory-face { display:flex; flex-direction:column; gap:1.2rem; animation:memory-turn .22s ease-out; }
 .memory-face strong { font-size:clamp(1.15rem,3vw,1.5rem); white-space:pre-wrap; line-height:1.5; }
 .memory-face small { font-size:.9rem; }
-.memory-actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.2rem 0; }
+.memory-actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1.2rem 0 0; }
 .memory-actions button { flex:1 1 120px; min-width:48px; }
+.flashcards .memory-toggle-btn.is-revealed { background:#31724b; color:#ffffff; border-color:#173e30; box-shadow:0 3px 0 #173e30; }
+.flashcards .memory-toggle-btn.is-revealed:hover:not(:disabled) { background:#265b3b; }
 @media(max-width:360px) { .memory-deck-row { gap:8px; } .memory-deck-stage { padding-inline:10px; } .memory-deck-back { inset-inline:10px; } .flashcards .memory-card, .lesson-review .recall-face { padding:1rem; } }
 @keyframes memory-turn { from { transform:rotateY(70deg); opacity:.3; } to { transform:rotateY(0); opacity:1; } }
 @keyframes deck-enter-left { from { opacity:.35; transform:translateX(-28px) rotate(-6deg); } to { opacity:1; transform:translateX(0) rotate(0); } }

@@ -165,6 +165,46 @@ export const RupiCustomizerModal: React.FC<Props> = ({
   }
   const previewEmpty = isPreviewEmpty(previewAccessories)
 
+  const handleSaveWardrobe = async () => {
+    if (actionBusy) return
+    try {
+      setActionBusy('SAVE_ALL')
+      setError(null)
+      const slots: Array<{ key: 'sombrero' | 'vestimenta' | 'fondo'; tipo: AccessoryItem['tipo'] }> = [
+        { key: 'sombrero', tipo: 'SOMBRERO' },
+        { key: 'vestimenta', tipo: 'VESTIMENTA' },
+        { key: 'fondo', tipo: 'FONDO' },
+      ]
+      const nextEquipped: EquippedAccessories = {
+        sombrero: previewAccessories.sombrero ?? null,
+        vestimenta: previewAccessories.vestimenta ?? null,
+        fondo: previewAccessories.fondo ?? null,
+      }
+      for (const slot of slots) {
+        const currentEquipped = items.find((i) => i.tipo === slot.tipo && i.equipado)
+        const targetCode = previewAccessories[slot.key] ?? null
+        const targetItem = targetCode ? items.find((i) => i.codigo === targetCode) : null
+
+        if (targetItem && !targetItem.desbloqueado) {
+          // Si solo estaba probando un accesorio bloqueado, conservar lo equipado actualmente
+          nextEquipped[slot.key] = currentEquipped?.codigo ?? null
+          continue
+        }
+        if (targetCode && currentEquipped?.codigo !== targetCode) {
+          await equipAccessory(targetCode, true)
+        } else if (!targetCode && currentEquipped) {
+          await equipAccessory(currentEquipped.codigo, false)
+        }
+      }
+      onEquippedChangeRef.current?.(nextEquipped)
+      onClose()
+    } catch (err: unknown) {
+      setError(friendlyErrorMessage(err, 'No se pudieron guardar los cambios.'))
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
   const filteredItems = items.filter((item) => {
     if (filter === 'TODOS') return true
     return item.tipo === filter
@@ -241,7 +281,6 @@ export const RupiCustomizerModal: React.FC<Props> = ({
                 accessories={previewAccessories}
                 className="customizer-stage-rupi"
               />
-              <span className="customizer-stage-badge">Vista previa en vivo</span>
             </div>
 
             <div className="customizer-stage-info">
@@ -253,8 +292,15 @@ export const RupiCustomizerModal: React.FC<Props> = ({
                 aria-label="Restablecer: quitar todos los accesorios de la vista previa de Rupi"
                 title={previewEmpty ? 'Rupi ya está sin accesorios en la vista previa' : 'Quitar todos los accesorios de la vista previa'}
               >
-                <RotateCcw size={14} aria-hidden="true" />
                 <span>Restablecer</span>
+              </button>
+              <button
+                type="button"
+                className="customizer-save-btn"
+                onClick={handleSaveWardrobe}
+                disabled={actionBusy !== null}
+              >
+                <span>{actionBusy === 'SAVE_ALL' ? 'Guardando…' : 'Guardar'}</span>
               </button>
               <p className="route-stage-status" role="status" aria-live="polite">{previewNote}</p>
             </div>
@@ -319,7 +365,7 @@ export const RupiCustomizerModal: React.FC<Props> = ({
                 <span>Cargando armario de accesorios…</span>
               </div>
             ) : (
-              <div className="customizer-grid">
+              <div key={filter} className="customizer-grid">
                 {filteredItems.map((item) => {
                   const isBusy = actionBusy === item.codigo
                   const isEquipped = item.equipado

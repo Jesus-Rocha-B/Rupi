@@ -147,7 +147,8 @@ async def generate_roadmap_from_file(
     files: Optional[List[UploadFile]] = File(None),
     file: Optional[UploadFile] = File(None),
     gradeNumber: Optional[int] = Form(None),
-    subjectCode: Optional[str] = Form(None)
+    subjectCode: Optional[str] = Form(None),
+    stopCount: Optional[int] = Form(None)
 ):
     """Extrae el contenido de uno o múltiples archivos (PDF, DOCX, TXT) y genera un Roadmap estructurado."""
     try:
@@ -196,6 +197,9 @@ async def generate_roadmap_from_file(
                 user_prompt += f"PREFERENCIA: Diseña específicamente para {gradeNumber}.° de primaria.\n"
         if subjectCode:
             user_prompt += f"PREFERENCIA: Área curricular {subjectCode}.\n"
+        if stopCount is not None:
+            clamped_stops = max(1, min(10, int(stopCount)))
+            user_prompt += f"PREFERENCIA: Diseña exactamente {clamped_stops} paradas (niveles) secuenciales.\n"
         user_prompt += "Genera el JSON completo de la ruta de aprendizaje siguiendo el esquema estricto."
         
         gemini_response = await run_in_threadpool(

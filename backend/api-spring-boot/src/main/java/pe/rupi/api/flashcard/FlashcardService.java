@@ -28,7 +28,7 @@ public class FlashcardService {
    FROM aprendizaje_tarjeta_revision t JOIN aprendizaje_tarjeta_memoria c ON c.id=t.id
    LEFT JOIN aprendizaje_repaso_tarjeta p ON p.tarjeta_id=t.id AND p.usuario_id=:student
    WHERE t.ruta_id=:route AND t.nodo_id=:node AND c.version_actividad_id=:activity AND t.retirado_en IS NULL
-   AND EXISTS(SELECT 1 FROM escuela_membresia_aula m WHERE m.usuario_id=:student AND m.rol='ESTUDIANTE' AND m.aula_id=t.aula_id AND m.estado='ACTIVO')
+   AND EXISTS(SELECT 1 FROM aprendizaje_inscripcion_ruta i WHERE i.estudiante_id=:student AND i.version_ruta_id=:route AND i.estado IN ('ACTIVO','COMPLETADO'))
    ORDER BY CASE WHEN p.intervalo_dias=0 THEN 0 WHEN p.tarjeta_id IS NULL THEN 1 ELSE 2 END,t.revisado_en,t.id
    """,p,(r,n)->new Card(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5)));
  }
@@ -121,5 +121,50 @@ public class FlashcardService {
  }
  public void retire(String user,String room,String route,String id){
   teacher(user,room,route);db.update("UPDATE aprendizaje_tarjeta_revision SET retirado_en=UTC_TIMESTAMP(6) WHERE id=:id AND aula_id=:room AND ruta_id=:route",Map.of("id",id,"room",room,"route",route));
+ }
+ public record CreateNodeCard(String question,String answer,String source){}
+ private void ensureOwnsRoute(String user,String route){
+  Integer cnt=db.queryForObject("""
+   SELECT COUNT(*) FROM aprendizaje_version_ruta vr
+   JOIN aprendizaje_ruta r ON r.id=vr.ruta_id
+   WHERE vr.id=:route AND r.propietario_id=:user AND r.archivado_en IS NULL
+   """,Map.of("route",route,"user",user),Integer.class);
+  if(cnt==null||cnt==0)throw fail(HttpStatus.NOT_FOUND,"Ruta no encontrada.");
+ }
+ public List<Card> teacherNodeCards(String user,String route,String node){
+  ensureOwnsRoute(user,route);
+  return db.query("""
+   SELECT t.id,c.frente,c.reverso,t.fuente
+   FROM aprendizaje_tarjeta_revision t
+   JOIN aprendizaje_tarjeta_memoria c ON c.id=t.id
+   WHERE t.ruta_id=:route AND t.nodo_id=:node AND t.retirado_en IS NULL
+   ORDER BY c.numero_secuencia, t.revisado_en
+   """,Map.of("route",route,"node",node),(r,n)->new Card(r.getString(1),r.getString(2),r.getString(3),r.getString(4),"REVISADA"));
+ }
+ @Transactional
+ public Card createForNode(String user,String route,String node,CreateNodeCard body){
+  ensureOwnsRoute(user,route);
+  if(body==null)throw fail(HttpStatus.BAD_REQUEST,"Faltan los datos de la tarjeta.");
+  String q=text(body.question(),500);
+  String a=text(body.answer(),1500);
+  String src=(body.source()==null||body.source().isBlank())?"Flashcard del docente":text(body.source(),1000);
+  var activities=db.queryForList("SELECT version_actividad_id FROM aprendizaje_nodo_ruta WHERE id=:node AND version_ruta_id=:route",Map.of("node",node,"route",route),String.class);
+  if(activities.isEmpty())throw fail(HttpStatus.NOT_FOUND,"Parada fuera de la ruta.");
+  String activity=activities.getFirst();
+  var rooms=db.queryForList("SELECT id FROM escuela_aula WHERE activa=TRUE ORDER BY id LIMIT 1",Map.of(),String.class);
+  if(rooms.isEmpty())throw fail(HttpStatus.BAD_REQUEST,"No hay aula activa de respaldo.");
+  String room=rooms.getFirst();
+  String id=UUID.randomUUID().toString();
+  String reqId=UUID.randomUUID().toString();
+  Integer seq=db.queryForObject("SELECT COALESCE(MAX(numero_secuencia),0)+1 FROM aprendizaje_tarjeta_memoria WHERE version_actividad_id=:activity",Map.of("activity",activity),Integer.class);
+  db.update("INSERT INTO aprendizaje_tarjeta_memoria(id,version_actividad_id,numero_secuencia,frente,reverso) VALUES(:id,:activity,:sequence,:question,:answer)",
+   Map.of("id",id,"activity",activity,"sequence",seq==null?1:seq,"question",q,"answer",a));
+  db.update("INSERT INTO aprendizaje_tarjeta_revision(id,solicitud_id,docente_id,aula_id,ruta_id,nodo_id,fuente) VALUES(:id,:request,:user,:room,:route,:node,:source)",
+   Map.of("id",id,"request",reqId,"user",user,"room",room,"route",route,"node",node,"source",src));
+  return new Card(id,q,a,src,"REVISADA");
+ }
+ public void retireForNode(String user,String route,String node,String id){
+  ensureOwnsRoute(user,route);
+  db.update("UPDATE aprendizaje_tarjeta_revision SET retirado_en=UTC_TIMESTAMP(6) WHERE id=:id AND ruta_id=:route AND nodo_id=:node",Map.of("id",id,"route",route,"node",node));
  }
 }

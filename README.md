@@ -157,6 +157,7 @@ cd frontend/mobile-kotlin && ./gradlew assembleDebug
 - **Botones:** con volumen y respuesta táctil.
 - **Accesibilidad para niños:** áreas táctiles de al menos 48 × 48 px, contraste WCAG AA y foco visible con teclado.
 
+<<<<<<< HEAD
 ## Privacidad
 
 RUPI está pensada para menores de edad y sigue la Ley N.° 29733 de Protección de Datos Personales:
@@ -171,3 +172,68 @@ RUPI está pensada para menores de edad y sigue la Ley N.° 29733 de Protección
 - [Laboratorio 13 aplicado a RUPI](docs/LABORATORIO-13-RUPI.md): requisitos, reglas, arquitectura y rutas.
 - [Laboratorio 14](docs/LABORATORIO-14-RUPI.md): componentes, materiales educativos, servicio externo y guía de exposición.
 - [Plan de implementación por historias](docs/implementacion/README.md).
+=======
+[Componentes, materiales educativos, práctica de pedidos y guía de exposición](docs/LABORATORIO-14-RUPI.md). Incluye rutas, migraciones, comandos y descripción del servicio externo de Rupi.
+
+---
+
+## Despliegue en Entorno Local
+
+### Requisitos previos
+- **Java 21** y **Maven** (para `backend/api-spring-boot`)
+- **Node.js 20+** y **npm** (para `frontend/web-react`)
+- **Python 3.11+** (para `backend/service-ia` y `backend/admin-django`)
+- **MySQL 8.x** en el puerto `3306` con la base de datos `rupi`
+
+### 1. Variables de entorno locales
+Configura `.local/env.ps1` (o exporta en tu shell) con:
+- `RUPI_DB_URL=jdbc:mysql://127.0.0.1:3306/rupi?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC`
+- `RUPI_DB_USERNAME=rupi` / `RUPI_DB_PASSWORD=<tu_clave>`
+- `GEMINI_API_KEY=<tu_api_key>` (para el servicio de IA)
+- `RUPI_MONITOR_TOKEN=<token_local>`
+
+### 2. Levantar los servicios en local
+1. **Backend Principal (Spring Boot — puerto `8081`)**:
+   ```bash
+   cd backend/api-spring-boot
+   mvn package -DskipTests
+   java -jar target/rupi-api-0.1.0-SNAPSHOT.jar
+   ```
+   *(En Windows también puedes usar `scripts/Iniciar-Backend-Daemon.ps1`.)*
+2. **Servicio de IA (FastAPI — puerto `8000`)**:
+   ```bash
+   cd backend/service-ia
+   pip install -r requirements.txt
+   uvicorn main:app --host 127.0.0.1 --port 8000
+   ```
+3. **Administración (Django — puerto `8082`)**:
+   ```bash
+   cd backend/admin-django
+   python manage.py runserver 127.0.0.1:8082 --noreload
+   ```
+4. **Frontend Web (React + Vite — puerto `5173`)**:
+   ```bash
+   cd frontend/web-react
+   npm install
+   npm run dev -- --host 127.0.0.1 --port 5173
+   ```
+
+---
+
+## Despliegue en Entorno Real (Producción)
+
+En un entorno productivo, cada módulo se despliega de forma desacoplada detrás de un **Reverse Proxy / Balanceador HTTPS** (Nginx, Caddy o Cloud Load Balancer):
+
+| Componente | Tecnología de Producción | Cómo se declara y despliega |
+| :--- | :--- | :--- |
+| **Frontend Web** | React 19 + Vite (estático) | Se compila con `npm run build` (`dist/`) y se sirve desde un **CDN** o **Nginx** con fallback SPA (`try_files $uri /index.html`) y proxy `/api/*` hacia los backends. |
+| **API Principal** | Java 21 + Spring Boot JAR | Se ejecuta como servicio `systemd` o contenedor Docker (`eclipse-temurin:21-jre`) en puerto interno `8081`, con volumen persistente o almacenamiento S3/R2 para `uploads/materials/` (`rupi.storage.materials-path`). |
+| **Servicio de IA** | Python + FastAPI + Uvicorn/Gunicorn | Se ejecuta con `gunicorn -k uvicorn.workers.UvicornWorker -w 2 main:app` en red privada (`8000`), consumido internamente por Spring Boot y el proxy `/api/v1/ia/*`. |
+| **Panel Administrativo** | Python + Django + Gunicorn | Se sirve con `gunicorn` detrás de Nginx (`8082`), usando `DEBUG=False`, `ALLOWED_HOSTS` restringido y archivos estáticos recolectados con `collectstatic`. |
+| **Base de Datos** | MySQL 8.4 / TiDB Cloud | Instancia administrada con **TLS obligatorio**, pool de conexiones (`HikariCP`), respaldos automáticos y credenciales inyectadas por secretos del entorno. |
+
+### Variables de entorno requeridas en producción
+- **Spring Boot**: `RUPI_DB_URL`, `RUPI_DB_USERNAME`, `RUPI_DB_PASSWORD`, `RUPI_MONITOR_TOKEN`, `RUPI_TUTOR_IA_URL`, `RUPI_ADMIN_URL`, `RUPI_STORAGE_MATERIALS_PATH` (hasta 20 MB por archivo en `spring.servlet.multipart`).
+- **Servicio IA**: `GEMINI_API_KEY`, `RUPI_MONITOR_TOKEN`.
+- **Django Admin**: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`, `RUPI_ADMIN_DB_*`.
+- **Seguridad**: TLS/HTTPS obligatorio en el dominio público, cookies `HttpOnly` + `Secure` + `SameSite`, y secretos nunca versionados en Git.

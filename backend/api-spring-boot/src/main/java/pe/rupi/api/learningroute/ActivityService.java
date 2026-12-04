@@ -120,7 +120,21 @@ public class ActivityService {
         // Lock the enrollment and progress together. Repeated starts preserve first access and completion.
         var access = jdbc.query("""
                 SELECT i.id AS enrollment_id, va.id AS activity_id, va.titulo, va.instrucciones,
-                       COALESCE(p.estado, CASE WHEN n.numero_secuencia = 1 THEN 'DISPONIBLE' ELSE 'BLOQUEADO' END) AS estado,
+                       CASE
+                         WHEN EXISTS (SELECT 1 FROM escuela_planificacion_ruta cal_any WHERE cal_any.version_ruta_id = vr.id) THEN
+                           CASE
+                             WHEN COALESCE(p.estado, '') = 'COMPLETADO' THEN 'COMPLETADO'
+                             WHEN EXISTS (
+                               SELECT 1 FROM escuela_planificacion_ruta cal
+                               WHERE cal.version_ruta_id = vr.id
+                                 AND cal.referencia_id = n.id
+                                 AND cal.inicia_en <= UTC_TIMESTAMP(6)
+                                 AND cal.termina_en >= UTC_TIMESTAMP(6)
+                             ) THEN COALESCE(NULLIF(p.estado, 'BLOQUEADO'), 'DISPONIBLE')
+                             ELSE 'BLOQUEADO'
+                           END
+                         ELSE COALESCE(p.estado, CASE WHEN n.numero_secuencia = 1 THEN 'DISPONIBLE' ELSE 'BLOQUEADO' END)
+                       END AS estado,
                        n.disponible_desde, n.bloqueado_desde
                 FROM aprendizaje_inscripcion_ruta i
                 JOIN aprendizaje_version_ruta vr ON vr.id = i.version_ruta_id
@@ -218,7 +232,21 @@ public class ActivityService {
 
         var nodeAccess = jdbc.query("""
                 SELECT i.id AS enrollment_id, n.version_actividad_id, n.numero_secuencia,
-                       COALESCE(p.estado, 'BLOQUEADO') AS estado
+                       CASE
+                         WHEN EXISTS (SELECT 1 FROM escuela_planificacion_ruta cal_any WHERE cal_any.version_ruta_id = vr.id) THEN
+                           CASE
+                             WHEN COALESCE(p.estado, '') = 'COMPLETADO' THEN 'COMPLETADO'
+                             WHEN EXISTS (
+                               SELECT 1 FROM escuela_planificacion_ruta cal
+                               WHERE cal.version_ruta_id = vr.id
+                                 AND cal.referencia_id = n.id
+                                 AND cal.inicia_en <= UTC_TIMESTAMP(6)
+                                 AND cal.termina_en >= UTC_TIMESTAMP(6)
+                             ) THEN COALESCE(NULLIF(p.estado, 'BLOQUEADO'), 'DISPONIBLE')
+                             ELSE 'BLOQUEADO'
+                           END
+                         ELSE COALESCE(p.estado, 'BLOQUEADO')
+                       END AS estado
                 FROM aprendizaje_inscripcion_ruta i
                 JOIN aprendizaje_version_ruta vr ON vr.id = i.version_ruta_id
                 JOIN aprendizaje_nodo_ruta n ON n.id = :node AND n.version_ruta_id = vr.id

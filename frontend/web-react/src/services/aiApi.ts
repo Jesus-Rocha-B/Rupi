@@ -9,7 +9,7 @@ export interface GeneratedStop {
   description: string
   activityType: 'LECCION' | 'RETO' | 'CUESTIONARIO' | 'TARJETAS_MEMORIA' | 'INFOGRAFIA' | string
   sourceDocuments?: string[]
-  challengeQuestion: string
+  challengeQuestion?: string
   options?: string[]
   correctAnswer?: string
   explanation?: string
@@ -96,9 +96,14 @@ export async function generateRoadmapFromFile(
   if (subjectCode) {
     formData.append('subjectCode', subjectCode)
   }
+<<<<<<< Updated upstream
   // Cantidad de paradas pedida por el docente. El servicio de IA puede ignorarla; la web recorta a 10 igualmente.
   if (stopCount !== undefined && stopCount !== null) {
     formData.append('stopCount', String(stopCount))
+=======
+  if (stopCount !== undefined && stopCount !== null) {
+    formData.append('stopCount', String(Math.max(1, Math.min(10, stopCount))))
+>>>>>>> Stashed changes
   }
 
   const res = await httpRequest('/api/v1/ia/roadmap/generate-from-file', {

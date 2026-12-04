@@ -220,6 +220,18 @@ public class DashboardSummaryService {
                        act.tipo AS tipo_actividad,
                        CASE
                          WHEN va.estado <> 'PUBLICADO' OR act.archivado_en IS NOT NULL THEN 'BLOQUEADO'
+                         WHEN EXISTS (SELECT 1 FROM escuela_planificacion_ruta cal_any WHERE cal_any.version_ruta_id = n.version_ruta_id) THEN
+                           CASE
+                             WHEN COALESCE(p.estado, '') = 'COMPLETADO' THEN 'COMPLETADO'
+                             WHEN EXISTS (
+                               SELECT 1 FROM escuela_planificacion_ruta cal
+                               WHERE cal.version_ruta_id = n.version_ruta_id
+                                 AND cal.referencia_id = n.id
+                                 AND cal.inicia_en <= UTC_TIMESTAMP(6)
+                                 AND cal.termina_en >= UTC_TIMESTAMP(6)
+                             ) THEN COALESCE(NULLIF(p.estado, 'BLOQUEADO'), 'DISPONIBLE')
+                             ELSE 'BLOQUEADO'
+                           END
                          ELSE COALESCE(p.estado, CASE WHEN n.numero_secuencia = 1 THEN 'DISPONIBLE' ELSE 'BLOQUEADO' END)
                        END AS estado_progreso
                 FROM aprendizaje_inscripcion_ruta i

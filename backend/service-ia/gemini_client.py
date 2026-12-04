@@ -69,28 +69,40 @@ def call_gemini(system_instruction: str, user_content: str, json_mode: bool = Fa
         
     headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
     body_bytes = json.dumps(payload).encode("utf-8")
-    
-    req = urllib.request.Request(url, data=body_bytes, headers=headers, method="POST")
-    
-    started = time.monotonic()
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            candidates = data.get("candidates", [])
-            if not candidates:
-                raise IAError("Gemini no devolvió candidatos en la respuesta.")
-            text = candidates[0]["content"]["parts"][0]["text"]
-            if not skip_prompt_check:
-                decision = check_response(text, {**(audit or {}), "origen":"SERVICIO_IA", "recurso": "TUTOR" if not json_mode else "RECURSO_JSON", "proveedor":"Google Gemini", "modelo":model, "duracionMs":int((time.monotonic()-started)*1000)})
-                if not decision['permitida']:
-                    if json_mode: raise IAError('Contenido generado bloqueado por moderación.')
-                    return decision['alternativa']
-            return text
 
-    except IAError:
-        raise
-    except urllib.error.HTTPError as e:
-        error_msg = e.read().decode("utf-8", errors="ignore")[:2000]
-        raise IAError(f"Error de Gemini ({e.code}): {error_msg}") from e
-    except Exception as e:
-        raise IAError(f"Error al conectar con Gemini: {e}") from e
+    models_to_try = list(dict.fromkeys([model, "gemini-2.5-flash", "gemini-2.0-flash"]))
+    started = time.monotonic()
+    last_error = None
+    for idx, candidate_model in enumerate(models_to_try):
+        req_url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate_model}:generateContent"
+        req = urllib.request.Request(req_url, data=body_bytes, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                candidates = data.get("candidates", [])
+                if not candidates:
+                    raise IAError("Gemini no devolvió candidatos en la respuesta.")
+                text = candidates[0]["content"]["parts"][0]["text"]
+                if not skip_prompt_check:
+                    decision = check_response(text, {**(audit or {}), "origen":"SERVICIO_IA", "recurso": "TUTOR" if not json_mode else "RECURSO_JSON", "proveedor":"Google Gemini", "modelo":candidate_model, "duracionMs":int((time.monotonic()-started)*1000)})
+                    if not decision['permitida']:
+                        if json_mode: raise IAError('Contenido generado bloqueado por moderación.')
+                        return decision['alternativa']
+                return text
+        except IAError:
+            raise
+        except urllib.error.HTTPError as e:
+            error_msg = e.read().decode("utf-8", errors="ignore")[:2000]
+            last_error = IAError(f"Error de Gemini ({e.code}): {error_msg}")
+            if e.code in (429, 500, 502, 503, 504) and idx < len(models_to_try) - 1:
+                time.sleep(1.2)
+                continue
+            raise last_error from e
+        except Exception as e:
+            last_error = IAError(f"Error al conectar con Gemini: {e}")
+            if idx < len(models_to_try) - 1:
+                time.sleep(1.2)
+                continue
+            raise last_error from e
+    if last_error:
+        raise last_error

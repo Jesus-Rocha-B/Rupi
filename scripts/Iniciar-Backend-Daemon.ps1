@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
-$envFile = Join-Path (Split-Path $PSScriptRoot -Parent) '.local/env.ps1'
+$rootDir = Split-Path $PSScriptRoot -Parent
+Set-Location $rootDir
+$envFile = Join-Path $rootDir '.local/env.ps1'
 if (Test-Path -LiteralPath $envFile) { . $envFile }
 . "$PSScriptRoot/Cargar-IA.ps1"
 $jar = Join-Path (Split-Path $PSScriptRoot -Parent) 'backend/api-spring-boot/target/rupi-api-0.1.0-SNAPSHOT.jar'
